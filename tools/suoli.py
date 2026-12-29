@@ -53,11 +53,11 @@ def leggi_png(k):
     f = os.path.join(D, 't', k + '.png'); raw = open(f, 'rb').read(); a = np.array(Image.open(f).convert('RGB')); p = 8
     while p < len(raw):
         n, = struct.unpack('>I', raw[p:p + 4]); c = raw[p + 4:p + 8]
+        if c == b'pvOr': z = lzma.decompress(raw[p + 8:p + 8 + n]); nb = TPX * TPX // 8; m = np.unpackbits(np.frombuffer(z[:nb], np.uint8)).astype(bool).reshape(TPX, TPX); a[m] = np.frombuffer(z[nb:], np.uint8).reshape(-1, 3)   # prima si toglie la pianta vera (tools/pianta.py), che sta sopra
         if c == b'suOr':
             z = lzma.decompress(raw[p + 8:p + 8 + n]); nb = TPX * TPX // 8; q = 3 * nb
             for c in range(3):
                 m = np.unpackbits(np.frombuffer(z[c * nb:c * nb + nb], np.uint8)).astype(bool).reshape(TPX, TPX); k_ = int(m.sum()); a[..., c][m] = np.cumsum(np.frombuffer(z[q:q + k_], np.uint8), dtype=np.uint8); q += k_
-            break
         p += 12 + n
     return a
 def scrivi_png(k, orig, new):

@@ -205,6 +205,7 @@ python3 tools/suoli.py          # marciapiedi, pavimentazioni, segni a terra, po
 python3 tools/alberate.py       # specie e posto degli alberi (tools/alberate.json)
 python3 tools/facciate.py       # tipo e tinte dei palazzi (tools/facciate.json)
 python3 tools/arredo.py         # lampioni, cartelli, transenne, vasi (tools/arredo.json); --conta controlla
+python3 tools/pianta.py         # gt81: suolo ricalcato dai rilievi (tools/rilievo/suolo) al posto di quello dedotto; --togli rimette com'era
 python3 tools/mappa.py          # farmacie e distributori per le mappe (data/map/map.json) dai riquadri
 python3 tools/mappa3d.py        # superfici della mappa 3D (data/mappa3d*.webp e .json) dai riquadri; --prova dice se sono della stessa generazione
 python3 tools/fondale.py        # mappa del fondale per il mare (data/fondale.webp e .json), dai riquadri

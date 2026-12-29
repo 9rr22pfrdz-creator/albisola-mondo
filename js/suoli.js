@@ -4,10 +4,11 @@
 // riquadro. STOP, BUS, triangoli, tombini e caditoie stanno in un foglio unico sul materiale delle strisce: nessuna chiamata di disegno in più.
 import * as THREE from 'three';
 import { solida, solidaA } from './solida.js?v=gt80';
+import { innesta, righe, piantaA, alzata } from './pianta.js?v=gt80';
 
 export const MATERIALI = ['lastre grigie', 'piastrelle vecchie', 'fasce di pietra e porfido', 'autobloccanti rossi', 'piastrelle rosse rigate', 'porfido ad archi', 'ardesia in diagonale', 'ciottoli', 'mosaico di ciottoli',
-  'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato', '', 'autobloccanti grigi', 'asfalto rosso scuro', 'ghiaia', 'quadrotti di cemento'];
-const LATO = [2.4, 2.4, 2.4, 1.6, 2.0, 2.56, 2.4, 1.2, 3.2, 6.0, 1.6, 3.0, 2.4, 2.4, 11.0, 1.2, 1.6, 3.0, 1.6, 2.4];   // metri per ripetizione; 14 = asfalto della carreggiata (rosso macchie larghe, verde rappezzi, alfa crepe), 15 = pietra dei cordoli
+  'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato', '', 'autobloccanti grigi', 'asfalto rosso scuro', 'ghiaia', 'quadrotti di cemento', 'prato corto', 'ciottoli chiari sciolti'];
+const LATO = [2.4, 2.4, 2.4, 1.6, 2.0, 2.56, 2.4, 1.2, 3.2, 6.0, 1.6, 3.0, 2.4, 2.4, 11.0, 1.2, 1.6, 3.0, 1.6, 2.4, 2.6, 1.8];   // metri per ripetizione; 14 = asfalto della carreggiata (rosso macchie larghe, verde rappezzi, alfa crepe), 15 = pietra dei cordoli
 const N_ = LATO.length;
 
 const h2 = (a, b, c = 0) => { let x = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 1274126177)) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
@@ -74,6 +75,8 @@ function strati(S, sett) {
   tela(15, (g, r) => { g.fillStyle = '#a19f98'; g.fillRect(0, 0, 512, 512); velo(g, r, 16, 0.12); velo(g, r, 10, 0.08, '255,255,255'); grana(g, r, 9000, 0.2); });
   tela(17, (g, r) => { g.fillStyle = '#705d57'; g.fillRect(0, 0, 512, 512); velo(g, r, 22, 0.12); velo(g, r, 12, 0.08, '255,240,230'); grana(g, r, 13000, 0.2); crepa(g, r, 3, 24, 1.2, 'rgba(40,30,28,.45)'); });
   ciottoli(18, 74, (x, y, t, c) => { const v = 118 + t * 56; c[0] = v; c[1] = v * 0.96; c[2] = v * 0.88; });
+  tela(20, (g, r) => { g.fillStyle = '#4f6130'; g.fillRect(0, 0, 512, 512); velo(g, r, 18, 0.16, '110,96,60'); velo(g, r, 14, 0.14, '40,60,20'); for (let i = 0; i < 15000; i++) { const x = r() * 512, y = r() * 512, a = r() * 6.28, l = 4 + r() * 8, v = 0.65 + r() * 0.65; g.strokeStyle = `rgba(${78 * v | 0},${104 * v | 0},${42 * v | 0},.6)`; g.lineWidth = 1 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } });   // prato delle aiuole (gt81)
+  ciottoli(21, 20, (x, y, t, c) => { const v = 132 + t * 78, q = t * 7 % 1; c[0] = v; c[1] = v * (0.93 + q * 0.04); c[2] = v * (0.8 + q * 0.12); });   // sassi di 9 cm sciolti
   lastre(19, 85.334, 85.334, 0, 1.5, (t, b, x, y, c) => { const v = 126 + t * 20 + 4 * Math.sin(x * 0.0491 + b * 6) * Math.sin(y * 0.0368 + 1); c[0] = v; c[1] = v * 0.985; c[2] = v * 0.94; }, 0.66);
   return out;
 }
@@ -129,7 +132,7 @@ export const GLSL_MAPPA = `
       }`;
 
 // ---------------------------------------------------------------- segni a terra
-const FOGLIO = { STOP: [128, 0, 384, 256], BUS: [512, 0, 256, 256], TRI: [768, 0, 128, 256], TOM: [0, 256, 256, 256], CAD: [256, 256, 192, 256] };
+const FOGLIO = { STOP: [128, 0, 384, 256], BUS: [512, 0, 256, 256], TRI: [768, 0, 128, 256], TOM: [0, 256, 256, 256], CAD: [256, 256, 192, 256], CHI: [448, 256, 256, 256] };
 export function foglioSegni() {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g = cv.getContext('2d'), r = caso(5);
   g.fillStyle = '#fff'; g.fillRect(0, 0, 112, 240);   // la casella bianca delle righe piene, nell'angolo delle uv a zero
@@ -140,6 +143,7 @@ export function foglioSegni() {
   g.globalCompositeOperation = 'source-over';
   g.save(); g.translate(128, 384); const c = (a, f) => { g.fillStyle = f; g.beginPath(); g.arc(0, 0, a, 0, 7); g.fill(); }; c(124, '#4b4a47'); c(112, '#2b2b2b'); c(108, '#58554f'); g.fillStyle = '#403e3a'; for (let y = -96; y < 100; y += 24) for (let x = -96; x < 100; x += 24) if (Math.hypot(x, y) < 92) g.fillRect(x - 8, y - 8, 15, 15); c(9, '#222'); g.restore();
   g.fillStyle = '#6a6862'; g.fillRect(258, 258, 188, 252); g.fillStyle = '#17181a'; for (let i = 0; i < 9; i++) g.fillRect(274, 274 + i * 26, 156, 13);
+  g.fillStyle = '#5d5a54'; g.fillRect(450, 258, 252, 252); g.fillStyle = '#2a2927'; g.fillRect(464, 272, 224, 224); g.fillStyle = '#54514c'; g.fillRect(469, 277, 214, 214); g.fillStyle = '#403e3a'; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) g.fillRect(477 + x * 26, 285 + y * 26, 16, 16);   // chiusino quadrato
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return t;
 }
 // vernice consumata: righe e strisce perdono pezzi dove passano le ruote, a macchie; binari e massicciate (colori scuri) restano come sono
@@ -154,8 +158,8 @@ export function consuma(M, tGrana) {
 // aggiunge i segni alla mesh delle strisce: P posizioni, C colori, U uv (stesso indice), quota(x, z)
 export function posaSegni(sg, P, C, U, quota) {
   while (U.length < P.length / 3 * 2) U.push(0.03, 0.03);
-  for (const [k, x, z, a, w, h] of sg || []) {
-    const F = FOGLIO[k]; if (!F) continue; const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx, n = h > 1.4 ? 2 : 1, y0 = k === 'TOM' || k === 'CAD' ? 0.024 : 0.037, c = k === 'TOM' || k === 'CAD' ? [1, 1, 1] : [0.8, 0.8, 0.78];
+  for (const [k, x, z, a, w, h, su = 0] of sg || []) {
+    const F = FOGLIO[k]; if (!F) continue; const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx, n = h > 1.4 ? 2 : 1, ferro = k === 'TOM' || k === 'CAD' || k === 'CHI', y0 = (ferro ? 0.024 : 0.037) + su / 100, c = ferro ? [1, 1, 1] : [0.8, 0.8, 0.78];
     const V = (u, v) => { const s = (u - 0.5) * w, t = (0.5 - v) * h, X = x + rx * s + fx * t, Z = z + rz * s + fz * t; P.push(X, quota(X, Z) + y0, Z); C.push(...c); U.push((F[0] + 3 + u * (F[2] - 6)) / 1024, (F[1] + 3 + v * (F[3] - 6)) / 512); };
     for (let i = 0; i < n; i++) { const a0 = i / n, a1 = (i + 1) / n; V(0, a0); V(1, a1); V(1, a0); V(0, a0); V(0, a1); V(1, a1); }
   }
@@ -163,7 +167,7 @@ export function posaSegni(sg, P, C, U, quota) {
 
 // ---------------------------------------------------------------- i dati nuovi dentro quelli del riquadro (una volta sola)
 export function unisci(d) {
-  const s = d.su; if (!s || s.ok) return d; s.ok = 1; const no = s.no || {}, vicino = (L, x, z, r) => L.some((q) => Math.abs(q[0] - x) < r && Math.abs(q[1] - z) < r);
+  innesta(d); if (d.pv) righe(d); const s = d.su; if (!s || s.ok) return d; s.ok = 1; const no = s.no || {}, vicino = (L, x, z, r) => L.some((q) => Math.abs(q[0] - x) < r && Math.abs(q[1] - z) < r);
   d.sw = (s.sw || []).map(([m, w, p, a, f]) => { let x = d.ox, z = d.oz; const o = []; for (let i = 0; i < p.length; i += 2) o.push(x += p[i] / 100, z += p[i + 1] / 100); return [m, w.map((v) => v / 10), o, a, f]; }); if (no.dec) { const Z = new Set(no.dec); d.dec = d.dec.filter((_, i) => !Z.has(i)); }
   if (s.dec) d.dec = d.dec.concat(s.dec);
   if (no.trees || s.cars) d.trees = (d.trees || []).filter((t) => !(no.trees && vicino(no.trees, t[0], t[1], 0.3)) && !(s.cars && vicino(s.cars, t[0], t[1], 1.1) && !(s.ai && vicino(s.ai, t[0], t[1], 1.3))));
@@ -176,12 +180,13 @@ export function unisci(d) {
 // strisce [materiale, larghezze, punti, verso in gradi, 1 scivolo all'inizio + 2 alla fine + 4 chiusa]; larghezza sotto zero = lì il bordo
 // lontano scende a terra (di là la piazza continua). Riempie t.swGrid e torna la funzione che fa la mesh (o null)
 export function marciapiedi(...a) { const g = marciapiediA(...a); for (;;) { const r = g.next(); if (r.done) return r.value; } }
-export function* marciapiediA(t, sw, quota0, mat, C3 = THREE) {   // (gt67) a tappe
+export function* marciapiediA(t, sw, quota0, mat, C3 = THREE, pv = null) {   // (gt67) a tappe
   let fatti = 0;
   const X1 = t.ox + 199.99, Z1 = t.oz + 199.99, quota = (x, z) => quota0(Math.max(t.ox, Math.min(X1, x)), Math.max(t.oz, Math.min(Z1, z)));   // mai la quota grossolana di un riquadro che non c'è ancora
-  t.swGrid = null; if (!sw || !sw.length) return null; const H = 0.13, KW = 0.18, CELL = 8, grid = new Map(), segs = [], P = [], A = [];
+  t.swGrid = null; if ((!sw || !sw.length) && !pv) return null; const H = 0.13, KW = 0.18, CELL = 8, grid = new Map(), segs = [], P = [], A = [];
   const v = (p, m, a, d) => { P.push(p[0], p[1], p[2]); A.push(m, a, d); }, quad = (a, b, c, e, m, g, da = m === 15 ? 0.5 : 9, db = da, dc = db, de = da) => { v(a, m, g, da); v(b, m, g, db); v(c, m, g, dc); v(a, m, g, da); v(c, m, g, dc); v(e, m, g, de); };   // a, e vicino al cordolo; b, c lontano
-  for (const [m, W, p0, an = 0, fl = 0] of sw) {
+  yield* piantaA(t, pv, quota, P, A); fatti = P.length;   // (gt81) la pianta ricalcata dai rilievi, nella stessa mesh
+  for (const [m, W, p0, an = 0, fl = 0] of sw || []) {
     if (P.length - fatti > 9000) { fatti = P.length; yield; }
     const Q = []; for (let q = 0; q * 2 < p0.length; q++) Q.push([p0[q * 2], p0[q * 2 + 1], Array.isArray(W) ? W[q] : W, 1]); if (Q.length < 2) continue;
     // scivoli: l'ultimo metro scende fino a due dita, dove cominciano le strisce o un passo
@@ -211,7 +216,7 @@ export function* marciapiediA(t, sw, quota0, mat, C3 = THREE) {   // (gt67) a ta
 }
 // quanto il marciapiede rialza il punto (0 se fuori)
 export function rialzo(t, x, z) {
-  const S = t.swGrid; if (!S) return 0; const l = S.grid.get(Math.floor((x - t.ox) / S.CELL) * 1000 + Math.floor((z - t.oz) / S.CELL)); if (!l) return 0; let h = 0;
+  const S = t.swGrid; if (!S) return 0; let h = t.pvGrid ? alzata(t, x, z) : 0; const l = S.grid.get(Math.floor((x - t.ox) / S.CELL) * 1000 + Math.floor((z - t.oz) / S.CELL)); if (!l) return h;
   for (const id of l) {
     const q = S.segs[id], L = q[6], px = x - q[0], pz = z - q[1], al = px * q[2] + pz * q[3], ac = px * q[4] + pz * q[5]; if (al < -0.05 || al > L + 0.05 || ac < 0) continue; const wa = q[7], wb = q[8], ha = q[9], hb = q[10];
     const k = Math.max(0, Math.min(1, al / L)), w = Math.abs(wa) * (1 - k) + Math.abs(wb) * k; if (ac > w) continue;

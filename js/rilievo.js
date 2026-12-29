@@ -49,7 +49,7 @@ const LASTRICO = `
     int m = int(mf + 0.5); a = radians(a); if (m == 6 && d > 0.5) a += 0.7854; float c = cos(a), s = sin(a); mat2 R = mat2(c, -s, s, c); vec2 p = R * w;
     if (m == 2) { if (d < 0.66) m = 13; } else if (m == 6 || m == 8) { if (d < 0.5) m = 7; }
     else if (m == 14) { float l = fract(p.x / 11.0); m = d > 0.15 && d < 1.35 && l < 0.8 ? (d > 0.26 && d < 1.24 && l > 0.01 && l < 0.79 ? 12 : 15) : 3; }
-    vec2 px = R * dx, py = R * dy; int L = m == 3 || m == 4 || m == 10 || m == 16 ? 1 : m == 9 || m == 11 || m == 17 ? 0 : m == 7 || m == 8 || m == 12 || m == 18 ? -1 : 2;
+    vec2 px = R * dx, py = R * dy; int L = m == 3 || m == 4 || m == 10 || m == 16 ? 1 : m == 9 || m == 11 || m == 17 ? 0 : m == 7 || m == 8 || m == 12 || m == 18 || m > 19 ? -1 : 2;
     if (L < 0) return trama(p, px, py, m);   // ciottoli, ghiaia e terra: restano come sono
     bool gira = L == 1; vec4 t = gira ? rilT(p.yx, px.yx, py.yx, 1, 0.5348) : rilT(p, px, py, L, L == 0 ? 0.2475 : 0.3333);   // i mattoncini a file dritte, di traverso alla via
     vec2 o = gira ? t.zy : t.yz; o = o * R; rilPiu(vec3(o.x, 0.0, o.y) * (L == 2 ? 2.2 : 1.7), t.a - (L == 1 ? 0.12 : L == 0 ? 0.12 : -0.12), k * peso); rilL += k * peso;
