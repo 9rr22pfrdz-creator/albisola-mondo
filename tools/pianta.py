@@ -23,11 +23,12 @@ no {sw dec zeb sg wl: indici, trees props cars: [x, z]} da non disegnare, tr, pr
 import glob, hashlib, json, lzma, math, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rilievo'))
 import campo as rilievo, giunte
+from arredi import arreda
 import cv2, numpy as np, shapely
 from PIL import Image, PngImagePlugin
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
-from shapely import affinity
+from shapely.prepared import prep
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.environ.get('GT_DATA') or os.path.join(ROOT, 'data')
 META = json.load(open(os.path.join(D, 'meta.json'))); X0, Z0, T = META['x0'], META['z0'], META['tile']; TPX, SDR = 512, 1.2
 FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); COL = dict(b=0, u=1, g=2); KW, RAMPA = .25, 1.2
@@ -74,7 +75,7 @@ def scrivi(k, a, su, new):
 # ---------------------------------------------------------------- i pannelli, in metri del mondo
 class Zona: pass
 def carica():
-    Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri, Q.dischi = [], [], [], [], [], [], [], [], []; C = rilievo.di()
+    Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri, Q.dischi, Q.denti, Q.file = [[] for _ in range(11)]; C = rilievo.di()
     F = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rilievo.cartella(), 'g_*.json')))]; giunte.cuci({(d['x0'], d['z0']): d for d in F if d.get('w', 36) == 36})
     for d in F:
         s = d.get('ppm') or 1536 / d.get('w', 36); w = lambda c: C.punto(d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = C.contorno(d['x0'], d['z0'], d['x0'] + d.get('w', 36), d['z0'] + d.get('h', 30)); Q.rett.append(R)
@@ -89,20 +90,20 @@ def carica():
             elif t == 'D': c, r = w(e[4]), e[5] / s; Q.dischi.append(((e[1], FONDI.get(e[2], e[2]), e[3]), Point(c).buffer(r, 32)))
             elif t == 'Z': Q.zeb.append((*W(e[1]), next((q for q in e[2:] if isinstance(q, int)), 0)))
             elif t == 'T':
-                a, b = np.array(w(e[1])), np.array(w(e[2])); u = (a - b) / np.hypot(*(a - b)); n = np.array([-u[1], u[0]]) * e[3] / s / 2; q = [a, b + n, b - n, a]; g = Polygon(q[:3])
+                a, b = np.array(w(e[1])), np.array(w(e[2])); u = (a - b) / np.hypot(*(a - b)); n = np.array([-u[1], u[0]]) * e[3] / s / 2; q = [a, b + n, b - n, a]; g = Polygon(q[:3]); Q.denti.append(tuple(b))
                 if 'vuoto' in e: Q.righe.append((0, .13, 0, LineString(q))); continue
                 while g.area > 1e-3:   # pieno: giri di riga uno dentro l'altro
                     g = g.buffer(-.05, join_style='mitre')
                     if g.is_empty: break
                     Q.righe.append((0, .11, 0, LineString(g.exterior.coords))); g = g.buffer(-.05, join_style='mitre')
             elif t == 'H':
-                g = Polygon(W(e[3])).buffer(0); p, q = map(np.array, W(e[4])); u = (q - p) / np.hypot(*(q - p)); n = np.array([-u[1], u[0]]); c = np.array(g.centroid.coords[0]); L = e[2] / 100
+                g = Polygon(W(e[3])).buffer(0); p, q = map(np.array, W(e[4])); u = (q - p) / np.hypot(*(q - p)); n = np.array([-u[1], u[0]]); c = np.array(g.centroid.coords[0]); L = e[2] / 100; gi = g.buffer(-L * .3)
                 for i in range(-40, 41):
                     o = c + n * i * L * 2.2
-                    for z in tratti(LineString([o - u * 60, o + u * 60]).intersection(g.buffer(-L * .3))): Q.righe.append((COL[e[1]], L, 0, z))
+                    for z in tratti(LineString([o - u * 60, o + u * 60]).intersection(gi)): Q.righe.append((COL[e[1]], L, 0, z))
             elif t == 'G': a, b = np.array(w(e[2])), np.array(w(e[3])); k_, l_, a_ = SIMB[e[1]]; al = e[4] if len(e) > 4 else round(float(np.hypot(*(b - a))) * 2, 2); Q.sg.append([k_, *a, math.atan2(*(b - a)), round(al * l_ / a_, 2), al])
             elif t == 'P':
-                a, b, c, g = map(np.array, W(e[2])); u = b - a; L = np.hypot(*u); u = u / L; v = (c + g - a - b) / 2; pr = np.hypot(*v); v = v / pr; ax = e[3] if len(e) > 3 and isinstance(e[3], list) else None; tipo = e[1]
+                a, b, c, g = map(np.array, W(e[2])); Q.file.append([a, b, c, g]); u = b - a; L = np.hypot(*u); u = u / L; v = (c + g - a - b) / 2; pr = np.hypot(*v); v = v / pr; ax = e[3] if len(e) > 3 and isinstance(e[3], list) else None; tipo = e[1]
                 if ax: d_ = np.subtract(w(ax[1]), w(ax[0])); d_ = d_ / np.hypot(*d_)
                 else: d_ = u if tipo == 'linea' else v
                 sn = abs(d_[0] * u[1] - d_[1] * u[0]); passo = 5.3 if tipo == 'linea' else .95 if tipo == 'moto' else 2.45 / max(.4, sn); n = next((q for q in e[3:] if isinstance(q, int)), max(1, int(L / passo + .25)))
@@ -118,12 +119,20 @@ def carica():
         Q.p.setdefault(k, []).append(g)
     # le righe si fermano mezzo metro prima delle strisce pedonali che attraversano (non quelle di arresto, che ci corrono accanto)
     zz = unary_union([Polygon(z[:4]).convex_hull for z in Q.zeb if len(z) > 3]) if Q.zeb else None
-    if zz is not None: Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in (tratti(l.difference(zz.buffer(.3))) if l.intersection(zz).length > .6 else [l])]
+    if zz is not None: zb = zz.buffer(.3); pz = prep(zz); Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in (tratti(l.difference(zb)) if pz.intersects(l) and l.intersection(zz).length > .6 else [l])]
     Q.reg = unary_union(Q.rett).difference(unary_union(Q.no)) if Q.rett else Polygon(); return Q
 
 def prepara(Q, case, vie):
     """le superfici una volta sola: isole e aiuole sopra gli scivoli, sopra i marciapiedi; poi quote, cordoli e bordi"""
     casa = unary_union(case); dentro = casa.buffer(-.3); P = {k: unary_union([g.buffer(.02) for g in v]).buffer(-.02) for k, v in Q.p.items()}
+    # fra il marciapiede rilevato e il palazzo non resta un vuoto: fino a 3,6 m si continua lo stesso marciapiede (non sopra la strada rilevata ne' sugli assi delle vie)
+    mk = [k for k in P if k[0] == 'M']; rial = unary_union([g for k, g in P.items() if k[0] in 'MRAI']); tutto = unary_union([rial, *(g for k, g in P.items() if k[0] == 'F'), casa]); via = unary_union([Q.reg.difference(rial), *(l.buffer(1.4) for l in vie)])
+    zona = Q.reg.buffer(6); U = tutto.intersection(zona); vuoti = U.buffer(1.8, join_style='mitre').buffer(-1.8, join_style='mitre').difference(tutto).difference(via).buffer(-.05).buffer(.07); presi = []
+    for p in pezzi(vuoti):
+        if p.area < .25 or p.distance(casa) > .15: continue
+        c = p.buffer(.12); k, l = max(((k, P[k].intersection(c).area) for k in mk), key=lambda q: q[1])
+        if l > .05: P[k] = P[k].union(p); presi.append(p)
+    if presi: Q.reg = Q.reg.union(unary_union(presi)); print('vuoti chiusi', len(presi), round(sum(p.area for p in presi)), 'mq')
     sopra = Polygon(); S = []
     for tipi in ('AI', 'R', 'M', 'F'):
         for k in sorted((k for k in P if k[0] in tipi), key=str):
@@ -176,7 +185,8 @@ def principale(togli=False):
             r = b['r']; r = list(zip(r[::2], r[1::2])) if not isinstance(r[0], list) else r
             if len(r) > 2 and b.get('y1', 9) - b.get('y0', 0) > 2.2: case.append(Polygon(r).buffer(0))
         for r in d['rd']: vie.append(LineString(list(zip(r[4][::2], r[4][1::2]))))
-    S, alti, OUT, cord, quota, H = prepara(Q, case, vie); reg = Q.reg; r1 = reg.buffer(.4); tot = dict()
+    S, alti, OUT, cord, quota, H = prepara(Q, case, vie); reg = Q.reg; r1 = reg.buffer(.4); tot = dict(); rp = prep(reg); ins = lambda L: [e for d in DD.values() for e in d.get(L) or [] if rp.contains(Point(e[0], e[1]))]
+    PR, TR = arreda(Q, K, SP, ALTI, ins('props'), ins('trees'), vie, alti, unary_union([g for k, g in S if k[0] == 'A']).difference(unary_union(case)), [c for d in DD.values() for c in d.get('ca') or []])
     for k in sorted(tocca):
         d = DD[k]; d.pop('pv', None); ox, oz = d['ox'], d['oz']; B = box(ox, oz, ox + T, oz + T); su = d.get('su') or {}; pv = dict(a=[], k=[], dec=[], sg=[], z=[], tr=[], pr=[], cars=[], wl=[]); qui = lambda x, z: ox <= x < ox + T and oz <= z < oz + T
         for m, an, h, g in OUT:
@@ -204,9 +214,7 @@ def principale(togli=False):
             if not qui(x, z): continue
             x, z, an = round(float(x), 2), round(float(z), 2), round(an, 3)
             if t in ('caditoia', 'tombino', 'chiusino'): w, h = dict(caditoia=(.45, .75), tombino=(.65, .65), chiusino=(.6, .6))[t]; pv['sg'].append([dict(caditoia='CAD', tombino='TOM', chiusino='CHI')[t], x, z, an, w, h, round(quota(x, z, H)) if alti.contains(Point(x, z)) else 0])
-            elif t in K: pv['pr'].append([x, z, K[t], an])
-            elif t == 'albero': n = SP.get(o.get('sp'), 9); pv['tr'].append([x, z, n, round(min(1.3, max(.35, o.get('h', 6) / ALTI[n])), 2)])
-            else: print('oggetto sconosciuto', t, k)
+        pv['pr'] = [o for o in PR if qui(*o[:2])]; pv['tr'] = [o for o in TR if qui(*o[:2])]
         pv['cars'] = [[round(float(x), 2), round(float(z), 2), round(a, 3), c, t] for x, z, a, c, t in Q.auto if qui(x, z)]
         for t, h, l in Q.muri:
             for q in tratti(l.intersection(B)): pv['wl'].append([t, max(.3, h - .95) if t == 3 else h, [round(v, 2) for p in q.coords for v in p], .5 if t in (2, 4) else .3])
@@ -223,7 +231,7 @@ def principale(togli=False):
                 if q.length < .6: continue
                 u = np.array(q.coords); u = u[::-1] if l.project(Point(u[0])) > l.project(Point(u[-1])) else u; ww = [int(round(np.interp(l.project(Point(v)), s, w))) or 1 for v in u]; tagli.append([m, ww, cm(u, ox, oz), an, 0])
         if tagli: pv['sw'] = tagli
-        no['trees'] = [e[:2] for e in d.get('trees') or [] if dentro(e[0], e[1])]; no['props'] = [e[:2] for e in d.get('props') or [] if dentro(e[0], e[1]) and e[2] in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 21, 27, 29, 59, *range(60, 80), 88)]; no['cars'] = [e[:2] for e in (d.get('cars') or []) + (su.get('cars') or []) if dentro(e[0], e[1])]
+        no['trees'] = [e[:2] for e in d.get('trees') or [] if dentro(e[0], e[1])]; no['props'] = [e[:2] for e in d.get('props') or [] if dentro(e[0], e[1])]; no['cars'] = [e[:2] for e in (d.get('cars') or []) + (su.get('cars') or []) if dentro(e[0], e[1])]
         no['wl'] = [i for i, e in enumerate(d.get('wl') or []) if nl(e[2])]
         pv['no'] = {a: b for a, b in no.items() if b}; d['pv'] = {a: b for a, b in pv.items() if b}
         # superfici: sotto il rialzo asfalto fino a 40 cm dentro il bordo, poi pavimentazione (per chi legge il png: pedoni, mappe)
