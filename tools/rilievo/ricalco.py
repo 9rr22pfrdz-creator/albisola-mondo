@@ -39,6 +39,7 @@ for a in (0, 1):
             elif t == 'H': cv2.polylines(o, [P(e[3])], True, (200, 160, 0), 2); cv2.line(o, T(e[4][0]), T(e[4][1]), (200, 160, 0), 6)
             elif t == 'W': cv2.arrowedLine(o, T(e[2]), T(e[3]), (0, 0, 255), 3); cv2.putText(o, e[1], T(e[2]), f, .8, (0, 0, 255), 2); assert e[1] in ('STOP', 'BUS') and len(e) == 6
             elif t == 'P': assert e[1] in ('linea', 'pettine', 'spina', 'moto') and len(e[2]) == 4; cv2.polylines(o, [P(e[2])], True, (230, 60, 60), 3); cv2.line(o, T(e[2][0]), T(e[2][1]), (120, 0, 0), 5); (a and cv2.putText(o, f'{i} {e[1]}', T(P(e[2]).mean(0)), f, .6, (230, 60, 60), 2))
+            elif t == 'G': assert e[1] in ('freccia', 'freccia_destra', 'freccia_sinistra', 'freccia_dritta_destra', 'freccia_dritta_sinistra', 'pedone', 'disabili'), 'simbolo'; cv2.arrowedLine(o, T(e[2]), T(e[3]), (0, 0, 255), 4); (a and cv2.putText(o, e[1], T(e[2]), f, .5, (0, 0, 160), 1))
             elif t == 'E': cv2.polylines(o, [P(e[1])], False, (0, 0, 0), 4)
             elif t == 'C': assert e[1] in ('muretto', 'ringhiera', 'siepe', 'muretto+ringhiera', 'muretto+siepe'); cv2.polylines(o, [P(e[3])], False, (0, 100, 0), 5); (a and cv2.putText(o, f'{e[1]} {e[2]}', T(e[3][0]), f, .5, (0, 100, 0), 2))
             elif t == 'O':

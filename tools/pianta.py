@@ -9,6 +9,7 @@ Legge i pannelli di tools/rilievo/suolo/*.json: {x0, z0 (angolo nel mondo, metri
   S colore cm tratto punti   riga (b bianca, u blu, g gialla; tratto 0 continua, oppure [pieno, vuoto] in metri)
   Z [a b c d]           strisce pedonali: a-b lungo la fila, b-c lungo la striscia          T punta base largo   triangolo di precedenza
   H colore cm punti [p q]    zebratura parallela a p-q        W testo punto cima largo alto (STOP, BUS)
+  G simbolo punto cima [alto m]   freccia, pedone, posto riservato
   P linea|pettine|spina|moto [a b c d] [p q]   sosta: a-b lungo il marciapiede, c-d verso la strada   C tipo metri punti   muretto, ringhiera, siepe
   O tipo punto [verso] {..}  oggetto                          X ...              solo un appunto, non si disegna
 Ripetibile: tutto quello che cambia sta nella chiave pv del riquadro (js/pianta.js) e nel blocco pvOr del png; ogni lancio riparte da prima.
@@ -27,6 +28,7 @@ FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); COL = dict(
 K = {k: 60 + i for i, k in enumerate(['cilindro', 'cilindro2', 'alto', 'ghisa', 'ghisa2', 'parete', 'appeso', 'palo', 'cestone', 'fioriera', 'vaso', 'pietra', 'catena', 'paletto', 'archetto', 'arco', 'transenna', 'pannello', 'armadietto', 'pilomat'])}   # come TIPI di tools/arredo.py
 K.update(lampione=60, panchina=1, cestino=2, stop=3, precedenza=4, strisce=5, divieto=6, parcheggio=7, senso_unico=8, divieto_sosta=9, fermata=11, semaforo=12, rastrelliera=16, parchimetro=21, cassonetti=27, tricolore=29, palina=59, panca=88)
 SP = dict(latifoglia=0, pino=1, palma=2, cipresso=3, leccio=4, arbusto=5, olivo=6, oleandro=7, platano=8, pero=9, cedro=10, magnolia=11); ALTI = [8.4, 11, 9.6, 11, 7.6, 1.5, 4.8, 2.7, 14, 7.9, 14, 9.5]
+SIMB = {'freccia': ('FRE', 128, 256), 'freccia_destra': ('FRC', 192, 256), 'freccia_sinistra': ('FRC-', 192, 256), 'freccia_dritta_destra': ('FRM', 192, 256), 'freccia_dritta_sinistra': ('FRM-', 192, 256), 'pedone': ('PED', 160, 256), 'disabili': ('DIS', 224, 256)}   # simbolo, larghezza e altezza nel foglio di js/suoli.js
 MURI = {'muretto': 0, 'ringhiera': 1, 'siepe': 2, 'muretto+ringhiera': 3, 'muretto+siepe': 4}
 CARCOL = [0xe8e8e8, 0x2a2c30, 0x9a9da1, 0xc4c8cc, 0x3a6aa0, 0xb02a2a, 0xf4f4ee, 0x6d7d55, 0xd8c49a, 0x4a86c0, 0xb4b4b4, 0x7a3a3a, 0xf0f0f0, 0xdedede, 0x8e9296, 0xf2f2f2, 0x4c4f54, 0x3a3d42]
 def caso(*k): return int.from_bytes(hashlib.md5('|'.join(map(str, k)).encode()).digest()[:6], 'big') / 2 ** 48
@@ -84,6 +86,7 @@ def carica():
                 for i in range(-40, 41):
                     o = c + n * i * L * 2.2
                     for z in tratti(LineString([o - u * 60, o + u * 60]).intersection(g.buffer(-L * .3))): Q.righe.append((COL[e[1]], L, 0, z))
+            elif t == 'G': a, b = np.array(w(e[2])), np.array(w(e[3])); k_, l_, a_ = SIMB[e[1]]; al = e[4] if len(e) > 4 else round(float(np.hypot(*(b - a))) * 2, 2); Q.sg.append([k_, *a, math.atan2(*(b - a)), round(al * l_ / a_, 2), al])
             elif t == 'P':
                 a, b, c, g = map(np.array, W(e[2])); u = b - a; L = np.hypot(*u); u = u / L; v = (c + g - a - b) / 2; pr = np.hypot(*v); v = v / pr; ax = e[3] if len(e) > 3 and isinstance(e[3], list) else None; tipo = e[1]
                 if ax: d_ = np.subtract(w(ax[1]), w(ax[0])); d_ = d_ / np.hypot(*d_)

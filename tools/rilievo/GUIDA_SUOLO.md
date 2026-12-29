@@ -4,6 +4,7 @@ Un pannello è un pezzo di strada visto dall'alto, 24 x 20 m, 1536 x 1280 pixel,
 (destra), z verso sud (basso). Si chiama come il suo angolo in alto a sinistra: `X_Z`. Due immagini:
 - `pan/X_Z_0.jpg` ogni punto dallo scatto più vicino; `pan/X_Z_1.jpg` dal secondo scatto: serve a vedere sotto le auto e a sciogliere i dubbi.
 Linee rosse = piante dei palazzi nel gioco (possono sbagliare di qualche decimetro). Numeri blu = metri del mondo. Grigio chiaro = non visto.
+**I muri dei palazzi appaiono sdraiati** oltre il loro piede: una fascia colorata lungo la casa con stipiti, serrande o insegne accanto è la facciata, non un marciapiede dipinto.
 Le cose alte (auto, pali, persone, muri) appaiono sdraiate, allungate via dalla camera: **conta il piede**, dove toccano terra.
 Fra uno scatto e l'altro ci sono giunte con salti di 10-30 cm: la linea vera è una sola, continua e liscia; si segue la media, mai lo scalino.
 
@@ -24,6 +25,7 @@ Fra uno scatto e l'altro ci sono giunte con salti di 10-30 cm: la linea vera è 
 | triangolo | `["T",punta,centroBase,larghezzaBase]` | dare precedenza |
 | zebratura | `["H",colore,cm,[contorno],[p,q]]` | cm larghezza delle bande, p-q una banda |
 | scritta | `["W","STOP",centro,cima,largoM,altoM]` | STOP o BUS; cima = punto verso cui è l'alto delle lettere |
+| simbolo | `["G","freccia",centro,cima]` | freccia, freccia_destra, freccia_sinistra, freccia_dritta_destra, freccia_dritta_sinistra, pedone, disabili; cima = la punta, o l'alto della figura |
 | parcheggi | `["P","linea",[a,b,c,d]]` | fila di sosta: a-b lungo il marciapiede, c-d verso la strada. linea = parallele, pettine = a 90 gradi, spina = oblique (aggiungere `[p,q]`, asse di un'auto), moto. Quinto valore facoltativo: quanti posti |
 | recinzioni | `["C","siepe",metri,[[x,y],…]]` | muretto, ringhiera, siepe, muretto+ringhiera, muretto+siepe; altezza stimata |
 | oggetto | `["O","cestino",[x,y],[verso] o null,{…}]` | vedi elenco |
@@ -46,6 +48,10 @@ Altezza del cordolo: 12-14 cm di norma; 3-6 se si vede quasi a filo; a filo → 
 5. **Niente cantieri**: ponteggi, teli, transenne di cantiere, new jersey, buche aperte non si disegnano; al loro posto si continua il marciapiede e la strada come nel tratto accanto.
 6. Niente persone, ombre, sporcizia, cassette, tavolini mobili. Mai nomi di negozi o marche, nemmeno nelle note.
 7. Quello che non si capisce non si inventa: N, oppure `"dubbi":["…"]` nel file, con il punto in pixel e che cosa potrebbe essere.
+
+8. Le file di sosta e gli oggetti a cavallo di due pannelli si disegnano una volta sola, nel pannello dove sta il loro centro; le coordinate possono uscire dal pannello. Le superfici invece si tagliano al bordo.
+9. Fasce bianche larghe di traverso alla corsia (rallentamento): zebratura H con le bande parallele alla strada o di traverso, come si vedono. Cemento grezzo: 19 se a quadrotti, 9 se liscio.
+10. Se due scatti non combaciano per più di mezzo metro **non si media e non si ricostruisce**: si scrive nei dubbi e ci si ferma su quel pannello.
 
 ## Lavoro
 Per ogni pannello: guardare le due immagini; `python3 tools/rilievo/ricalco.py X_Z CARTELLA USCITA.jpg` dice prima di tutto da quali punti ripartire sui bordi dei

@@ -132,14 +132,19 @@ export const GLSL_MAPPA = `
       }`;
 
 // ---------------------------------------------------------------- segni a terra
-const FOGLIO = { STOP: [128, 0, 384, 256], BUS: [512, 0, 256, 256], TRI: [768, 0, 128, 256], TOM: [0, 256, 256, 256], CAD: [256, 256, 192, 256], CHI: [448, 256, 256, 256] };
+const FOGLIO = { STOP: [128, 0, 384, 256], BUS: [512, 0, 256, 256], TRI: [768, 0, 128, 256], TOM: [0, 256, 256, 256], CAD: [256, 256, 192, 256], CHI: [448, 256, 256, 256], FRE: [0, 512, 128, 256], FRC: [128, 512, 192, 256], FRM: [320, 512, 192, 256], PED: [512, 512, 160, 256], DIS: [672, 512, 224, 256] };   // frecce (dritta, curva, dritta e curva; col meno in fondo, a specchio), pedone, posto riservato
 export function foglioSegni() {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g = cv.getContext('2d'), r = caso(5);
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768; const g = cv.getContext('2d'), r = caso(5);
   g.fillStyle = '#fff'; g.fillRect(0, 0, 112, 240);   // la casella bianca delle righe piene, nell'angolo delle uv a zero
   const testo = (t, [x, y, w, h]) => { g.save(); g.translate(x + w / 2, y + h / 2); g.font = 'bold 200px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const m = g.measureText(t).width; g.scale((w - 16) / m, (h - 10) / 150); g.fillStyle = '#fff'; g.fillText(t, 0, 12); g.restore(); };
   testo('STOP', FOGLIO.STOP); testo('BUS', FOGLIO.BUS);
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(772, 6); g.lineTo(892, 6); g.lineTo(832, 250); g.fill();
-  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(0,0,0,${0.35 + r() * 0.65})`; g.fillRect(128 + r() * 768, r() * 256, 2 + r() * 7, 1 + r() * 4); }   // vernice consumata
+  const punta = (x, y, a, k) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -k); g.lineTo(k * 0.62, k * 0.25); g.lineTo(-k * 0.62, k * 0.25); g.fill(); g.restore(); }, tratto = (l, ...p) => { g.lineWidth = l; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+  g.strokeStyle = '#fff'; g.lineJoin = 'round'; punta(64, 600, 0, 78); tratto(26, 64, 610, 64, 758);
+  tratto(26, 170, 758, 170, 620, 240, 582); punta(250, 577, 1.08, 62); tratto(26, 372, 758, 372, 600); punta(372, 590, 0, 66); tratto(22, 372, 690, 446, 644); punta(456, 638, 1.0, 50);
+  g.beginPath(); g.arc(592, 544, 22, 0, 7); g.fill(); tratto(34, 592, 584, 592, 650); tratto(18, 592, 582, 552, 630); tratto(18, 592, 582, 634, 626); tratto(20, 588, 650, 562, 700, 540, 756); tratto(20, 596, 650, 622, 700, 650, 752);   // pedone
+  g.beginPath(); g.arc(752, 542, 20, 0, 7); g.fill(); tratto(22, 754, 574, 762, 648, 826, 648, 852, 718, 876, 706); tratto(16, 758, 606, 806, 606); g.lineWidth = 18; g.beginPath(); g.arc(774, 684, 62, -0.1, 3.95); g.stroke();   // carrozzina
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(0,0,0,${0.35 + r() * 0.65})`; g.fillRect(128 + r() * 768, r() * 256, 2 + r() * 7, 1 + r() * 4); if (i % 2) g.fillRect(r() * 900, 512 + r() * 256, 2 + r() * 7, 1 + r() * 4); }   // vernice consumata
   g.globalCompositeOperation = 'source-over';
   g.save(); g.translate(128, 384); const c = (a, f) => { g.fillStyle = f; g.beginPath(); g.arc(0, 0, a, 0, 7); g.fill(); }; c(124, '#4b4a47'); c(112, '#2b2b2b'); c(108, '#58554f'); g.fillStyle = '#403e3a'; for (let y = -96; y < 100; y += 24) for (let x = -96; x < 100; x += 24) if (Math.hypot(x, y) < 92) g.fillRect(x - 8, y - 8, 15, 15); c(9, '#222'); g.restore();
   g.fillStyle = '#6a6862'; g.fillRect(258, 258, 188, 252); g.fillStyle = '#17181a'; for (let i = 0; i < 9; i++) g.fillRect(274, 274 + i * 26, 156, 13);
@@ -159,8 +164,8 @@ export function consuma(M, tGrana) {
 export function posaSegni(sg, P, C, U, quota) {
   while (U.length < P.length / 3 * 2) U.push(0.03, 0.03);
   for (const [k, x, z, a, w, h, su = 0] of sg || []) {
-    const F = FOGLIO[k]; if (!F) continue; const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx, n = h > 1.4 ? 2 : 1, ferro = k === 'TOM' || k === 'CAD' || k === 'CHI', y0 = (ferro ? 0.024 : 0.037) + su / 100, c = ferro ? [1, 1, 1] : [0.8, 0.8, 0.78];
-    const V = (u, v) => { const s = (u - 0.5) * w, t = (0.5 - v) * h, X = x + rx * s + fx * t, Z = z + rz * s + fz * t; P.push(X, quota(X, Z) + y0, Z); C.push(...c); U.push((F[0] + 3 + u * (F[2] - 6)) / 1024, (F[1] + 3 + v * (F[3] - 6)) / 512); };
+    const sp = k.endsWith('-'), F = FOGLIO[sp ? k.slice(0, -1) : k]; if (!F) continue; const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx, n = h > 1.4 ? 2 : 1, ferro = k === 'TOM' || k === 'CAD' || k === 'CHI', y0 = (ferro ? 0.024 : 0.037) + su / 100, c = ferro ? [1, 1, 1] : [0.8, 0.8, 0.78];
+    const V = (u, v) => { const s = (u - 0.5) * w, t = (0.5 - v) * h, X = x + rx * s + fx * t, Z = z + rz * s + fz * t; P.push(X, quota(X, Z) + y0, Z); C.push(...c); U.push((F[0] + 3 + (sp ? 1 - u : u) * (F[2] - 6)) / 1024, (F[1] + 3 + v * (F[3] - 6)) / 768); };
     for (let i = 0; i < n; i++) { const a0 = i / n, a1 = (i + 1) / n; V(0, a0); V(1, a1); V(1, a0); V(0, a0); V(0, a1); V(1, a1); }
   }
 }
