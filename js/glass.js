@@ -5,8 +5,8 @@
 // torna al vetro opaco della sua geometria senza che si noti. I veicoli col modello proprio (guidati, ammaccati, lasciati) hanno i vetri
 // nel loro modello, perché si incrinano e si rompono (js/damage.js).
 import * as THREE from 'three';
-import { VEHICLES, vehHi, vicinaPronta } from './vehicles.js?v=gt79';
-import { GLASS_B } from './models.js?v=gt79';
+import { VEHICLES, vehHi, vicinaPronta } from './vehicles.js?v=gt80';
+import { GLASS_B } from './models.js?v=gt80';
 
 const IN = 40, OUT = 44;   // traffico: da qui in qua vetri trasparenti (il vetro è già opaco dai 36 m)
 const MAX = 420, VERTS = 60000;
@@ -42,8 +42,8 @@ export class Glass {
   update(traffic, world, cam) {
     const t = ++this.t, on = this.on, B = this.mesh;
     // in sosta: una lista di posti per ogni mesh di istanze; si riscrivono solo se la mesh è cambiata (riordino o auto abbattuta)
-    for (const T of world.tiles.values()) for (const S of T.cars || []) for (const [i, L] of S.hi) {
-      const m = L[0]; if (!m.visible || !m.count) continue;
+    for (const T of world.tiles.values()) if (T.cars) for (const S of T.cars) if (S.hi.size) for (const i of S.hi.keys()) {
+      const m = S.hi.get(i)[0]; if (!m.visible || !m.count) continue;
       const gid = this.geoId(i); if (gid < 0) continue;
       let e = on.get(m); if (!e) on.set(m, e = { ids: [], v: -1, t });
       e.t = t; const v = m.instanceMatrix.version; if (e.v === v && e.ids.length === m.count) continue; e.v = v;

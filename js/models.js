@@ -1,12 +1,12 @@
 // Modelli low-poly costruiti in codice (gli alberi sono in js/alberi.js): arredo urbano, auto parcheggiate, ombrelloni, auto del giocatore.
-import { Uniti, fondi } from './uniti.js?v=gt79';
+import { Uniti, fondi } from './uniti.js?v=gt80';
 import * as THREE from 'three';
-import { fontiProps } from './fonti.js?v=gt79';
-import { arredoProps } from './arredo.js?v=gt79';
-import { cabinMesh, HERO_P } from './cabin.js?v=gt79';
-import { DN, LAMPS } from './daynight.js?v=gt79';
-import { aspetto } from './tinte.js?v=gt79';
-import { proiettore } from './proietta.js?v=gt79';
+import { fontiProps } from './fonti.js?v=gt80';
+import { arredoProps } from './arredo.js?v=gt80';
+import { cabinMesh, HERO_P } from './cabin.js?v=gt80';
+import { DN, LAMPS } from './daynight.js?v=gt80';
+import { aspetto } from './tinte.js?v=gt80';
+import { proiettore } from './proietta.js?v=gt80';
 
 const lin = (hex) => new THREE.Color(hex);   // THREE.Color porta già i colori in lineare: niente seconda conversione (fino a gt55 usciva tutto più scuro, i verdi quasi neri)
 // unisce geometrie colorandole (vertex color); ognuna: [geometry, hex]
@@ -199,7 +199,9 @@ function halfProfile(s, N) {
 }
 const zDi = (u) => { const n = ST.length, i = Math.min(n - 2, Math.floor(u)); return cr(ST[Math.max(0, i - 1)][0], ST[i][0], ST[i + 1][0], ST[Math.min(n - 1, i + 2)][0], u - i); };   // solo la quota z, senza creare niente
 // stazione della Maestrale alla quota z (null davanti e dietro): serve a sapere dove sta il tetto
-export function heroStation(z) { let a = 0, b = ST.length - 1; if (z > ST[0][0] || z < ST[b][0]) return null; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (zDi(m) > z) a = m; else b = m; } return stationAt((a + b) / 2); }
+const _st = new Array(ST[0].length);   // sempre la stessa: chi la riceve la legge subito
+export function heroStation(z) { let a = 0, b = ST.length - 1; if (z > ST[0][0] || z < ST[b][0]) return null; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (zDi(m) > z) a = m; else b = m; }
+  const u = (a + b) / 2, n = ST.length, i = Math.min(n - 2, Math.floor(u)), t = u - i, A = ST[Math.max(0, i - 1)], B = ST[i], C = ST[i + 1], D = ST[Math.min(n - 1, i + 2)]; for (let k = 0; k < _st.length; k++) _st[k] = cr(A[k], B[k], C[k], D[k], t); return _st; }
 const AX_F = 1.25, AX_R = -1.33, WR = 0.315, TRK = 0.765;
 
 export function playerCar(color = '#0b0c0f', renderer = null) {
@@ -256,7 +258,7 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
   paint.color = new Tinta((f) => { const q = VERNICE[f]; paint.metalness = q[0]; paint.roughness = q[1]; paint.clearcoat = q[2]; }); paint.color.set(color);
   const trimM = insideOf(new THREE.MeshPhysicalMaterial({ color: '#050506', metalness: 0, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 1.1 }), 'vernice');
   const body = new THREE.Mesh(bg, [paint, GLASS, trimM]); body.castShadow = true; body.renderOrder = 4; grp.add(body);
-  const cab = new THREE.Mesh(cabinMesh(HERO_P, 0), CAR_MAT); grp.add(cab);   // abitacolo (js/cabin.js)
+  const cab = new THREE.Mesh(cabinMesh(HERO_P, 0), CAR_MAT1); grp.add(cab);   // abitacolo (js/cabin.js)
   // fondo scuro (riempie sotto la scocca tra i passaruota)
   const under = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 3.7), new THREE.MeshLambertMaterial({ color: '#0c0c0c' })); under.position.set(0, 0.27, -0.02); grp.add(under);
 
@@ -553,7 +555,7 @@ export function carMaterial(ilamp = false) {
   if (CAR_ENV) m.envMap = CAR_ENV;
   CAR_MATS.push(m); return m;
 }
-export const CAR_MAT = carMaterial();   // condiviso da tutte le auto in sosta
+export const CAR_MAT = carMaterial(), CAR_MAT1 = carMaterial();   // condiviso da tutte le auto in sosta; il secondo è per i pezzi disegnati uno alla volta: con lo stesso three.js rifà i conti a ogni passaggio (gt80)
 // ---- vetri dei veicoli (gt56): trasparenti e un po' scuri. Colore e riflessi identici al vetro opaco dei modelli lontani: fra 22 e
 // 36 m la scurezza sale fino a coprire tutto, e lo scambio non si vede. Non scrivono la profondità e si disegnano dopo mare, strisce e
 // pozze (renderOrder 0-3) e prima di fumo, polvere e traccianti (5-8). Il colore esce già moltiplicato per la copertura: i riflessi del
@@ -612,6 +614,7 @@ export const LENTE = glassMaterial(false, 0, 1), LENTE_ROTTA = glassMaterial(fal
 const SCURI = [0.35, 0.65, 0.92]; export const GLASS_T = SCURI.map((k) => glassMaterial(false, k));   // vetri scurati in officina: leggeri, scuri, neri
 // (gt74) lo stesso vetro in due materiali, rovescio e diritto: è quello che three.js fa da sé a ogni disegno, ma ogni volta rimettendo a posto il materiale (js/corpo.js)
 export const FACCE = new Map([GLASS, ...GLASS_T].map((m, i) => [m, [THREE.BackSide, THREE.FrontSide].map((l) => glassMaterial(false, i && SCURI[i - 1], 0, l))]));
+for (const [m, f] of FACCE) m.facce = f; GLASS_B.facce = [THREE.BackSide, THREE.FrontSide].map((l) => glassMaterial(true, 0, 0, l));   // (gt80) js/risparmi.js
 // quanta luce riflettono le carrozzerie (di notte il cielo riflesso è buio)
 let CAR_K = 1;
 const _g = { top: new THREE.Color('#3f7fc4'), hor: new THREE.Color('#c9dbe8'), hs: new THREE.Color('#dfeeff'), hg: new THREE.Color('#8a7f6a') };   // il mezzogiorno di js/daynight.js, a cui è dipinto l'ambiente

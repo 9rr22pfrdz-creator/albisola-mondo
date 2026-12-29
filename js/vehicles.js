@@ -1,18 +1,18 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { tintaStrada } from './tinte.js?v=gt79';
-import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt79';
-import { cabinGeo } from './cabin.js?v=gt79';
-import { CAR_SPEC } from './car.js?v=gt79';
-import { morbida, molle } from './molle.js?v=gt79';   // quanto è rigida la scocca (gt72)
-import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt79';
-import { segnaRuota, perTraffico } from './ruote.js?v=gt79';
-import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt79';
-import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt79';   // velivoli (gt59)
-import { VOLO } from './volo.js?v=gt79';
-import { proiettore } from './proietta.js?v=gt79';
-import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, scoccaA, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt79';   // forme disegnate a parte (gt64)
+import { tintaStrada } from './tinte.js?v=gt80';
+import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt80';
+import { cabinGeo } from './cabin.js?v=gt80';
+import { CAR_SPEC } from './car.js?v=gt80';
+import { morbida, molle } from './molle.js?v=gt80';   // quanto è rigida la scocca (gt72)
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt80';
+import { segnaRuota, perTraffico } from './ruote.js?v=gt80';
+import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt80';
+import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt80';   // velivoli (gt59)
+import { VOLO } from './volo.js?v=gt80';
+import { proiettore } from './proietta.js?v=gt80';
+import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, scoccaA, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt80';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -404,7 +404,7 @@ export function headRoom(i, x, z, glass = false) {
     return (a <= wr ? y ?? ed : ed - Math.min(0.05, (a - wr) * 1.5) + Math.max(0, a - lip) * (2.2 + 5 * fr)) - 0.03;
   }
   const s = v.hero ? heroStation(z) : Math.abs(z) < P.L / 2 ? carStation(P, z) : null; if (!s) return Infinity;
-  const [, , , , yb, wb, yt0, wr] = s, d = P.L / 2 - z; let yt = Math.max(yt0, yb + 0.02); const a = Math.abs(x), L = (y0, y1, t) => y0 + (y1 - y0) * t, fr = Math.min(1, Math.max(0, v.hero ? (z - 0.3) / 0.75 : (P.dB - d) / (P.dB - P.dA))), lip = wr + 0.16 + fr * Math.max(0, wb - wr - 0.12);   // fr: 1 alla base del parabrezza
+  const yb = s[4], wb = s[5], yt0 = s[6], wr = s[7], d = P.L / 2 - z; let yt = Math.max(yt0, yb + 0.02); const a = Math.abs(x), L = (y0, y1, t) => y0 + (y1 - y0) * t, fr = Math.min(1, Math.max(0, v.hero ? (z - 0.3) / 0.75 : (P.dB - d) / (P.dB - P.dA))), lip = wr + 0.16 + fr * Math.max(0, wb - wr - 0.12);   // fr: 1 alla base del parabrezza
   if (!v.hero && d > P.dA && d < P.dB) yt = Math.min(yt, cowl(P) + (P.hr - cowl(P)) * (d - P.dA) / (P.dB - P.dA) + 0.01);   // parabrezza: la scocca vera è fatta di facce piane, sotto la curva
   const ed = yt - 0.05;
   let y; if (a <= wr * 0.72) y = L(yt + 0.018, yt, a / (wr * 0.72)); else if (a <= wr) y = L(yt, ed, (a - wr * 0.72) / (wr * 0.28));

@@ -6,7 +6,13 @@ import * as THREE from 'three';
 function ombre() {
   // l'immagine serve solo a chi è ritagliato, che resta a three.js: qui non si guarda, così il programma di ognuno è uno solo
   const fai = () => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); for (const k of ['map', 'alphaMap']) Object.defineProperty(m, k, { get: () => null, set() {} }); return m; };
-  const semplici = fai(), tinte = fai();
+  const semplici = fai(), tinte = fai(), sole = fai(), intera = (m) => !(m && m.alphaTest > 0);
+  // (gt80) anche le mesh semplici hanno il loro, così quello di tutti resta a chi ha le ossa
+  Object.defineProperty(THREE.Mesh.prototype, 'customDepthMaterial', {
+    configurable: true,
+    get() { const m = this.material; return this._ombra || (this.isSkinnedMesh || this.isBatchedMesh || !(Array.isArray(m) ? m.every(intera) : intera(m)) ? undefined : sole); },
+    set(m) { this._ombra = m; }
+  });
   Object.defineProperty(THREE.InstancedMesh.prototype, 'customDepthMaterial', {
     configurable: true,
     get() { const m = this.material; return this._ombra || (Array.isArray(m) || m.alphaTest > 0 ? undefined : this.instanceColor ? tinte : semplici); },
@@ -29,6 +35,13 @@ function matrici() {
     const C = o.children; for (let i = 0, n = C.length; i < n; i++) { const c = C[i]; if (c.updateMatrixWorld === base) giu(c, forza); else c.updateMatrixWorld(forza); }
   };
   THREE.Scene.prototype.updateMatrixWorld = function (forza) { giu(this, forza); };
+}
+
+// Trasparenti a due facce (gt80): three.js li disegna due volte, prima il rovescio e poi il diritto, e ogni volta rimette mano al materiale e ne rifà
+// tutti i conti. Chi ha già i due materiali pronti (m.facce = [rovescio, diritto]) si disegna con quelli: stesso ordine, stessa immagine
+export function facce(renderer) {
+  const base = renderer.renderBufferDirect;
+  renderer.renderBufferDirect = function (camera, scena, geo, mat, ogg, gruppo) { base.call(this, camera, scena, geo, mat.facce && mat.side !== THREE.DoubleSide ? mat.facce[mat.side === THREE.BackSide ? 0 : 1] : mat, ogg, gruppo); };
 }
 
 export function risparmi() { ombre(); matrici(); }

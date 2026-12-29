@@ -2,20 +2,21 @@
 // precedenze, stop, semafori e rotonde, tiene la distanza da chi ha davanti e reagisce al giocatore
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
+import { manda } from './risparmi.js?v=gt80';
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt79';
-import { carMaterial, freeCarMat } from './models.js?v=gt79';
-import { tintaIstanza } from './tinte.js?v=gt79';
-import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt79';
-import { MANOVRE } from './manovre.js?v=gt79';
-import { GUIDATORE } from './guidatore.js?v=gt79';
-import { CORSIE } from './corsie.js?v=gt79';
-import { COLONNA } from './colonna.js?v=gt79';
-import { pendenza } from './ombre.js?v=gt79';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt79';
-import { ballo } from './urti.js?v=gt79';
-import { passo as rovescia, causa, togli, scoppio } from './ribalta.js?v=gt79';
-import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt79';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt80';
+import { carMaterial, freeCarMat } from './models.js?v=gt80';
+import { tintaIstanza } from './tinte.js?v=gt80';
+import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt80';
+import { MANOVRE } from './manovre.js?v=gt80';
+import { GUIDATORE } from './guidatore.js?v=gt80';
+import { CORSIE } from './corsie.js?v=gt80';
+import { COLONNA } from './colonna.js?v=gt80';
+import { pendenza } from './ombre.js?v=gt80';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt80';
+import { ballo } from './urti.js?v=gt80';
+import { passo as rovescia, causa, togli, scoppio } from './ribalta.js?v=gt80';
+import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt80';
 
 // le ruote di una geometria del traffico: di chi è ogni vertice, e il colore che le fa vedere girare. Restituisce il passo più lungo (js/ruote.js)
 const girevole = (g, geo) => { const Q = perTraffico(geo); g.setAttribute('ruota', Q.ruota); g.setAttribute('color', Q.color); return Q.passo; };
@@ -1198,7 +1199,7 @@ export class Traffic {
       bod.push(P);
       if (walker) { const b = this._pc || (this._pc = { v: 0, stat: true }); b.v = X && X.sola ? car.u : 0; b.stat = !(X && X.sola); b.x = car.x; b.y = car.y; b.z = car.z; b.hx = fx; b.hz = fz; b.L = (X && X.L) || 4.3; b.W = (X && X.W) || 1.8; b.r = b.W / 2; b.offs = car.circles.map((q) => q[0]); bod.push(b); }
     }
-    for (const q of this.obst.concat(this.obst2)) {
+    for (let k = 0, n = this.obst.length, m = n + this.obst2.length; k < m; k++) { const q = k < n ? this.obst[k] : this.obst2[k - n];
       let b = q._tb; if (!b) { const e = q.L / 2 - q.W / 2; b = q._tb = { v: 0, L: q.L, W: q.W, r: q.W / 2, offs: [e, 0, -e], stat: true }; }
       b.x = q.x; b.y = q.y; b.z = q.z; b.hx = Math.sin(q.yaw); b.hz = Math.cos(q.yaw);   // può essere stato spinto
       bod.push(b);
@@ -1308,7 +1309,7 @@ export class Traffic {
       const dx = sh.x1 - sh.x0, dy = sh.y1 - sh.y0, dz = sh.z1 - sh.z0;
       for (const m of sh.meshes) {
         const M = m.m, n = M.count; M.visible = n > 0 && dx >= 0; if (!M.visible) continue; M.boundingSphere.center.set(sh.x0 + dx / 2, sh.y0 + dy / 2 + sh.L * 0.25, sh.z0 + dz / 2); M.boundingSphere.radius = Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + sh.L * 0.9 + 2;
-        for (const [a, k] of [[M.instanceMatrix, 16], [m.lamp, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; }
+        manda(M.instanceMatrix, n); manda(m.lamp, n);
       }
     }
   }

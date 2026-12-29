@@ -4,10 +4,10 @@
 // veicolo: niente shader nuovi da compilare. L'altezza: tutto il modello scende di rideY (chi lo posiziona somma M.rideY alla quota) e
 // le ruote salgono di altrettanto, così restano a terra e chi è seduto dentro scende con la scocca.
 import * as THREE from 'three';
-import { VEHICLES, wheelGeo } from './vehicles.js?v=gt79';
-import { autoDi, attDi, assettoDi, corsaDi, ruotaAuto, quandoAuto, quandoCerchi, chiediCerchi } from './auto.js?v=gt79';   // (gt64) punti di attacco delle forme disegnate
-import { lin, GLASS, GLASS_T, CAR_MAT } from './models.js?v=gt79';
-import { cleanTune, RIMS, NEON, FLAME, DISEGNI } from './tuning.js?v=gt79';
+import { VEHICLES, wheelGeo } from './vehicles.js?v=gt80';
+import { autoDi, attDi, assettoDi, corsaDi, ruotaAuto, quandoAuto, quandoCerchi, chiediCerchi } from './auto.js?v=gt80';   // (gt64) punti di attacco delle forme disegnate
+import { lin, GLASS, GLASS_T, CAR_MAT1 } from './models.js?v=gt80';
+import { cleanTune, RIMS, NEON, FLAME, DISEGNI } from './tuning.js?v=gt80';
 
 const HERO = { L: 4.22, W: 0.89, hr: 1.4, yD: 1.0, eC: 0.52, eD: 0.1, y0: 0.2, spoiler: 'roof' };   // la Maestrale (js/models.js) nella forma delle altre
 
@@ -122,7 +122,7 @@ function ruotaDi(v, P, side, dis, hex, post = false) {
 function ruotaMaestrale(w, geo) {
   let o = w.spin.children.find((c) => c.userData.disegno); for (const c of w.spin.children) if (c !== o) c.visible = !geo;
   if (!geo) { if (o) o.visible = false; return; }
-  if (!o) { o = new THREE.Mesh(geo, CAR_MAT); o.userData.disegno = true; o.castShadow = true; w.spin.add(o); } o.geometry = geo; o.visible = true;
+  if (!o) { o = new THREE.Mesh(geo, CAR_MAT1); o.userData.disegno = true; o.castShadow = true; w.spin.add(o); } o.geometry = geo; o.visible = true;
 }
 // pinza colorata delle ruote disegnate: la stessa geometria, con un altro colore (i vertici sono suoi, la forma resta in comune)
 const PINZE = [null, null, '#b3201c', '#d9a514'], pinzaCol = (g, hex) => once('pin|' + g.uuid + '|' + hex, () => { const q = g.clone(), a = q.attributes.color.array, k = lin(hex); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; } return q; });

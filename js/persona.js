@@ -3,7 +3,7 @@
 // sella, armi lunghe, ginocchio…) si riportano sullo scheletro, e tutto quello che gli è appeso (armi, cibo, cappelli, casco) segue le
 // ossa nuove. Spazio delle ossa: quello del gruppo dell'eroe (guarda verso +z); a riposo, braccia lungo il corpo, rotazioni tutte a zero.
 import * as THREE from 'three';
-import { Andatura } from './andatura.js?v=gt79';
+import { Andatura } from './andatura.js?v=gt80';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI2 = Math.PI * 2, sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const PERSONA = { on: true, ready: false, D: null };
@@ -36,10 +36,10 @@ export function loadPersona(v = '') {
 
 // ---------------------------------------------------------------- quaternioni e vettori in array piatti (x, y, z, w)
 let BI = {};
-const qmul = (o, a, b) => { const [ax, ay, az, aw] = a, [bx, by, bz, bw] = b; o[0] = aw * bx + ax * bw + ay * bz - az * by; o[1] = aw * by - ax * bz + ay * bw + az * bx; o[2] = aw * bz + ax * by - ay * bx + az * bw; o[3] = aw * bw - ax * bx - ay * by - az * bz; return o; };
+const qmul = (o, a, b) => { const ax = a[0], ay = a[1], az = a[2], aw = a[3], bx = b[0], by = b[1], bz = b[2], bw = b[3]; o[0] = aw * bx + ax * bw + ay * bz - az * by; o[1] = aw * by - ax * bz + ay * bw + az * bx; o[2] = aw * bz + ax * by - ay * bx + az * bw; o[3] = aw * bw - ax * bx - ay * by - az * bz; return o; };
 const qinv = (a) => [-a[0], -a[1], -a[2], a[3]];
 const qnl = (o, a, b, t) => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -t : t, u = 1 - t; let x = a[0] * u + b[0] * s, y = a[1] * u + b[1] * s, z = a[2] * u + b[2] * s, w = a[3] * u + b[3] * s; const l = 1 / (Math.hypot(x, y, z, w) || 1); o[0] = x * l; o[1] = y * l; o[2] = z * l; o[3] = w * l; return o; };
-const qrot = (q, v) => { const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
+const qrot = (q, v) => { const x = q[0], y = q[1], z = q[2], w = q[3], tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
 const qax = (x, y, z, a) => { const s = Math.sin(a / 2); return [x * s, y * s, z * s, Math.cos(a / 2)]; };
 const qarc = (a, b) => nrmq([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2]]);   // da a verso b (unitari)
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -211,7 +211,8 @@ export class Body {
     const over = (k) => {   // di quanto la testa passa il soffitto, chinandosi di k
       for (let i = 0; i < 6; i++) W[BI[ks[i]]] = qmul([0, 0, 0, 1], W0[i], qax(1, 0, 0, k * (D0[i] * (1 - t) + D1[i] * t)));
       H[0] = H0[0]; H[1] = H0[1]; H[2] = H0[2] + 0.1 * k * t; P[BI.hips] = H; for (let i = 1; i < 6; i++) fk(ks[i]);
-      const h = P[BI.head], q = W[BI.head]; let m = -9; for (const p of pts) { const v = add(h, qrot(q, p)), e = v[1] - R.at(v[0], v[2]); if (e > m) m = e; } return m;
+      const h = P[BI.head], q = W[BI.head]; let m = -9; const x = q[0], y = q[1], z = q[2], w = q[3]; for (const p of pts) {   // h + q·p, senza creare niente: sono centinaia di punti a fotogramma (gt80)
+        const tx = 2 * (y * p[2] - z * p[1]), ty = 2 * (z * p[0] - x * p[2]), tz = 2 * (x * p[1] - y * p[0]), e = h[1] + (p[1] + w * ty + z * tx - x * tz) - R.at(h[0] + (p[0] + w * tx + y * tz - z * ty), h[2] + (p[2] + w * tz + x * ty - y * tx)); if (e > m) m = e; } return m;
     };
     const k0 = this.dk; let a = 0, b = 1.25, m = over(0); if (m <= 0) b = 0; else
     if ((m = over(b)) > 0) a = b; else for (let i = 0; i < 9; i++) { const c = (a + b) / 2; if (over(c) > 0) a = c; else b = c; }

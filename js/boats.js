@@ -3,9 +3,9 @@
 // z verso prua, x verso sinistra. Poi: barche ormeggiate ai moli e gozzi in secca sulle spiagge (data/barche.json, da
 // tools/barche.mjs), le barche che girano al largo lungo due rotte parallele alla costa, le scie bianche sull'acqua.
 import * as THREE from 'three';
-import { lin, carMaterial, freeCarMat } from './models.js?v=gt79';
-import { seaWave } from './car.js?v=gt79';
-import { manda } from './risparmi.js?v=gt79';
+import { lin, carMaterial, freeCarMat } from './models.js?v=gt80';
+import { seaWave } from './car.js?v=gt80';
+import { manda } from './risparmi.js?v=gt80';
 export { seaWave };
 
 const WHITE = '#f1f0ea', DARK = '#17181a', GREY = '#4a4d52', METAL = '#b3b7bc', GLASS = '#26323a', TEAK = '#a8784a', WOOD = '#8a5a30', ANTI = '#6e2019', CUSH = '#e6e0d0';
@@ -293,7 +293,7 @@ export class Marina {
 }
 
 // ---- scie: strisce bianche sull'acqua dietro a chi va (la mia barca e quelle che girano), che si allargano e sbiadiscono
-const WMAX = 900;
+const WMAX = 900, Q = new Float64Array(36), STRISCE = [0, 6, 24, 0, 24, 18, 6, 12, 30, 6, 30, 24];
 export class Wakes {
   constructor(scene, mare) {
     this.mare = mare; this.pts = new Map(); this.g = new THREE.BufferGeometry();
@@ -311,33 +311,33 @@ export class Wakes {
   // un punto della scia di chi (id): posizione, direzione, larghezza (dalla barca) e forza (dalla velocità)
   add(id, x, z, yaw, w, k, t) {
     let L = this.pts.get(id); if (!L) { L = []; this.pts.set(id, L); }
-    L.head = { x, z, yaw, w, k, t };   // l'ultimo tratto arriva sempre fin sotto la poppa
+const h = L.head || (L.head = {}); h.x = x; h.z = z; h.yaw = yaw; h.w = w; h.k = k; h.t = t;   // l'ultimo tratto arriva sempre fin sotto la poppa
     const last = L[L.length - 1]; if (last && Math.hypot(last.x - x, last.z - z) < 1.6) return;
     if (last && Math.hypot(last.x - x, last.z - z) > 30) L.length = 0;   // un salto (presa un'altra barca): scia nuova
     L.push({ x, z, yaw, w, k, t }); if (L.length > 90) L.shift();
   }
+  manda(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 18); a.needsUpdate = true; }
+  // i tre punti di traverso in A (bordo, centro, bordo), scritti in Q da o: x, y, z, quanta schiuma, posto di traverso, quanto è fresca
+  taglio(A, t, o) {
+    const M = this.mare, e = t - A.t, w = A.w * (1.1 + e * 1.1), c = Math.cos(A.yaw) * w, s = -Math.sin(A.yaw) * w;
+    const q = A.k ** 0.6 * Math.min(1, 0.5 + e * 6) * Math.max(0, 1 - e / 9) ** 1.4, f = Math.max(0, 1 - e / 3.2);   // nasce sotto la poppa sfumando, non con un taglio dritto
+    for (let u = -1; u < 2; u++, o += 6) { const x = A.x - c * u, z = A.z - s * u; Q[o] = x; Q[o + 1] = (M ? M.high(x, z) : 0) + 0.04; Q[o + 2] = z; Q[o + 3] = q; Q[o + 4] = u; Q[o + 5] = f; }
+  }
   update(t, lvl = 1) {
-    let n = 0; const M = this.mare; this.mat.uniforms.lvl.value = lvl; if (M) this.mat.uniforms.uO.value.set(Math.round(M.eye.x / 50) * 50, Math.round(M.eye.z / 50) * 50);
-    const hi = (p) => (M ? M.high(p[0], p[1]) : 0) + 0.04;
-    for (const [id, L] of this.pts) {
+    let n = 0; const M = this.mare, P = this.pos, al = this.al; this.mat.uniforms.lvl.value = lvl; if (M) this.mat.uniforms.uO.value.set(Math.round(M.eye.x / 50) * 50, Math.round(M.eye.z / 50) * 50);
+    for (const [id, L] of this.pts) {   // (gt80) niente liste usa e getta: si riscrive sempre lo stesso taccuino, un punto ogni sei numeri
       while (L.length && t - L[0].t > 9) L.shift();
       if (!L.length) { this.pts.delete(id); continue; }
       for (let i = 0; i < L.length && n < WMAX; i++) {
         const A = L[i], B = L[i + 1] || (L.head && t - L.head.t < 0.4 ? L.head : null); if (!B || Math.hypot(A.x - B.x, A.z - B.z) > 12) continue;
-        const ea = (t - A.t), eb = (t - B.t), wa = A.w * (1.1 + ea * 1.1), wb = B.w * (1.1 + eb * 1.1), f = (e) => Math.max(0, 1 - e / 3.2);
-        const g = (e) => Math.min(1, 0.5 + e * 6) * Math.max(0, 1 - e / 9) ** 1.4, aa = A.k ** 0.6 * g(ea), ab = B.k ** 0.6 * g(eb);   // nasce sotto la poppa sfumando, non con un taglio dritto
-        const ra = [Math.cos(A.yaw), -Math.sin(A.yaw)], rb = [Math.cos(B.yaw), -Math.sin(B.yaw)];
-        const pa = (u) => [A.x - ra[0] * wa * u, A.z - ra[1] * wa * u, aa, u, f(ea)], pb = (u) => [B.x - rb[0] * wb * u, B.z - rb[1] * wb * u, ab, u, f(eb)], C = [pa(0), pb(0)];   // due strisce: bordo, centro, bordo
-        for (const q of [[pa(-1), C[0], C[1], pb(-1)], [C[0], pa(1), pb(1), C[1]]]) {
-          if (n >= WMAX) break;
-          const o = n * 18, V = [q[0], q[1], q[2], q[0], q[2], q[3]]; for (const p of q) if (p.length < 6) p.push(hi(p));
-          for (let v = 0, w = o; v < 6; v++, w += 3) { const p = V[v]; this.pos[w] = p[0]; this.pos[w + 1] = p[5]; this.pos[w + 2] = p[1]; this.al[w] = p[2]; this.al[w + 1] = p[3]; this.al[w + 2] = p[4]; }
-          n++;
+        this.taglio(A, t, 0); this.taglio(B, t, 18);
+        for (let s = 0; s < 2 && n < WMAX; s++, n++) for (let v = 0, w = n * 18; v < 6; v++, w += 3) {   // due strisce: bordo, centro, bordo
+          const o = STRISCE[s * 6 + v]; P[w] = Q[o]; P[w + 1] = Q[o + 1]; P[w + 2] = Q[o + 2]; al[w] = Q[o + 3]; al[w + 1] = Q[o + 4]; al[w + 2] = Q[o + 5];
         }
       }
     }
     this.mesh.visible = n > 0; if (!n) return; this.g.setDrawRange(0, n * 6);
-    for (const a of [this.g.attributes.position, this.g.attributes.a]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 18); a.needsUpdate = true; }   // alla scheda solo i tratti che ci sono: senza scie niente
+    this.manda(this.g.attributes.position, n); this.manda(this.g.attributes.a, n);   // alla scheda solo i tratti che ci sono: senza scie niente
   }
 }
 

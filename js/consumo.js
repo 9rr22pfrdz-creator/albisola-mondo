@@ -4,7 +4,7 @@
 // La prima e la penultima tappa sono uguali: se la seconda volta va peggio, il telefono si è scaldato e si è frenato. L'ultima dice chi è il collo: con metà
 // risoluzione la scheda grafica ha un quarto del lavoro, il gioco lo stesso. In Alta c'è piazza Dante senza e con i materiali veri (js/rilievo.js), alternata
 // tre volte: così il caldo pesa uguale di qua e di là. La partita non ci rimette: da qui in poi non si salva più, e alla fine si ricarica.
-import { Scatti } from './scatti.js?v=gt79';
+import { Scatti } from './scatti.js?v=gt80';
 
 const CENTRO = { x: -2690, z: 3318, a: Math.atan2(-2477 + 2690, 3149 - 3318) }, MARE = { x: -86.6, z: 547.6, a: Math.atan2(-79.1 + 86.6, 566.1 - 547.6) }, PARCO = { x: -473, z: 373, a: 0 };
 const DANTE = { x: -13.5, z: 803, a: Math.atan2(-26.1 + 13.5, 779.8 - 803) };
@@ -64,8 +64,13 @@ export class Consumo {
   }
   // quanto costano i materiali: il confronto in millisecondi per fotogramma, che si sommano (i fotogrammi al secondo no)
   materiali() {
-    const M = this.M; if (!M || !M[0].length || !M[1].length) return []; const m = (L) => L.reduce((s, v) => s + 1000 / v, 0) / L.length, a = m(M[0]), b = m(M[1]), v = (x) => (Math.round(x * 10) / 10 || 0).toLocaleString('it-IT');
-    return [`Materiali veri: ${v(1000 / a)} al secondo senza, ${v(1000 / b)} con: ${v(b - a)} ms in più a fotogramma (${v((b / a - 1) * 100)}%)${1000 / b > 57 ? '; il telefono è al tetto dei fotogrammi, il costo vero può essere più alto' : ''}`];
+    const M = this.M; if (!M || !M[0].length || !M[1].length) return []; const v = (x) => (Math.round(x * 10) / 10 || 0).toLocaleString('it-IT');
+    // (gt80) il telefono cambia potenza da sé a metà prova: si confrontano solo due tappe di fila andate alla stessa velocità, e vale quella di mezzo
+    const F = []; for (let i = 0; i < Math.max(M[0].length, M[1].length); i++) for (const k of [0, 1]) if (M[k][i]) F.push([k, M[k][i]]);
+    const D = []; let salti = 0; for (let i = 1; i < F.length; i++) { const p = F[i - 1], q = F[i]; if (p[0] === q[0]) continue; const a = p[0] ? q[1] : p[1], b = p[0] ? p[1] : q[1]; if (Math.max(a, b) / Math.min(a, b) > 1.25) salti++; else D.push([a / b - 1, a, b]); }
+    if (!D.length) return ['Materiali veri: il telefono ha cambiato potenza a ogni tappa, confronto non riuscito'];
+    D.sort((a, b) => a[0] - b[0]); const [q, a, b] = D[D.length >> 1];
+    return [`Materiali veri: ${v(a)} al secondo senza, ${v(b)} con: ${v(1000 / b - 1000 / a)} ms in più a fotogramma (${v(q * 100)}%), su ${D.length} confronti${salti ? `; ${salti} scartati, il telefono aveva cambiato potenza` : ''}${b > 57 ? '; il telefono è al tetto dei fotogrammi, il costo vero può essere più alto' : ''}`];
   }
   // il percorso può cominciare alle spalle: ci si gira da fermi, un'inversione fra le auto in sosta non riuscirebbe sempre
   parte([x, z]) { const g = window.__game, c = this.G.car; g.navTo(x, z, 'Prova'); const q = this.punto(12); if (q) c.place(c.x, c.z, Math.atan2(q[0] - c.x, q[1] - c.z)); }

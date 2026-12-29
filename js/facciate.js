@@ -10,7 +10,7 @@
 // Vicino alla camera (U.uBalR metri) i balconi disegnati spariscono e al loro posto ci sono quelli veri, con cornicioni, pilastrini fra
 // le vetrine, ringhiere delle terrazze, tende, vasi e condizionatori: una mesh sola per tutto il giro, rifatta ogni tanto.
 import * as THREE from 'three';
-import { quota, speso } from './lavori.js?v=gt79';
+import { quota, speso } from './lavori.js?v=gt80';
 
 const cl = (c) => [Math.pow(((c >> 16) & 255) / 255, 2.2), Math.pow(((c >> 8) & 255) / 255, 2.2), Math.pow((c & 255) / 255, 2.2)];
 const SOLETTA = [0xd8d3c8, 0xe8ab78, 0xd98f78, 0xe5c983, 0xeeeae1, 0xbb9b82].map(cl), FERRO = [0x2b2c2e, 0x8fb4c9, 0x26272a, 0x2f4a3a, 0xe9e8e2, 0x5b4030].map(cl);
@@ -251,9 +251,10 @@ function* costruisci(w, R) {
 }
 
 const TUTTI = [{ start: 0, count: Infinity, materialIndex: 0 }], BUCHI = [], scatola = (p) => { const b = Float32Array.of(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < b[k]) b[k] = p[i]; if (p[i] > b[k + 3]) b[k + 3] = p[i]; } return b; };
+const vicino = (a, b) => a.dq - b.dq;
 export class Facciate {
   constructor(world, q) {
-    this.w = world; this.R = { low: 45, mid: 95, high: 125 }[q] || 95; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.cap = 0; this.posti = new Map(); this.liberi = []; this.giro = 0;
+    this.w = world; this.R = { low: 45, mid: 95, high: 125 }[q] || 95; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.cap = 0; this.posti = new Map(); this.liberi = []; this.giro = 0; this.vicini = [];
   }
   raggio() { return U.uBalR.value; }
   // (gt67) il posto per i balconi si prende tutto sulla schermata d'inizio, quanti ne servono nel punto più fitto di Savona (gt74: 44, 70 e 83
@@ -265,17 +266,17 @@ export class Facciate {
   // a ogni fotogramma, dalla camera: prepara i palazzi vicini un po' per volta, rifà la mesh quando serve; subito: tutto adesso (foto, prove)
   passo(x, y, z, subito = false) {
     const w = this.w, RM = this.R + 22, now = performance.now(), T = w.TILE, ms = Math.max(0.4, quota(0.2, 1, 1.6)); let manca = this.R;   // ms: meno, se in questo fotogramma si sta già facendo un riquadro
-    const V = []; let nuovo = false;
+    const V = this.vicini; V.length = 0; let nuovo = false;   // (gt80) i palazzi vicini, dal più vicino: R.dq la distanza
     for (const t of w.tiles.values()) {
       if (!t.fac || !t.ready) continue; const lontano = Math.hypot(Math.max(0, Math.abs(x - t.ox - T / 2) - T / 2), Math.max(0, Math.abs(z - t.oz - T / 2) - T / 2)) > RM + 40;
       if (lontano) { if (t.facV) { for (const R of t.fac) R.g = R.it = null; t.facV = false; } continue; }
       t.facV = true;
-      for (const R of t.fac) { const d = this.dist(R, x, y, z); if (d < RM) V.push([d, R]); }
+      for (const R of t.fac) { const d = this.dist(R, x, y, z); if (d < RM) { R.dq = d; V.push(R); } }
     }
-    V.sort((a, b) => a[0] - b[0]);
-    for (const [d, R] of V) if (!R.g) {
+    V.sort(vicino);
+    for (const R of V) if (!R.g) {
       const it = R.it || (R.it = costruisci(w, R)); let o = null; while ((subito || performance.now() - now < ms) && !(o = it.next()).done);
-      if (!o || !o.done) { manca = Math.min(manca, d - 1); break; } R.g = o.value; R.it = null; nuovo = true;
+      if (!o || !o.done) { manca = Math.min(manca, R.dq - 1); break; } R.g = o.value; R.it = null; nuovo = true;
     }
     // quando la camera si è spostata, o sono pronti palazzi nuovi, si aggiungono e si tolgono solo quelli che cambiano
     const C = this.C, mosso = !C || Math.hypot(x - C[0], z - C[2], y - C[1]) > 14;
@@ -287,10 +288,10 @@ export class Facciate {
   // (rifarla intera ogni 14 m voleva dire 20 MB al secondo guidando). Al massimo 5000 rettangoli a fotogramma; torna fin dove è completa
   monta(V, fino, subito) {
     const g0 = ++this.giro, P = this.posti; let fatti = 0, fin = fino, cambia = !this.fila;
-    for (const [, R] of V) { const s = P.get(R); if (s) s[2] = g0; }
+    for (const R of V) { const s = P.get(R); if (s) s[2] = g0; }
     for (const [R, s] of P) if (s[2] !== g0) { P.delete(R); this.libera(s[0], s[1]); cambia = true; }   // usciti dal raggio, o di un riquadro lasciato
-    for (const [d, R] of V) {
-      if (!R.g || d > fino) break; if (P.has(R)) continue; const n = R.g.nv / 4; if (!n) { P.set(R, [0, 0, g0]); continue; }
+    for (const R of V) {
+      const d = R.dq; if (!R.g || d > fino) break; if (P.has(R)) continue; const n = R.g.nv / 4; if (!n) { P.set(R, [0, 0, g0]); continue; }
       if (fatti && fatti + n > 5000 && !subito) { fin = d - 0.01; break; } fatti += n;
       let a = this.posto(n); if (a < 0) { this.allarga(n); a = this.posto(n); } P.set(R, [a, n, g0]); this.scrivi(R.g, a); cambia = true;
     }
