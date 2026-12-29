@@ -43,3 +43,9 @@ Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono sol
 | Righe dipinte sopra gli spartitraffico | Si tagliano sul rialzo, tranne quelle fatte apposta sul marciapiede |
 | `pianta.py` lento (88 s) | Le stesse zone allargate rifatte per ogni riga: calcolate una volta sola, 31 s |
 | Un palo o un'auto in piu' non si nota dall'alto | Dopo ogni posa guardare 6-12 viste **ad altezza d'uomo** prese in automatico lungo gli assi delle vie: li' saltano fuori gli errori di altezza e i doppioni |
+| Il disegno di controllo usciva specchiato rispetto alla foto | Verso del contorno letto al contrario in `scheda.py`: le viste e il gioco erano giusti. Provare sempre 3-4 facciate nel gioco prima di lanciarne centinaia |
+| Persiane a battente dove ci sono avvolgibili | Regola scritta in `GUIDA_FACCIATE.md`: telo dentro il vano = avvolgibile |
+| Viste dilatate: piani da 2,5 o 3,6 m | (gronda - terra) / (piani - 1) deve dare 2,9-3,2: si corregge la gronda, non il numero dei piani |
+| Spalle dei balconi, verande a filo, finestrelle della scala, tettoie non si potevano scrivere | Aggiunti gli extra `spalla`, `veranda`, `luce`, `tettoia` |
+
+Chi legge le facciate (prova su 13 lati): Opus e Sonnet contano uguale piani e colonne e consumano quasi gli stessi gettoni (circa 13 mila a lato); Opus sbaglia meno i serramenti e i lati di sbieco. Opus per i palazzi affacciati sulle vie, Sonnet per quelli arretrati.

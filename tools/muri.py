@@ -19,7 +19,11 @@ i metri letti dove comincia e dove finisce la facciata: qui si riporta tutto all
   "giu": [["serranda", 3.1, 5.3, 2.6, "grigio"]],                 [tipo, s0, s1, altezza, tinta]. finestra e grata: fino a 1,9 l'altezza è quella dell'apertura
                                                                   (davanzale a 1 m), oltre è la quota dell'architrave (davanzale a 0,95); un sesto numero dà il davanzale
   "extra": [["tenda", 1, 14.2, 17.0, "verde/bianco"], ["clima", 2, 9.1], ["pluviale", 2.3, "rame"], ["parabola", 3, 5], ["divisorio", 1, 9],
-            ["lesena", 8.2, 0.5, "#ccc"], ["fascia", 3.9, 0.3, "#ccc"]],       piano 0 = terreno; fascia: quota dal marciapiede, altezza
+            ["lesena", 8.2, 0.5, "#ccc"], ["fascia", 3.9, 0.3, "#ccc"],        piano 0 = terreno; fascia: quota dal marciapiede, altezza
+            ["spalla", 1, 3, 14.0, 1.3, "salmone"],                            muro pieno in fuori che chiude di fianco i balconi: dal piano, al piano, s, sporgenza, tinta
+            ["veranda", 2, 2, 14.0, 17.0, 1.2, "bianco"],                      balcone chiuso a vetri a filo della ringhiera: dal piano, al piano, s0, s1, sporgenza, tinta del telaio
+            ["luce", 5.4, 9.0, 1.1, 0.5],                                      finestrella che non sta al passo dei piani (scala): quota dal marciapiede del bordo basso, centro, larghezza, altezza
+            ["tettoia", 3, 14.0, 17.0, 1.3, "paglia"]],                        lastra fissa inclinata sopra il balcone di quel piano
   "luogo": 1,                          solo se deve vincere su un luogo simbolo (js/luoghi*.js), che altrimenti comanda
   "certo": 0.9, "nota": "" }
 Lettere: . muro | f F finestra e portafinestra con tapparella | p P con persiane | v V di solo vetro | b bagno | s scale, continua | l veranda | g lamelle |
@@ -123,6 +127,10 @@ def lati(s, b):   # una scheda -> { lato: elementi in centimetri }, già riporta
         elif t == 'pluviale': D = dove(F(c[1])); D and O[D[0]]['x'].append([t, cm(D[1]), tinta(s, c[2] if len(c) > 2 else None, serramento)])
         elif t == 'lesena': D = dove(F(c[1])); D and O[D[0]]['x'].append([t, cm(D[1]), cm(c[2] * k), tinta(s, c[3] if len(c) > 3 else None, intonaco)])
         elif t == 'fascia': [O[q]['x'].append([t, cm(c[1]), cm(c[2]), tinta(s, c[3] if len(c) > 3 else None, intonaco)]) for q in Q]
+        elif t == 'spalla': D = dove(F(c[3])); D and O[D[0]]['x'].append([t, c[1], min(c[2], piani), cm(max(0.09, min(D[2] - 0.09, D[1]))), cm(min(2, c[4])), tinta(s, c[5] if len(c) > 5 else None, intonaco)])
+        elif t == 'veranda': [O[q]['x'].append([t, c[1], min(c[2], piani), cm(a), cm(z), cm(min(2, c[5])), tinta(s, c[6] if len(c) > 6 else None)]) for q, a, z in pezzi(F(c[3]), F(c[4]), 0.5)]
+        elif t == 'luce': D = dove(F(c[2])); D and O[D[0]]['x'].append([t, cm(c[1]), cm(D[1]), cm(c[3] * k), cm(c[4])])
+        elif t == 'tettoia': [O[q]['x'].append([t, c[1], cm(a), cm(z), cm(min(2, c[4])), tinta(s, c[5] if len(c) > 5 else None)]) for q, a, z in pezzi(F(c[2]), F(c[3]), 0.5)]
         else: avviso(s, 'extra sconosciuto', t)
     return O
 

@@ -1,7 +1,7 @@
 # Leggere una facciata dalla vista raddrizzata
 
 Una vista `s/ID_LATO.jpg` mostra la stessa facciata da uno o due scatti vicini, raddrizzata in metri, e sotto una o due viste d'insieme da più lontano.
-Numeri in basso = metri lungo il lato (s); a sinistra = metri dal marciapiede. Linee rosse punteggiate = inizio, fine, terra e altezza del palazzo **nel gioco**:
+Numeri in basso = metri lungo il lato (s), di solito crescenti verso destra, in qualche palazzo verso sinistra: vale sempre il numero scritto; a sinistra = metri dal marciapiede. Linee rosse punteggiate = inizio, fine, terra e altezza del palazzo **nel gioco**:
 possono sbagliare, contano gli spigoli veri. Quello che sporge (balconi, tende) appare spostato via dalla camera e più grande: si misura dove tocca il muro.
 Nell'insieme si contano i piani e si vede quello che in primo piano è tagliato o coperto.
 
@@ -13,6 +13,9 @@ Si scrive `CARTELLA/f_ID_LATO.json`, **una scheda**; il formato, le lettere, le 
    Le due viste dello stesso lato possono essere spostate fra loro anche di 3 m: i metri si leggono **su una sola**, quella in cui si vedono i due spigoli (o quella che combacia con le linee rosse), e A e B su quella stessa.
 3. **col**: una voce per ogni colonna verticale di aperture, da sinistra a destra: [centro, larghezza dell'apertura, lettere dal primo piano in su]. Le colonne vere non sono regolari: si leggono, non si ripetono.
    Una porta che dà sul balcone è F o P, non f. Le tinte diverse si danno per colonna. Un piano che in quella colonna non ha niente è un punto.
+   **Avvolgibile o persiana?** Avvolgibile (f F): un telo a stecche che scende **dentro** il vano, con cassonetto; accanto al vano c'è solo muro. Persiana (p P): due ante che si aprono **fuori**, appoggiate al muro ai lati, o chiuse con la riga in mezzo.
+   Nei palazzi dal 1955 in poi sono quasi sempre avvolgibili, anche verdi. Se in una sola apertura si vede il telo a mezza altezza, tutto il palazzo ha avvolgibili.
+   Finestrelle della scala a mezzo piano: non lettera b, ma extra **luce**. Balcone chiuso a vetri a filo ringhiera: extra **veranda**. Muro pieno che chiude di fianco i balconi: extra **spalla**.
 4. **balc**: ogni balcone, o fila uguale di piani consecutivi; s0 e s1 al muro; sporgenza stimata (0,9-1,4). Balconi a piani alterni = voci separate.
 5. **giu**: il piano terra senza buchi importanti: ogni vetrina, serranda, portone, garage con inizio, fine, altezza. Fra una e l'altra è muro.
 6. **extra**: tende, condizionatori, pluviali, parabole, lesene, fasce: solo se si vedono; si mettono quelli che danno carattere, non ogni cavo.
@@ -26,5 +29,7 @@ Misure entro 15 cm, conteggi esatti: una colonna o un piano in meno si nota subi
 ## Come si lavora
 Si apre la vista, si scrive la scheda tutta in una volta, poi `python3 tools/rilievo/scheda.py ID_LATO … CARTELLA`: dice che cosa non torna e disegna `CARTELLA/ID_LATO.png` con gli stessi metri della vista.
 Si confronta una volta: numero di piani e di colonne, balconi, piano terra, tinte. Si corregge e basta: niente terzo giro.
+**Prova dei piani**: (gronda − terra) / (piani − 1) è quasi sempre 2,9-3,2. Se viene fuori di lì, la vista è dilatata: si corregge la gronda (e con lei terra) in proporzione, non il numero dei piani.
+Il marciapiede vero nella vista può stare a +0,5 o −0,5 m: le altezze si contano dal piede del muro, non dallo zero.
 I lati dello stesso palazzo hanno gli stessi piani, la stessa gronda, le stesse tinte di muro, cornici e serramenti, se la foto non mostra il contrario. I colori si leggono sulla vista meglio esposta, non su quella abbagliata dal sole.
 Lati corti (meno di 3 m) e rientranze: bastano muro, piani, gronda e le aperture che si vedono.

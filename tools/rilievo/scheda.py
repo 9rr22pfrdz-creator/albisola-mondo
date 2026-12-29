@@ -15,7 +15,7 @@ def disegna(nome, cart):
     fh = (H - s['terra']) / max(1, s['piani'] - 1)
     if s['piani'] > 1 and not 2.65 <= fh <= 4.3: print(f"  attenzione: {nome}: piani da {fh:.2f} m (gronda {H:.1f}, terra {s['terra']}): ricontare i piani o rimisurare")
     for a in muri.AVVISI: print('  attenzione:', a)
-    k = min(26, 1300 / (L + 2), 760 / (H + 2)); W, h = int((L + 2) * k), int((H + 2) * k); I = np.full((h + 24, W, 3), 235, np.uint8); ar = float((R[:, 0] * np.roll(R[:, 1], -1) - np.roll(R[:, 0], -1) * R[:, 1]).sum()); rov = ar < 0
+    k = min(26, 1300 / (L + 2), 760 / (H + 2)); W, h = int((L + 2) * k), int((H + 2) * k); I = np.full((h + 24, W, 3), 235, np.uint8); ar = float((R[:, 0] * np.roll(R[:, 1], -1) - np.roll(R[:, 0], -1) * R[:, 1]).sum()); rov = ar > 0   # contorno in senso orario visto dall'alto: da fuori i metri crescono verso sinistra, come nella vista
     X = lambda x: int(((L - x) if rov else x) * k + k); Y = lambda y: int(h - k * .6 - y * k)
     def ret(a, b, y, z, c, bordo=(60, 60, 60)): p, q = (min(X(a), X(b)), Y(z)), (max(X(a), X(b)), Y(y)); cv2.rectangle(I, p, q, c, -1); cv2.rectangle(I, p, q, bordo, 1)
     M = muri.tinta(s, (s.get('muro') or ['crema'])[0]); B = muri.tinta(s, (s.get('base') or [M])[0]); x0 = 0; ret(0, L, 0, H, bgr(max(0, M))); ret(0, L, 0, s['terra'], bgr(max(0, B)))
@@ -36,6 +36,10 @@ def disegna(nome, cart):
         for e in o['x']:
             if e[0] == 'tenda': y = PY(e[1]) + 2.4 if e[1] else min(2.9, s['terra']); ret(x0 + e[2] / 100, x0 + e[3] / 100, y - .5, y, bgr(max(0, e[4])))
             elif e[0] in ('clima', 'parabola'): x = x0 + e[2] / 100; ret(x - .4, x + .4, PY(max(1, e[1])) + .1, PY(max(1, e[1])) + .7, (250, 250, 250))
+            elif e[0] == 'spalla': ret(x0 + e[3] / 100 - .12, x0 + e[3] / 100 + .12, PY(e[1]), min(H, PY(e[2] + 1)), bgr(e[5]) if e[5] >= 0 else (150, 150, 200))
+            elif e[0] == 'veranda': [ret(x0 + e[3] / 100, x0 + e[4] / 100, PY(p) + .1, PY(p + 1) - .1, (150, 130, 110), bgr(max(0, e[6]))) for p in range(e[1], e[2] + 1)]
+            elif e[0] == 'luce': ret(x0 + (e[2] - e[3] / 2) / 100, x0 + (e[2] + e[3] / 2) / 100, e[1] / 100, (e[1] + e[4]) / 100, (70, 60, 50))
+            elif e[0] == 'tettoia': ret(x0 + e[2] / 100, x0 + e[3] / 100, PY(e[1]) + 2.35, PY(e[1]) + 2.6, bgr(max(0, e[5])))
             elif e[0] == 'pluviale': x = x0 + e[1] / 100; cv2.line(I, (X(x), Y(0)), (X(x), Y(H)), (90, 90, 90), 2)
         x0 += l
     A, Z = s.get('A', 0), s.get('B') or L   # i metri come si leggono sulla vista
