@@ -33,10 +33,11 @@ for a in (0, 1):
                 if t == 'A': assert e[1] in ('prato', 'terra', 'ghiaia', 'ghiaino', 'cemento'), 'fondo'
                 elif t != 'N': assert e[1] in range(20) and e[1] not in (8, 12, 14, 15, 18), 'materiale'
             elif t == 'S': assert e[3] == 0 or len(e[3]) == 2; cv2.polylines(o, [P(e[4])], False, {'b': (0, 0, 255), 'u': (255, 80, 0), 'g': (0, 170, 170)}[e[1]], max(2, int(e[2] * S / 100))); (a and cv2.putText(o, f'{i}' + (' tratt' if e[3] else ''), T(e[4][0]), f, .5, (0, 0, 160), 1))
+            elif t == 'D': assert e[1] in ('A', 'I') and isinstance(e[3], (int, float)) and 2 <= e[3] <= 60 and e[5] > 10; cv2.circle(o, T(e[4]), int(e[5]), BOR[e[1]], 3); (a and cv2.putText(o, f'{i}D {e[2]}', (int(e[4][0]), int(e[4][1] - e[5]) + 20), f, .6, BOR[e[1]], 2))
             elif t == 'Z':
-                a_, b, c, g = [np.array(q, float) for q in e[1]]; k = max(1, round((np.hypot(*(b - a_)) + np.hypot(*(c - g))) / 2 / S))
+                a_, b, c, g = [np.array(q, float) for q in e[1]]; k = next((q for q in e[2:] if isinstance(q, int)), 0) or max(1, round((np.hypot(*(b - a_)) + np.hypot(*(c - g))) / 2 / S))
                 for j in range(k): u, v = (j + .25) / k, (j + .75) / k; cv2.polylines(o, [P([a_ + (b - a_) * u, a_ + (b - a_) * v, g + (c - g) * v, g + (c - g) * u])], True, (0, 0, 255), 2)
-            elif t == 'T': cv2.arrowedLine(o, T(e[2]), T(e[1]), (0, 0, 255), 3); assert e[3] > 10
+            elif t == 'T': assert len(e) == 4 or e[4] == 'vuoto'; cv2.arrowedLine(o, T(e[2]), T(e[1]), (0, 0, 255), 3); assert e[3] > 10
             elif t == 'H': cv2.polylines(o, [P(e[3])], True, (200, 160, 0), 2); cv2.line(o, T(e[4][0]), T(e[4][1]), (200, 160, 0), 6)
             elif t == 'W': cv2.arrowedLine(o, T(e[2]), T(e[3]), (0, 0, 255), 3); cv2.putText(o, e[1], T(e[2]), f, .8, (0, 0, 255), 2); assert e[1] in ('STOP', 'BUS') and len(e) == 6
             elif t == 'P': assert e[1] in ('linea', 'pettine', 'spina', 'moto') and len(e[2]) == 4; cv2.polylines(o, [P(e[2])], True, (230, 60, 60), 3); cv2.line(o, T(e[2][0]), T(e[2][1]), (120, 0, 0), 5); (a and cv2.putText(o, f'{i} {e[1]}', T(P(e[2]).mean(0)), f, .6, (230, 60, 60), 2))

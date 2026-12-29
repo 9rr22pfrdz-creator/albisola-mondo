@@ -22,8 +22,9 @@ Dove si incrociano due passaggi la stessa cosa può comparire due volte, spostat
 | non rilevato | `["N",[…]]` | zona non vista o illeggibile, che NON va indovinata (dietro muri, cortili, bordo del cerchio visto) |
 | piede dei muri | `["E",[[x,y],…]]` | dove i muri dei palazzi toccano terra **nella vista** (non le linee rosse, che possono sbagliare anche di 2 m): una linea per facciata, da spigolo a spigolo. Servono i muri di tutt'e due i lati della via: `tools/rilievo/campo.py` ne ricava lo scarto comune del rilievo, `tools/piante.py` corregge il resto |
 | riga | `["S",colore,cm,tratto,[[x,y],…]]` | colore b bianca, g gialla, u blu; cm larghezza vera (12 di solito, 30-50 le linee di stop); tratto 0 = continua, `[pieno,vuoto]` in metri = tratteggiata: una sola riga da capo a fondo. Doppia riga = due righe |
-| strisce pedonali | `["Z",[a,b,c,d]]` | i quattro angoli del rettangolo che contiene tutte le strisce: a-b lungo la fila (di traverso alla strada), b-c lungo le singole strisce |
-| triangolo | `["T",punta,centroBase,larghezzaBase]` | dare precedenza |
+| strisce pedonali | `["Z",[a,b,c,d],7]` | il numero = quante strisce bianche si contano (sempre, quando si vedono). I quattro angoli del rettangolo che contiene tutte le strisce: a-b lungo la fila (di traverso alla strada), b-c lungo le singole strisce |
+| triangolo | `["T",punta,centroBase,larghezzaBase]` | dente di precedenza, pieno: uno per dente, tutta la fila. Il simbolo grande a solo contorno: aggiungere `,"vuoto"` |
+| rotonda | `["D","I",mat,cm,centro,raggio]` o `["D","A",fondo,cm,centro,raggio]` | disco **intero** in pixel, anche se esce dal riquadro: si scrive una volta sola, nel riquadro dove sta il centro. Anelli = dischi uno sull'altro (il più piccolo sta sopra). Negli altri riquadri lì non si disegna niente |
 | zebratura | `["H",colore,cm,[contorno],[p,q]]` | cm larghezza delle bande, p-q una banda |
 | scritta | `["W","STOP",centro,cima,largoM,altoM]` | STOP o BUS; cima = punto verso cui è l'alto delle lettere |
 | simbolo | `["G","freccia",centro,cima]` | freccia, freccia_destra, freccia_sinistra, freccia_dritta_destra, freccia_dritta_sinistra, pedone, disabili; cima = la punta, o l'alto della figura |

@@ -7,7 +7,9 @@ Legge i pannelli di tools/rilievo/suolo/*.json: {x0, z0 (angolo nel mondo, metri
   A fondo h punti       aiuola (prato terra ghiaia)           I mat h punti      isola
   F mat punti           pavimentazione a filo, senza cordolo  N punti            non rilevato: lì resta quello di prima
   S colore cm tratto punti   riga (b bianca, u blu, g gialla; tratto 0 continua, oppure [pieno, vuoto] in metri)
-  Z [a b c d]           strisce pedonali: a-b lungo la fila, b-c lungo la striscia          T punta base largo   triangolo di precedenza
+  Z [a b c d] quante    strisce pedonali: a-b lungo la fila, b-c lungo la striscia; quante facoltativo (una al metro)
+  T punta base largo ["vuoto"]   dente di precedenza, pieno; vuoto = il simbolo grande, solo contorno
+  D A|I fondo|mat h centro raggio   disco intero (rotonde): anelli uno dentro l'altro = piu' dischi, il piu' piccolo sta sopra; si scrive una volta sola, dove sta il centro
   H colore cm punti [p q]    zebratura parallela a p-q        W testo punto cima largo alto (STOP, BUS)
   G simbolo punto cima [alto m]   freccia, pedone, posto riservato
   P linea|pettine|spina|moto [a b c d] [p q]   sosta: a-b lungo il marciapiede, c-d verso la strada   C tipo metri punti   muretto, ringhiera, siepe
@@ -72,7 +74,7 @@ def scrivi(k, a, su, new):
 # ---------------------------------------------------------------- i pannelli, in metri del mondo
 class Zona: pass
 def carica():
-    Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri = [], [], [], [], [], [], [], []; C = rilievo.di()
+    Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri, Q.dischi = [], [], [], [], [], [], [], [], []; C = rilievo.di()
     F = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rilievo.cartella(), 'g_*.json')))]; giunte.cuci({(d['x0'], d['z0']): d for d in F if d.get('w', 36) == 36})
     for d in F:
         s = d.get('ppm') or 1536 / d.get('w', 36); w = lambda c: C.punto(d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = C.contorno(d['x0'], d['z0'], d['x0'] + d.get('w', 36), d['z0'] + d.get('h', 30)); Q.rett.append(R)
@@ -80,13 +82,19 @@ def carica():
         for e in d['o']:
             t = e[0]
             if t in 'MRAIFN':
-                pts = e[-1] if t in 'RFN' or isinstance(e[-1][0], list) else e[-2]; g = Polygon(fitti(pts)).buffer(0).intersection(R)
+                pts = e[-1] if t in 'RFN' or isinstance(e[-1][0], list) else e[-2]; g = shapely.make_valid(Polygon(fitti(pts))).intersection(R)   # contorni col taglio per il buco: dentro e fuori alternati
                 if t == 'N': Q.no.append(g); continue
                 mat = FONDI.get(e[1], e[1]) if t == 'A' else e[1]; h = 0 if t in 'RF' else e[2]; Q.p.setdefault((t, mat, h), []).append(g)
             elif t == 'S': Q.righe.append((COL[e[1]], e[2] / 100, e[3], LineString(fitti(e[4]))))
-            elif t == 'Z': Q.zeb.append(W(e[1]))
+            elif t == 'D': c, r = w(e[4]), e[5] / s; Q.dischi.append(((e[1], FONDI.get(e[2], e[2]), e[3]), Point(c).buffer(r, 32)))
+            elif t == 'Z': Q.zeb.append((*W(e[1]), next((q for q in e[2:] if isinstance(q, int)), 0)))
             elif t == 'T':
-                a, b = np.array(w(e[1])), np.array(w(e[2])); u = (a - b) / np.hypot(*(a - b)); n = np.array([-u[1], u[0]]) * e[3] / s / 2; q = [a, b + n, b - n, a]; Q.righe.append((0, .13, 0, LineString(q)))
+                a, b = np.array(w(e[1])), np.array(w(e[2])); u = (a - b) / np.hypot(*(a - b)); n = np.array([-u[1], u[0]]) * e[3] / s / 2; q = [a, b + n, b - n, a]; g = Polygon(q[:3])
+                if 'vuoto' in e: Q.righe.append((0, .13, 0, LineString(q))); continue
+                while g.area > 1e-3:   # pieno: giri di riga uno dentro l'altro
+                    g = g.buffer(-.05, join_style='mitre')
+                    if g.is_empty: break
+                    Q.righe.append((0, .11, 0, LineString(g.exterior.coords))); g = g.buffer(-.05, join_style='mitre')
             elif t == 'H':
                 g = Polygon(W(e[3])).buffer(0); p, q = map(np.array, W(e[4])); u = (q - p) / np.hypot(*(q - p)); n = np.array([-u[1], u[0]]); c = np.array(g.centroid.coords[0]); L = e[2] / 100
                 for i in range(-40, 41):
@@ -105,6 +113,9 @@ def carica():
             elif t == 'W': a, b = np.array(w(e[2])), np.array(w(e[3])); Q.sg.append([e[1], *a, math.atan2(*(b - a)), e[4], e[5]])
             elif t == 'O':
                 a = np.array(w(e[2])); v = e[3] if len(e) > 3 and e[3] else None; Q.og.append([e[1], *a, math.atan2(*(np.array(w(v)) - a)) if v else 0, e[4] if len(e) > 4 else {}])
+    for k, g in sorted(Q.dischi, key=lambda q: -q[1].area):   # le rotonde stanno sopra a tutto quello che i ricalchi vicini mettono li'
+        for v in Q.p.values(): v[:] = [q.difference(g) for q in v]
+        Q.p.setdefault(k, []).append(g)
     Q.reg = unary_union(Q.rett).difference(unary_union(Q.no)) if Q.rett else Polygon(); return Q
 
 def prepara(Q, case, vie):
@@ -179,9 +190,9 @@ def principale(togli=False):
                 pv['k'].append([round(w * 100), hh, cm(c, ox, oz)])
         for c, w, tr, l in Q.righe:
             for q in tratti(l.intersection(B)): pv['dec'].append([c, w, *(tr or (0, 0)), 0.0, [round(v, 2) for p in q.coords for v in p], 0])
-        for a, b, c, e in Q.zeb:
+        for a, b, c, e, ns in Q.zeb:
             a, b, c, e = map(np.array, (a, b, c, e)); m = (a + b + c + e) / 4
-            if qui(*m): u = (c - b + e - a) / 2; pv['z'].append([*(round(float(v), 2) for v in m), round(math.atan2(*u), 3), round(float(np.hypot(*(b - a + c - e)) / 2), 2), [round(float(v), 2) for p in (a, b, c, e) for v in p]])
+            if qui(*m): u = (c - b + e - a) / 2; pv['z'].append([*(round(float(v), 2) for v in m), round(math.atan2(*u), 3), round(float(np.hypot(*(b - a + c - e)) / 2), 2), [round(float(v), 2) for p in (a, b, c, e) for v in p], *([ns] if ns else [])])
         for t, x, z, an, w, h in Q.sg:
             if qui(x, z): pv['sg'].append([t, round(x, 2), round(z, 2), round(an, 3), w, h])
         for t, x, z, an, o in Q.og:

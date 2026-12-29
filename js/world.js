@@ -1433,9 +1433,9 @@ export class World {
       }
     }
     hf = (x, z) => this.groundAt(x, z); t.dkO = 0;
-    for (const [x, z, a, w, r4] of d.zeb) {   // strisce pedonali
+    for (const [x, z, a, w, r4, ns] of d.zeb) {   // strisce pedonali
       if (P.length - fatti > 9000) { fatti = P.length; yield; }
-      if (r4) { const n = Math.max(1, Math.round(w)), [ax, az, bx, bz, cx, cz, ex, ez] = r4; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; strip([ax + (bx - ax) * u, az + (bz - az) * u, ex + (cx - ex) * u, ez + (cz - ez) * u], 0.5 * w / n, COL[0], 0.04); } continue; }   // (gt81) ricalcate: dove e storte come sono
+      if (r4) { const n = ns || Math.max(1, Math.round(w)), [ax, az, bx, bz, cx, cz, ex, ez] = r4; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; strip([ax + (bx - ax) * u, az + (bz - az) * u, ex + (cx - ex) * u, ez + (cz - ez) * u], 0.5 * w / n, COL[0], 0.04); } continue; }   // (gt81) ricalcate: dove e storte come sono
       const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx;
       for (let o = -w / 2 + 0.35; o <= w / 2 - 0.3; o += 1.0) {
         const cx = x + rx * o, cz = z + rz * o;

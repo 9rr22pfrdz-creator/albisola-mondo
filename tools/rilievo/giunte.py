@@ -16,6 +16,7 @@ def punti(e):
     if t == 'C': return [e[3]]
     if t == 'H': return [e[3], e[4]]
     if t == 'T': return [[e[1], e[2]]]
+    if t == 'D': return [[e[4]]]
     if t in 'WG': return [[e[2], e[3]]]
     if t == 'P': return [e[2]] + [q for q in e[3:] if L(q)]
     if t == 'O': return [[e[2]] + [q for q in e[3:4] if L(q)]]
