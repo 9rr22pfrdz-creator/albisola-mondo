@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Controllo e disegno di una scheda di facciata, da confrontare con la vista raddrizzata.
+Uso: scheda.py ID_LATO [ID_LATO ...] CARTELLA     legge CARTELLA/f_ID_LATO.json, dice che cosa non torna e disegna CARTELLA/ID_LATO.png (stessi metri e stesso verso della vista).
+     scheda.py --unisci CARTELLA USCITA.json      tutte le schede in un elenco solo, per tools/muri.py"""
+import glob, json, os, sys
+import cv2, numpy as np
+Q = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(Q))
+import muri
+CASE = json.load(open(os.path.join(os.path.dirname(Q), 'rilievo360', 'case_zona.json')))
+bgr = lambda c: (c & 255, (c >> 8) & 255, (c >> 16) & 255)
+def disegna(nome, cart):
+    s = json.load(open(f'{cart}/f_{nome}.json')); r, y0, y1 = CASE[s['id']]; R = np.array(r).reshape(-1, 2); n = len(R); qs = s['q'] if isinstance(s['q'], list) else [s['q']]; H = s.get('gronda') or y1 - y0
+    if s.get('certo') == 0 or 'piani' not in s: print(nome, 'illeggibile:', s.get('nota')); return
+    muri.AVVISI.clear(); O = muri.lati(s, {'r': r, 'id': s['id']}); LL = [float(np.hypot(*(R[(q + 1) % n] - R[q]))) for q in qs]; L = sum(LL)
+    fh = (H - s['terra']) / max(1, s['piani'] - 1)
+    if s['piani'] > 1 and not 2.65 <= fh <= 4.3: print(f"  attenzione: {nome}: piani da {fh:.2f} m (gronda {H:.1f}, terra {s['terra']}): ricontare i piani o rimisurare")
+    for a in muri.AVVISI: print('  attenzione:', a)
+    k = min(26, 1300 / (L + 2), 760 / (H + 2)); W, h = int((L + 2) * k), int((H + 2) * k); I = np.full((h + 24, W, 3), 235, np.uint8); ar = float((R[:, 0] * np.roll(R[:, 1], -1) - np.roll(R[:, 0], -1) * R[:, 1]).sum()); rov = ar < 0
+    X = lambda x: int(((L - x) if rov else x) * k + k); Y = lambda y: int(h - k * .6 - y * k)
+    def ret(a, b, y, z, c, bordo=(60, 60, 60)): p, q = (min(X(a), X(b)), Y(z)), (max(X(a), X(b)), Y(y)); cv2.rectangle(I, p, q, c, -1); cv2.rectangle(I, p, q, bordo, 1)
+    M = muri.tinta(s, (s.get('muro') or ['crema'])[0]); B = muri.tinta(s, (s.get('base') or [M])[0]); x0 = 0; ret(0, L, 0, H, bgr(max(0, M))); ret(0, L, 0, s['terra'], bgr(max(0, B)))
+    PY = lambda p: s['terra'] + (p - 1) * fh
+    for q, l in zip(qs, LL):
+        o = O.get(q) or {'c': [], 'b': [], 'g': [], 'x': []}
+        for c in o['c']:
+            for p, t in enumerate(c[2], 1):
+                if t == '.': continue
+                x, w = x0 + c[0] / 100, c[1] / 200; porta = t in 'FPAdlV'; y = PY(p) + (.05 if porta else .95); z = PY(p) + (2.3 if t != 'b' else 1.9); y = PY(p) + 1.35 if t == 'b' else y; col = bgr(c[3]) if c[3] >= 0 else (90, 90, 90)
+                if t in 'pP': ret(x - w - w * .9, x - w, y, z, col); ret(x + w, x + w + w * .9, y, z, col)
+                ret(x - w, x + w, y, z, (70, 60, 50))
+                if t in 'fF': ret(x - w, x + w, y + (z - y) * .6, z, col)
+                if t not in 'fFpP': cv2.putText(I, t, (X(x) - 4, (Y(y) + Y(z)) // 2 + 4), 0, .4, (255, 255, 255), 1)
+        for b in o['b']:
+            for p in range(b[0], b[1] + 1): a, z = x0 + b[2] / 100, x0 + b[3] / 100; ret(a, z, PY(p) - .2, PY(p) + .02, bgr(b[6]) if b[6] >= 0 else (200, 200, 200)); F = I.copy(); I2 = I; ret(a, z, PY(p), PY(p) + 1, bgr(b[7]) if b[7] >= 0 else (70, 70, 70)); cv2.addWeighted(F, .45, I, .55, 0, I)
+        for g in o['g']: ret(x0 + g[1] / 100, x0 + g[2] / 100, (g[5] if len(g) > 5 else 0) / 100, g[3] / 100, bgr(g[4]) if g[4] >= 0 else (120, 100, 80)); cv2.putText(I, muri.TIPI[g[0]][:8], (min(X(x0 + g[1] / 100), X(x0 + g[2] / 100)) + 2, Y(.4)), 0, .33, (255, 255, 255), 1)
+        for e in o['x']:
+            if e[0] == 'tenda': y = PY(e[1]) + 2.4 if e[1] else min(2.9, s['terra']); ret(x0 + e[2] / 100, x0 + e[3] / 100, y - .5, y, bgr(max(0, e[4])))
+            elif e[0] in ('clima', 'parabola'): x = x0 + e[2] / 100; ret(x - .4, x + .4, PY(max(1, e[1])) + .1, PY(max(1, e[1])) + .7, (250, 250, 250))
+            elif e[0] == 'pluviale': x = x0 + e[1] / 100; cv2.line(I, (X(x), Y(0)), (X(x), Y(H)), (90, 90, 90), 2)
+        x0 += l
+    A, Z = s.get('A', 0), s.get('B') or L   # i metri come si leggono sulla vista
+    for m in range(int(np.ceil(min(A, Z))), int(max(A, Z)) + 1):
+        x = X((m - A) * L / (Z - A)); cv2.line(I, (x, h), (x, h + 5), (0, 0, 0), 1)
+        if m % 2 == 0: cv2.putText(I, str(m), (x - 6, h + 18), 0, .38, (0, 0, 0), 1)
+    cv2.imwrite(f'{cart}/{nome}.png', I); print(nome, 'disegnata', f"{L:.1f} x {H:.1f} m, {s['piani']} piani da {fh:.2f}")
+if __name__ == '__main__':
+    A = sys.argv[1:]
+    if A[0] == '--unisci': S = [json.load(open(f)) for f in sorted(glob.glob(A[1] + '/f_*.json'))]; V = [s for s in S if s.get('certo') and 'piani' in s]; json.dump(V, open(A[2], 'w'), ensure_ascii=False, separators=(',', ':')); print(len(V), 'schede su', len(S))
+    else:
+        for n in A[:-1]: disegna(n, A[-1])

@@ -36,3 +36,10 @@ Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono sol
 | Il Mac va in stop e si scollega | tenere acceso; i programmi salvano i risultati a ogni passo e ripartono |
 | Luogo già disegnato a mano (rotonda) che si vede doppio | si aggancia al centro rilevato (`pv.ro`) |
 | Mezzeria sopra le strisce pedonali | `pianta.py` ferma le righe prima delle strisce |
+| Decine di lampioni ammucchiati agli incroci | Tipo e verso degli arredi scambiati (l'ordine e' `[x, z, verso, tipo]`): ogni palo diventava un lampione e i vecchi non sparivano. Ora ci pensa `tools/rilievo/arredi.py` |
+| Dall'alto di un palo si vede solo il piede | Si decide che cos'e' da quello che ha accanto: strisce, STOP, denti di precedenza, sosta; un lampione ogni 14-34 m |
+| Cordoli alti 45 cm in tutta la zona | Un solo gradino ricalcato a 45 cm comandava su tutti (si prendeva il massimo). Ora ogni marciapiede tiene la sua altezza |
+| Strisce di prato fra marciapiede e palazzo | Gli spazi fino a 3,6 m si chiudono da soli con lo stesso marciapiede |
+| Righe dipinte sopra gli spartitraffico | Si tagliano sul rialzo, tranne quelle fatte apposta sul marciapiede |
+| `pianta.py` lento (88 s) | Le stesse zone allargate rifatte per ogni riga: calcolate una volta sola, 31 s |
+| Un palo o un'auto in piu' non si nota dall'alto | Dopo ogni posa guardare 6-12 viste **ad altezza d'uomo** prese in automatico lungo gli assi delle vie: li' saltano fuori gli errori di altezza e i doppioni |

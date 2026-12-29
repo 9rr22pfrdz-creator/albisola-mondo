@@ -8,6 +8,7 @@ Ripetibile: ogni lancio toglie quel che ha scritto quello di prima (gli original
 Una scheda per LATO del palazzo (q = indice in b.r) o per una FILA di lati consecutivi (q = elenco). Metri letti sulla foto raddrizzata; A e B sono
 i metri letti dove comincia e dove finisce la facciata: qui si riporta tutto alla lunghezza vera del lato. s cresce da r[q] a r[q+1].
 { "id": "229074_16920", "q": [5], "A": 1.9, "B": 21.5,   senza A e B i metri sono già quelli del lato
+  "gronda": 16.4,                      facoltativa ma preziosa: metri dal marciapiede alla gronda (o alla cima del parapetto), dove finisce il muro
   "piani": 4, "terra": 4.2,            piani fuori terra col terreno; altezza del terreno, dal marciapiede al pavimento del primo piano
   "muro": ["salmone", 0], "base": ["ocra", 0], "sporco": 1,       tinta (nome qui sotto o #hex) e materiale; sporco 0-3
   "scuri": ["verde"], "cornici": null, "fasce": 0,                tinte dei serramenti (più d'una: a caso, colonna per colonna); cornici: tinta; fasce: 0, 1 (chiare) o #hex
@@ -168,8 +169,9 @@ def palazzo(b, d, S, luoghi):
     if not l: return False
     r, n, q = b['r'], len(b['r']) // 2, next(iter(l)); z = (q + 1) % n; suolo = max(b['y0'], (terreno(d, r[q * 2], r[q * 2 + 1]) + terreno(d, r[z * 2], r[z * 2 + 1])) / 2) if not b.get('pz') else b['y0']
     o = {k: b.get(k) for k in ('c', 'g', 's', 'u', 'sd', 'gm')}; terra = s0['terra']; fh = (b['y1'] - suolo - terra) / (piani - 1) if piani > 1 else 3
-    if not 2.7 <= fh <= 3.6:
-        y = round(suolo + terra + 3.05 * (piani - 1), 2); avviso(s0, f"altezza dei piani {fh:.2f} m: la cima passa da {b['y1']} a {y}"); o['y1'], o['dy'] = b['y1'], b['rv'][1::5]; b['rv'][1::5] = [round(v + y - b['y1'], 2) for v in b['rv'][1::5]]; b['y1'] = y
+    gr = sorted(s['gronda'] for s in S if s.get('gronda')); gr = gr[len(gr) // 2] if gr else 0; gr = gr if gr and (piani < 2 or 2.65 <= (gr - terra) / (piani - 1) <= 4.3) else 0
+    if gr and abs(suolo + gr - b['y1']) > .25 or not gr and not 2.7 <= fh <= 3.6:
+        y = round(suolo + (gr or terra + 3.05 * (piani - 1)), 2); avviso(s0, f"altezza dei piani {fh:.2f} m: la cima passa da {b['y1']} a {y}"); o['y1'], o['dy'] = b['y1'], b['rv'][1::5]; b['rv'][1::5] = [round(v + y - b['y1'], 2) for v in b['rv'][1::5]]; b['y1'] = y
     nascosti(b, None, l, piani - 1)
     B = [x for v in l.values() for x in v['b']]; C = ''.join(c[2] for v in l.values() for c in v['c']); pers = sum(C.count(x) for x in 'pP') > sum(C.count(x) for x in 'fF')
     sc = next((c[3] for v in l.values() for c in v['c'] if c[3] >= 0), b['s']); sd = b.get('sd', 0); b.update(c=M[0], g=M[2], s=sc)

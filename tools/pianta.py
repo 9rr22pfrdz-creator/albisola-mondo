@@ -141,19 +141,25 @@ def prepara(Q, case, vie):
     for i, (k, g) in enumerate(S):
         if k[0] == 'M': v = [p.buffer(.01) for p in fessure if p.distance(g) < .02]; S[i] = (k, unary_union([g, *v]).difference(unary_union([q for z, q in S if z[0] != 'M' and z[0] != 'F'])) if v else g); fessure = [p for p in fessure if p.distance(g) >= .02]
     alti = unary_union([g for k, g in S if k[0] in 'MRAI']).buffer(.015).buffer(-.015); aiu = unary_union([g for k, g in S if k[0] in 'AI']); sci = unary_union([g for k, g in S if k[0] == 'R']); mar = unary_union([g for k, g in S if k[0] == 'M'])
-    bordo = alti.boundary.difference(casa.buffer(.12)).difference(Q.reg.boundary.buffer(.06)); bocca = bordo.intersection(sci.buffer(.05)) if not sci.is_empty else LineString()
+    casab, regb = casa.buffer(.12), Q.reg.boundary.buffer(.06); bordo = alti.boundary.difference(casab).difference(regb); bocca = bordo.intersection(sci.buffer(.05)) if not sci.is_empty else LineString()
     bocca = unary_union([l for l in tratti(bocca) if l.length > .5]) if tratti(bocca) else None
-    H = max([k[2] for k in P if k[0] == 'M'] or [12]); quota = lambda x, z, h: h if bocca is None else round(min(h, 2 + (h - 2) * bocca.distance(Point(x, z)) / RAMPA), 1)
+    am = {}; [am.__setitem__(k[2], am.get(k[2], 0) + g.area) for k, g in P.items() if k[0] == 'M']; H = max(am, key=am.get) if am else 12;   # l'altezza piu' comune; ogni marciapiede tiene la sua
+    quota = lambda x, z, h: h if bocca is None else round(min(h, 2 + (h - 2) * bocca.distance(Point(x, z)) / RAMPA), 1)
     cord = []   # [larghezza, linea orientata con la parte alta a destra, quota fissa o None]
     def orienta(l, g):
         m = l.interpolate(.5, normalized=True); a = l.interpolate(max(0, l.length / 2 - .1)); b = l.interpolate(l.length / 2 + .1); dx, dz = b.x - a.x, b.y - a.y; L = math.hypot(dx, dz) or 1
         return l if g.contains(Point(m.x - dz / L * .08, m.y + dx / L * .08)) else l.reverse()
-    for l in tratti(bordo.difference(aiu.buffer(.03))): cord.append((KW, orienta(l, alti), None))
+    resto = bordo.difference(aiu.buffer(.03))
+    for h in sorted({k[2] for k, _ in S if k[0] == 'M'} - {H}):   # i pochi con un'altezza loro
+        z = unary_union([g for k, g in S if k[0] == 'M' and k[2] == h]).buffer(.04)
+        for l in tratti(resto.intersection(z)): cord.append((KW, orienta(l, alti), ('q', h)))
+        resto = resto.difference(z)
+    for l in tratti(resto): cord.append((KW, orienta(l, alti), ('q', H)))
     for k, g in S:
         if k[0] in 'AI':
             for p in pezzi(g):
                 for r in [p.exterior, *p.interiors]:
-                    for l in tratti(LineString(r.coords).difference(casa.buffer(.12)).difference(Q.reg.boundary.buffer(.06))): cord.append((.16, orienta(l, g), k[2]))
+                    for l in tratti(LineString(r.coords).difference(casab).difference(regb)): cord.append((.16, orienta(l, g), k[2]))
     ck = unary_union([l.buffer(w - .012, single_sided=True, join_style='mitre') for w, l, _ in cord]) if cord else Polygon(); OUT = []
     V = [(np.array(l.coords)) for l in vie]
     def verso(p):
@@ -185,7 +191,7 @@ def principale(togli=False):
             r = b['r']; r = list(zip(r[::2], r[1::2])) if not isinstance(r[0], list) else r
             if len(r) > 2 and b.get('y1', 9) - b.get('y0', 0) > 2.2: case.append(Polygon(r).buffer(0))
         for r in d['rd']: vie.append(LineString(list(zip(r[4][::2], r[4][1::2]))))
-    S, alti, OUT, cord, quota, H = prepara(Q, case, vie); reg = Q.reg; r1 = reg.buffer(.4); tot = dict(); rp = prep(reg); ins = lambda L: [e for d in DD.values() for e in d.get(L) or [] if rp.contains(Point(e[0], e[1]))]
+    S, alti, OUT, cord, quota, H = prepara(Q, case, vie); sal = alti.buffer(-.04); ps = prep(sal); Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in ([l] if not ps.intersects(l) or l.intersection(sal).length > .75 * l.length else tratti(l.difference(sal)))]; reg = Q.reg; r1 = reg.buffer(.4); tot = dict(); rp = prep(reg); ins = lambda L: [e for d in DD.values() for e in d.get(L) or [] if rp.contains(Point(e[0], e[1]))]
     PR, TR = arreda(Q, K, SP, ALTI, ins('props'), ins('trees'), vie, alti, unary_union([g for k, g in S if k[0] == 'A']).difference(unary_union(case)), [c for d in DD.values() for c in d.get('ca') or []])
     for k in sorted(tocca):
         d = DD[k]; d.pop('pv', None); ox, oz = d['ox'], d['oz']; B = box(ox, oz, ox + T, oz + T); su = d.get('su') or {}; pv = dict(a=[], k=[], dec=[], sg=[], z=[], tr=[], pr=[], cars=[], wl=[]); qui = lambda x, z: ox <= x < ox + T and oz <= z < oz + T
@@ -198,7 +204,7 @@ def principale(togli=False):
             for q in tratti(l.simplify(.01).intersection(B)):
                 q = q if q.length < .3 or np.dot(np.subtract(q.coords[-1], q.coords[0]), [1, 0]) is None else q
                 if l.project(Point(q.coords[0])) > l.project(Point(q.coords[-1])) and not q.is_ring: q = q.reverse()
-                if h is None: q = q.segmentize(1.0); c = list(q.coords); hh = [quota(x, z, H) for x, z in c]; hh = hh[0] if min(hh) == max(hh) else hh
+                if isinstance(h, tuple): q = q.segmentize(1.0); c = list(q.coords); hh = [quota(x, z, h[1]) for x, z in c]; hh = hh[0] if min(hh) == max(hh) else hh
                 else: c = list(q.coords); hh = h
                 pv['k'].append([round(w * 100), hh, cm(c, ox, oz)])
         ro = [(g.centroid, math.sqrt(g.area / math.pi)) for _, g in Q.dischi]; ro = [(c, r) for c, r in ro if r > 3 and qui(c.x, c.y) and not any(q > r and p.distance(c) < 2 for p, q in ro)]
