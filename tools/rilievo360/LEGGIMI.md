@@ -1,0 +1,23 @@
+# Dai video a 360 gradi alla mappa
+
+Programmi usati per la zona di prova di Albisola Capo. Girano sul computer dove stanno i video (macOS: `estrai.swift` e `tira.swift` leggono i fotogrammi; il resto è Python con numpy e opencv).
+Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono solo per guardare. `VIDEO360` = cartella dei video.
+
+## Ordine
+1. `pose.py` posizione e direzione di ogni scatto (GPS e giroscopio) → `pose.json`; `elenco.py` ha il contorno della zona; `tira.swift` tira fuori gli scatti.
+2. `yaw.py`, `incl.py`, `liscia.py`, `aggancia*.py`, `rete*.py`: prima correzione video per video. Serve solo come partenza.
+3. `sfm1.py` punti riconoscibili tutt'attorno; `sfm2.py` coppie di scatti; `sfm3.py`/`sfm4.py` calcolo unico appoggiato alle piante dei palazzi.
+4. Giri successivi, ognuno dalle posizioni di prima: `sfm1b/1c.py` punti a terra, `sfm2b/2c/2d.py` coppie, `sfm5/7/8.py` calcolo.
+5. `sfm9.py prova` (scrive il grafo), `sfm2e.py` (rifà gli agganci in disaccordo), `sfm9.py`, `sfm2f.py`, `sfm10.py` → `sfm/esito10.pkl`.
+6. Controllo, **sempre prima delle viste**: `diag2.py esito10` (scarto dal GPS, salti), `diag3.py esito10 esito7 coppie_f` (agganci in disaccordo), `affida.py esito10 coppie_f esito7` (voto di ogni scatto).
+7. `tutti36.py` riquadri dall'alto 36 x 30 m (`uno36.py` per provarne uno), `affianca2.py` accanto all'ortofoto, `schede3.py` facciate raddrizzate.
+8. Ricalco con `../rilievo/GUIDA_SUOLO.md` e `GUIDA_FACCIATE.md`; `sovrapponi.py --scarica COMMIT` disegna i ricalchi sopra le viste per il controllo.
+
+## Che cosa si è imparato
+- Il sensore di verticale sbaglia fino a 5 gradi in curva e in frenata, il GPS 3-5 m: si ricostruisce tutto dalle immagini. La camera sta a circa 1,95 m da terra.
+- GPS forte all'inizio e poi più debole: sotto la ferrovia gli scatti non si agganciano e i pezzi separati scivolavano di 5-16 m, con numeri che sembravano ottimi.
+- Tolleranza larga all'inizio, poi stretta: con quella stretta da subito si buttavano gli agganci buoni che contraddicono il GPS.
+- Gli agganci in curva sbagliano la direzione: si rifanno partendo da quella stabilita dagli altri, contando solo i punti lontani dall'orizzonte.
+- Gli scatti dubbi si usano solo dove non c'è altro, e si segnano (arancione).
+- Ogni punto dallo scatto più vicino, cambiandolo solo dove è un ostacolo. La media o la mediana dei punti danno un'immagine illeggibile.
+- Un numero di errore piccolo non basta: guardare sempre qualche incrocio.
