@@ -20,10 +20,11 @@ import { pendenza } from './ombre.js?v=gt80';
 import { campione } from './provini.js?v=gt80';
 import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt80';
 import { Lontano } from './lontano.js?v=gt80';
-import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt80';
+import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt80';
 import { buildCaselli } from './caselli.js?v=gt80';
 import { matMuri, TR as TRAMA } from './trame.js?v=gt80';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt80';
+import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt80';
 import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt80';
 import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt80';
 import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt80';
@@ -94,7 +95,7 @@ export function makeTextures() {
 }
 
 // ---------------------------------------------------------------- materiali
-export function makeMaterials(T, atlas, atlasTint) {
+export function makeMaterials(T, atlas, atlasTint, atlasMuri, atlasMuriM) {
   const M = {}; M.tLast = lastrico(T, new URLSearchParams(location.search).get('q') || 'mid');   // (gt62) js/suoli.js
   // terreno: colore di base (copertura del suolo) + mappa superfici (asfalto/pavimentazione/prato/sterrato)
   M.terrainBase = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -298,6 +299,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
   M.facade.customProgramCacheKey = () => 'facade7';
+  M.muri = materialeMuri(atlasMuri, atlasMuriM, atlas, atlasTint, T.wallNoise, DN);
   // tende, cassonetti e staffe delle insegne: tinta per vertice
   M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
@@ -1181,7 +1183,7 @@ export class World {
   *buildBuildings(t, d, group) {
     const P = [], N = [], FU = [], FI = [], CW = [], CG = [], CS = [], CN = [];
     const RP = [], RC = [], RU = [], SP = [];
-    const UFAM = 7;
+    const UFAM = 7; let MU = null;
     // officine e gommisti col portone aperto (js/garages.js): porta nella facciata, stanza dentro, ingombri con la nicchia.
     // I negozi in cui si entra a piedi (armerie, bar, ristoranti) hanno solo la porta: dentro è un'altra scena (js/interior.js)
     const GAR = findGarages(d, this.GS), garB = new Map(), DB = this.doorT.get(t.k);
@@ -1196,6 +1198,8 @@ export class World {
       const cw = cl(b.c), cg = cl(b.g), cs = cl(b.s); const flat = b.rk === 0;
       const ytop = b.y1 + (flat && b.k !== 'serra' ? 0.7 : 0);
       const seed = semeDi(b), gmat = (b.gm || 0) * 10;
+      const fa = b.fa && !luogo(b) ? b.fa : null, QM = fa && quoteMuri(b, (q) => {   // (gt81) facciata rilevata dal vero (js/muri.js): va in una mesh sua
+        const xa = r[q * 2], za = r[q * 2 + 1], xb = r[((q + 1) % n) * 2], zb = r[((q + 1) % n) * 2 + 1], l = Math.hypot(xb - xa, zb - za) || 1, ox = sgn * (zb - za) / l * 0.6, oz = -sgn * (xb - xa) / l * 0.6; return (this.groundAt(xa + ox, za + oz) + this.groundAt(xb + ox, zb + oz)) / 2; });
       const FC = { b, sd: seed, y1: b.y1, flat, wall: cw, cg, bb: null, lati: [] };   // per i balconi veri (js/facciate.js)
       const coll = []; let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
       const pz = b.pz;   // corpo sospeso sopra un portico: pilastri, archi e pavimento li fa PorticoBuilder
@@ -1239,7 +1243,8 @@ export class World {
         const swap = !(ox * -dz + oz * dx > 0);
         const gfam = e[0] | 0;
         // lati con negozi: una striscia per campata, ognuna con la sua vetrina e il colore dei suoi serramenti
-        const plan = (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb, dq) : null;
+        const mu = fa && fa.l[q] && L >= 0.6 ? leggiMuro(b, q, e, L, ge, QM, dq, gd, pz) : null;
+        const plan = mu ? (mu.plan.items.length ? mu.plan : null) : (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb, dq) : null;
         if (plan && gd) {   // davanti al portone niente tende, targhe o vetrine finte
           const yr = gd.yTop - ge + 0.05, suoi = new Set((e[3] || []).map((sh) => sh[0]).filter(Boolean));
           plan.items = plan.items.filter((it) => {
@@ -1269,17 +1274,19 @@ export class World {
             insegnaPorta(plan, o, c, L, fh, ytop - ge);
           }
         }
+        if (plan && mu) fraLesene(plan, mu);
         if (plan && plan.items.length) (t.shopEdges || (t.shopEdges = [])).push({ plan, porte: dq.map((o) => o.f * L), G: { xa, za, ux: dx / L, uz: dz / L, ox, oz, ge, L } });
         // ogni negozio sul marciapiede davanti alla sua porta, col suo tipo (farmacia, bar, …): per raccolte e servizi
         if (!pz && e[3]) for (const sh of e[3]) { const f = Math.max(0.1, Math.min(0.9, +sh[1] || 0.5)); (t.pois || (t.pois = [])).push([xa + dx * f + ox * 1.4, za + dz * f + oz * 1.4, String(sh[3] || '').replace('!', ''), Math.atan2(ox, oz)]); }
         if (plan && plan.items.length && !pz && (e.length > 3 || gfam === 1 || gfam === 4)) (t.shops || (t.shops = [])).push([(xa + xb) / 2 + ox * 0.9, (za + zb) / 2 + oz * 0.9, Math.atan2(-ox, -oz), L]);   // davanti alla vetrina (per chi passeggia)
-        if (senza !== 'tutto' && ufam < 4) FC.lati.push({ a: [xa, za], u: [dx / L, dz / L], n: [ox, oz], L, nb, ge, fh, yt, fam: ufam, gm: b.gm || 0, vetrine: gfam === 1 || gfam === 4, chiuse: [...dq.map((o) => [o.f * L - o.w / 2 - 0.3, o.f * L + o.w / 2 + 0.3]), ...(gd ? [[gd.s0 - 0.35, gd.s1 + 0.35]] : [])],
+        if (mu) (MU || (MU = new Muri())).lato(mu, { xa, za, ux: dx / L, uz: dz / L, ox, oz, L, q, swap, ybot, yt, y1: b.y1, sd: seed, gd });
+        if (senza !== 'tutto' && (mu || ufam < 4)) FC.lati.push({ a: [xa, za], u: [dx / L, dz / L], n: [ox, oz], L, nb, ge, fh, yt, mu, fam: mu ? 2 : ufam, gm: mu ? 0 : b.gm || 0, vetrine: gfam === 1 || gfam === 4, chiuse: [...dq.map((o) => [o.f * L - o.w / 2 - 0.3, o.f * L + o.w / 2 + 0.3]), ...(gd ? [[gd.s0 - 0.35, gd.s1 + 0.35]] : [])],
           alte: [...(gd ? [[gd.s0, gd.s1, gd.yTop]] : []), ...(plan ? plan.items.filter((it) => it.yc !== undefined).map((it) => [it.s0 ?? it.s - (it.maxW || 0.9) / 2, it.s1 ?? it.s + (it.maxW || 0.9) / 2, ge + it.yc + (it.h || 0.5) / 2]) : [])] });
         for (let k = 0, nk = plan ? nb : 1; k < nk; k++) {
           const f0 = k / nk, f1 = (k + 1) / nk, bay = plan && plan.bays[k];
           const csign = cl(bay ? bay.tint : (e[1] || 0x2b5c9e));
           const gcode = bay ? bay.row - 8 + (bay.col + 1) / 20 : gfam === 5 && b.k === 'centro' ? 5.05 : gfam;   // complessi: lato cieco, solo muro e zoccolo
-          if (senza === 'tutto') break;
+          if (senza === 'tutto' || mu) break;
           const strip = (fa, fb, ya, va) => {   // striscia di facciata da fa a fb (frazioni del lato), da ya alla cima
             let A = [xa + dx * fa, za + dz * fa], B = [xa + dx * fb, za + dz * fb], u0 = nb * fa, u1 = nb * fb;
             if (swap) { [A, B] = [B, A]; [u0, u1] = [u1, u0]; }
@@ -1338,6 +1345,7 @@ export class World {
         group.add(new THREE.Mesh(gs, this.M.soffit || (this.M.soffit = new THREE.MeshLambertMaterial({ color: '#b8b0a3', side: THREE.DoubleSide }))));
       }
     }
+    if (MU) { yield; const m = MU.mesh(this.M.muri); if (m) group.add(m); }
     if (RP.length) { yield;
       const g = yield* solidaA({ position: [RP, 3], color: [RC, 3], uv: [RU, 2] });
       const m = new THREE.Mesh(g, this.M.roof); m.castShadow = true; m.receiveShadow = true; group.add(m);
@@ -1655,7 +1663,7 @@ export class World {
     const M = this.M, G = new THREE.Group(), L = (o) => new THREE.MeshLambertMaterial(o), P = 'position:f3', N = P + ' normal:f3', B = P + ' normal:b3n', U = ' uv:f2', K = ' color:u3n', C = ' color:f3', T = M.deckAsph.map, D = THREE.DoubleSide; porticoMaterials(M);
     for (const [m, a, o, i] of [[this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C, 'rc'], [M.porWall, B + K, 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
       [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [M.lampLight || (M.lampLight = lightMaterial('#ffffff', 1)), P + C + U], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N], [matCartello(T), P + U + ' normal:f3', 'r'], [matCartello(T), P + U + ' normal:f3'],
-      [matInsegna(T), B + U, 'r'], [M.facade, B + ' fuv:f2 finfo:f4 cwall:u3n cgf:u3n csh:u3n csign:u3n', 'rc'], [M.marciapiede, B + ' aM:f3', 'r'], [this.matLampada(), B, 'r'], [M.decal, B + K, 'r'], [M.vcolDS, N + C],
+      [matInsegna(T), B + U, 'r'], [M.facade, B + ' fuv:f2 finfo:f4 cwall:u3n cgf:u3n csh:u3n csign:u3n', 'rc'], [M.muri, B + ATTRIBUTI, 'rc'], [M.marciapiede, B + ' aM:f3', 'r'], [this.matLampada(), B, 'r'], [M.decal, B + K, 'r'], [M.vcolDS, N + C],
       [L({ vertexColors: true, side: D }), N + C, 'rc'], [L({ vertexColors: true, side: D }), N + C, 'rc', 2], [M.inst, N + C, 'rc', 1], [L({ vertexColors: true }), N + C, 'rc'], [new THREE.MeshBasicMaterial({ color: '#ffffff' }), N + C]]) G.add(campione(m, a, o, i));
     return G;
   }

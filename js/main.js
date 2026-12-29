@@ -220,7 +220,9 @@ const MARE = new Mare(scene, { q: OPT.q, far: QUAL.far + 2000 }), MARE_READY = M
 const T = makeTextures();
 const atlas = await new THREE.TextureLoader().loadAsync('data/atlas.png?v=' + V); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8; atlas.generateMipmaps = true;
 const atlasTint = await new THREE.TextureLoader().loadAsync('data/atlas_tint.png?v=' + V); atlasTint.colorSpace = THREE.NoColorSpace;
-const M = makeMaterials(T, atlas, atlasTint);
+const atlasMuri = await new THREE.TextureLoader().loadAsync('data/atlas_muri.png?v=' + V); atlasMuri.colorSpace = THREE.SRGBColorSpace; atlasMuri.anisotropy = 8;   // (gt81) facciate rilevate: js/muri.js
+const atlasMuriM = await new THREE.TextureLoader().loadAsync('data/atlas_muri_m.png?v=' + V); atlasMuriM.colorSpace = THREE.NoColorSpace; atlasMuriM.anisotropy = 4;
+const M = makeMaterials(T, atlas, atlasTint, atlasMuri, atlasMuriM);
 MARE.wet(M.river, 3.3, 0.42, 1); MARE.wet(M.water); MARE.wet(M.pool, 4.2);   // torrenti, laghetti e piscine: stesse increspature e riflessi del mare (gt59)
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);

@@ -230,8 +230,9 @@ function* costruisci(w, R) {
       }
       k = e; yield;
     }
+    if (L.mu) yield* L.mu.fai(G, R, L, { P, trave, libero, nn, ns, nd, w, TM });   // (gt81) lato rilevato dal vero: i pezzi misurati (js/muri.js)
     // ---- condizionatori sotto qualche finestra dei condomini
-    if (!storico && L.fam < 4 && L.L > 5) for (let fl = 1; fl <= piani; fl++) for (let k = 0; k < nb; k++) if ((k * 11 + fl * 19 + sd * 5) % 41 === 3 && !((L.fam & 1) && balcone(L.fam, pat, nb, k)) && ge + (fl + 0.3) * fh < yt) {
+    if (!L.mu && !storico && L.fam < 4 && L.L > 5) for (let fl = 1; fl <= piani; fl++) for (let k = 0; k < nb; k++) if ((k * 11 + fl * 19 + sd * 5) % 41 === 3 && !((L.fam & 1) && balcone(L.fam, pat, nb, k)) && ge + (fl + 0.3) * fh < yt) {
       const x = (k + 0.5) * dl, y = ge + (fl + 0.02) * fh; if (!libero(L, x - 0.4, x + 0.4, 0.35, y)) continue; trave(x - 0.4, x + 0.4, 0, 0.3, y, y + 0.55, NC, 14); G.q(P(x - 0.4, 0.3, y), P(x + 0.4, 0.3, y), P(x + 0.4, 0.3, y + 0.55), P(x - 0.4, 0.3, y + 0.55), nn, NC, 7, 0.02, 0.58, 0.12, 0.88);
     }
     // ---- cornicione e ringhiera della terrazza

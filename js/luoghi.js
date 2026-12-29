@@ -37,9 +37,10 @@ export function sgombra(d) {
   if (V.length) for (const k of ['trees', 'props', 'umb', 'cars']) if (d[k]) d[k] = d[k].filter((o) => !V.some((v) => Math.hypot(o[0] - v[0], o[1] - v[1]) < v[2]));
   if (!d.arr) { d.arr = 1; ARREDI.forEach((o) => { if (o[0] >= d.ox && o[0] < d.ox + 200 && o[1] >= d.oz && o[1] < d.oz + 200) (d.props || (d.props = [])).push(o); }); }
 }
-export const senzaDi = (b) => { const l = TUTTI[b.id]; if (!l) return undefined; if (typeof l.stile === 'function') l.stile(b); else if (l.stile) Object.assign(b, l.stile); return l.senza; };
+export const luogo = (b) => (b.fa && b.fa.z ? undefined : TUTTI[b.id]);   // (gt81) una scheda rilevata può dire di vincere sul luogo simbolo
+export const senzaDi = (b) => { const l = luogo(b); if (!l) return undefined; if (typeof l.stile === 'function') l.stile(b); else if (l.stile) Object.assign(b, l.stile); return l.senza; };
 senzaDi.ids = Object.keys(TUTTI);   // chi disegna il mondo lontano (js/lontano.js) li ritrova da qui
-export const corpiDi = (b) => { const l = TUTTI[b.id]; return l && l.corpi ? l.corpi(b) : null; };
+export const corpiDi = (b) => { const l = luogo(b); return l && l.corpi ? l.corpi(b) : null; };
 // modello lontano (data/far.json, [pianta, y0, y1, colore, tetto, i, j]): i volumi dei luoghi simbolo al posto della scatola unica.
 // Voce: { p: [x, z] dentro la pianta, c, rc, y1, corpi: [[pianta, y0, y1, colore, tetto, tipo di finestre (7 = nessuna)], …] }; quel che manca resta com'è
 export function lontani(L) {
@@ -59,7 +60,7 @@ export function lontani(L) {
 }
 
 export function* buildLuoghi(t, d, S) {   // un luogo per tappa (gt62)
-  let qui = null; for (const b of d.b) { const l = TUTTI[b.id]; if (l && l.fai) (qui || (qui = [])).push([l, b]); }
+  let qui = null; for (const b of d.b) { const l = luogo(b); if (l && l.fai) (qui || (qui = [])).push([l, b]); }
   const ogg = PUNTI.filter((o) => o.x >= d.ox && o.x < d.ox + 200 && o.z >= d.oz && o.z < d.oz + 200);   // oggetti senza palazzo
   if (!qui && !ogg.length) return;
   const { quad } = S;
