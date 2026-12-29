@@ -2,7 +2,7 @@
 """Pianta vera (gt81): marciapiedi, aiuole, isole e segnaletica a terra ricalcati dai rilievi, al posto di quelli dedotti da tools/suoli.py.
 
 Uso: python3 tools/pianta.py [--togli]     dopo suoli.py, alberate.py e arredo.py; prima di mappa.py e lontano.py
-Legge i pannelli di tools/rilievo/suolo/*.json: {x0, z0 (angolo nel mondo, metri), ppm (64 pixel al metro), o: [oggetti]}, punti in pixel del pannello.
+Legge i pannelli di tools/rilievo/suolo/*.json: {x0, z0 (angolo nel mondo, metri), w, h (36 x 30 m su 1536 x 1280 pixel), o: [oggetti]}, punti in pixel del pannello.
   M mat h punti         marciapiede rialzato di h cm          R mat punti        scivolo: scende a filo della strada dove la tocca
   A fondo h punti       aiuola (prato terra ghiaia)           I mat h punti      isola
   F mat punti           pavimentazione a filo, senza cordolo  N punti            non rilevato: lì resta quello di prima
@@ -70,7 +70,7 @@ class Zona: pass
 def carica():
     Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri = [], [], [], [], [], [], [], []
     for f in sorted(glob.glob(os.path.join(ROOT, 'tools', 'rilievo', 'suolo', '*.json'))):
-        d = json.load(open(f)); s = d.get('ppm', 64); w = lambda c: (d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = box(d['x0'], d['z0'], d['x0'] + d.get('w', 24), d['z0'] + d.get('h', 20)); Q.rett.append(R)
+        d = json.load(open(f)); s = d.get('ppm') or 1536 / d.get('w', 36); w = lambda c: (d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = box(d['x0'], d['z0'], d['x0'] + d.get('w', 36), d['z0'] + d.get('h', 30)); Q.rett.append(R)
         for e in d['o']:
             t = e[0]
             if t in 'MRAIFN':

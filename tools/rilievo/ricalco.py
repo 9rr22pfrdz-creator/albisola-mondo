@@ -4,11 +4,12 @@ Uso: ricalco.py X_Z [cartella dei ricalchi] [uscita.jpg]      controlla anche ch
 import json, os, sys
 import cv2, numpy as np
 Q = os.path.dirname(os.path.abspath(__file__)); RAD = os.path.dirname(os.path.dirname(Q)); n = sys.argv[1]; D = sys.argv[2] if len(sys.argv) > 2 else os.path.join(Q, 'suolo'); U = sys.argv[3] if len(sys.argv) > 3 else os.path.join(D, n + '.jpg')
-W, H, S = 1536, 1280, 64; f = cv2.FONT_HERSHEY_SIMPLEX; x0, z0 = map(int, n.split('_')); P = lambda q: np.array(q, float).round().astype(np.int32); T = lambda p: tuple(int(round(v)) for v in p)
+LM, HM = 36, 30   # metri del riquadro
+W, H, S = 1536, 1280, 1536 / LM; f = cv2.FONT_HERSHEY_SIMPLEX; x0, z0 = map(int, n.split('_')); P = lambda q: np.array(q, float).round().astype(np.int32); T = lambda p: tuple(int(round(v)) for v in p)
 OGG = 'caditoia tombino chiusino lampione palo cestino cestone panchina panca fioriera vaso paletto archetto catena pietra pilomat transenna armadietto parchimetro rastrelliera cassonetti fermata palina semaforo parcheggio divieto divieto_sosta precedenza stop senso_unico strisce pannello tricolore albero'.split()
 def lista(e): return [q for q in e[1:] if isinstance(q, list) and len(q) > 1 and isinstance(q[0], list)]
 def vicini():
-    for nome, dx, dz in (('sinistra', -24, 0), ('destra', 24, 0), ('sopra', 0, -20), ('sotto', 0, 20)):
+    for nome, dx, dz in (('sinistra', -LM, 0), ('destra', LM, 0), ('sopra', 0, -HM), ('sotto', 0, HM)):
         g = os.path.join(D, f'g_{x0 + dx}_{z0 + dz}.json')
         if not os.path.exists(g): continue
         for e in json.load(open(g))['o']:
@@ -17,7 +18,7 @@ def vicini():
             if t: print('  dal pannello', nome, e[0], e[1] if e[0] != 'N' else '', e[2] if e[0] in 'MAIC' else '', t)
 vicini(); F = os.path.join(D, f'g_{n}.json')
 if not os.path.exists(F): print('ricalco non ancora scritto'); sys.exit()
-d = json.load(open(F)); assert (d['x0'], d['z0']) == (x0, z0), 'x0 z0 non corrispondono al nome'; o = np.full((H, W, 3), 255, np.uint8); male = []
+d = json.load(open(F)); assert (d['x0'], d['z0'], d.get('w'), d.get('h')) == (x0, z0, LM, HM), 'x0 z0 w h non corrispondono al nome'; o = np.full((H, W, 3), 255, np.uint8); male = []
 FIL = {'M': (190, 235, 250), 'R': (250, 225, 170), 'A': (170, 230, 170), 'I': (240, 190, 240), 'F': (190, 215, 250), 'N': (205, 205, 205)}; BOR = {'M': (0, 150, 190), 'R': (190, 130, 0), 'A': (0, 140, 0), 'I': (170, 0, 170), 'F': (0, 90, 210), 'N': (120, 120, 120)}
 for t in 'NFMRAI':
     for i, e in enumerate(d['o']):
@@ -31,7 +32,7 @@ for a in (0, 1):
                 if t in 'MAI': assert isinstance(e[2], (int, float)) and 2 <= e[2] <= 60, 'altezza in cm'
                 if t == 'A': assert e[1] in ('prato', 'terra', 'ghiaia', 'ghiaino', 'cemento'), 'fondo'
                 elif t != 'N': assert e[1] in range(20) and e[1] not in (8, 12, 14, 15, 18), 'materiale'
-            elif t == 'S': assert e[3] == 0 or len(e[3]) == 2; cv2.polylines(o, [P(e[4])], False, {'b': (0, 0, 255), 'u': (255, 80, 0), 'g': (0, 170, 170)}[e[1]], max(2, int(e[2] * .64))); (a and cv2.putText(o, f'{i}' + (' tratt' if e[3] else ''), T(e[4][0]), f, .5, (0, 0, 160), 1))
+            elif t == 'S': assert e[3] == 0 or len(e[3]) == 2; cv2.polylines(o, [P(e[4])], False, {'b': (0, 0, 255), 'u': (255, 80, 0), 'g': (0, 170, 170)}[e[1]], max(2, int(e[2] * S / 100))); (a and cv2.putText(o, f'{i}' + (' tratt' if e[3] else ''), T(e[4][0]), f, .5, (0, 0, 160), 1))
             elif t == 'Z':
                 a_, b, c, g = [np.array(q, float) for q in e[1]]; k = max(1, round((np.hypot(*(b - a_)) + np.hypot(*(c - g))) / 2 / S))
                 for j in range(k): u, v = (j + .25) / k, (j + .75) / k; cv2.polylines(o, [P([a_ + (b - a_) * u, a_ + (b - a_) * v, g + (c - g) * v, g + (c - g) * u])], True, (0, 0, 255), 2)
@@ -48,10 +49,10 @@ for a in (0, 1):
             elif t != 'X': raise ValueError('tipo sconosciuto')
         except Exception as x:
             if a: male.append((i, t, repr(x)[:90]))
-for i in range(int((x0 - 10 + 6800) // 200), int((x0 + 34 + 6800) // 200) + 1):   # piante dei palazzi del gioco
-    for j in range(int((z0 - 10 + 2800) // 200), int((z0 + 30 + 2800) // 200) + 1):
+for i in range(int((x0 - 10 + 6800) // 200), int((x0 + LM + 10 + 6800) // 200) + 1):   # piante dei palazzi del gioco
+    for j in range(int((z0 - 10 + 2800) // 200), int((z0 + HM + 10 + 2800) // 200) + 1):
         g = os.path.join(RAD, 'data', 't', f'{i}_{j}.json')
         if os.path.exists(g): [cv2.polylines(o, [P((np.array(b['r'], float).reshape(-1, 2) - (x0, z0)) * S)], True, (0, 0, 255), 1) for b in json.load(open(g))['b']]
-for v in range(x0 + x0 % 2, x0 + 24, 2): o[::6, (v - x0) * S] = (255, 160, 80); cv2.putText(o, str(v), ((v - x0) * S + 2, 12), f, .45, (255, 0, 0), 1)
-for v in range(z0 + z0 % 2, z0 + 20, 2): o[(v - z0) * S, ::6] = (255, 160, 80); cv2.putText(o, str(v), (1, (v - z0) * S - 2), f, .45, (255, 0, 0), 1)
+for v in range(x0 + x0 % 2, x0 + LM, 2): o[::6, int((v - x0) * S)] = (255, 160, 80); cv2.putText(o, str(v), (int((v - x0) * S) + 2, 12), f, .45, (255, 0, 0), 1)
+for v in range(z0 + z0 % 2, z0 + HM, 2): o[int((v - z0) * S), ::6] = (255, 160, 80); cv2.putText(o, str(v), (1, int((v - z0) * S) - 2), f, .45, (255, 0, 0), 1)
 cv2.imwrite(U, o, [1, 80]); print(U, 'oggetti', len(d['o']), 'ERRORI ' + str(male) if male else 'formato giusto')

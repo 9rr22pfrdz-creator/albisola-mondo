@@ -1,8 +1,8 @@
-// Materiali veri (gt77 e gt79, prova): in un solo posto, piazza Dante, e solo da vicino, le superfici prendono grana, rilievo e lucentezza da scansioni
-// CC0 di Poly Haven (tools/materiali.py). Il colore resta quello del gioco. Si accende dalla modalità sviluppatore, in qualità Alta: finché è spento non
+// Materiali veri (gt77, gt79 e gt81): nella zona rifatta dai rilievi, ad Albisola Capo, e solo da vicino, le superfici prendono grana, rilievo e lucentezza da scansioni
+// CC0 di Poly Haven (tools/materiali.py). Il colore resta quello del gioco. Si accende dalle impostazioni della grafica, in qualità Alta: finché è spento non
 // si scarica niente e gli shader della città sono quelli di sempre. Acceso, le mesh dei riquadri attorno alla piazza passano a materiali gemelli con il
 // pezzo in più; gli originali non si toccano, e spegnendo tornano al loro posto.
-// Chi prende che cosa (vale ovunque, non solo in piazza): terreno, marciapiedi e strisce dal tipo di suolo; facciate dallo shader delle facciate, con lo
+// Chi prende che cosa (vale ovunque, non solo nella zona): terreno, marciapiedi e strisce dal tipo di suolo; facciate dallo shader delle facciate, con lo
 // sporco che dipende dal numero del palazzo; facciate rilevate (js/muri.js) dal materiale e dallo sporco della loro scheda; muri fatti a mano dalla trama scritta nei vertici (js/trame.js: pietra, coppi, doghe, legno, metallo,
 // ceramica, lastre…); portici, balconi, arredo, tende e tetti dal loro materiale.
 // Il peso è tenuto basso così: una lettura sola per punto (tinta, due pendenze e ruvidità stanno in un'immagine), che da vicino prende il posto della
@@ -10,13 +10,13 @@
 // vetri, smalti e pavimenti è un colore solo, senza immagini.
 import * as THREE from 'three';
 
-export const PIAZZA = { x: -14, z: 792, r: 95 };
+export const ZONA = { x0: -330, x1: 245, z0: 335, z1: 925 };   // la zona rifatta dai rilievi (gt81), in metri del mondo; ai bordi i materiali sfumano in 15 metri
 const N = 6, Q = 1024;   // 0 asfalto, 1 mattoncini, 2 cemento, 3 intonaco, 4 lastre di granito, 5 legno
 
 const PARS = `
-  uniform highp sampler2DArray tRil; uniform vec4 uRil; uniform vec3 uAsf;   // uRil: centro (x, z), raggio, forza
+  uniform highp sampler2DArray tRil; uniform vec4 uRil; uniform vec3 uAsf;   // uRil: centro (x, z) e mezzi lati della zona
   vec3 rilD = vec3(0.0), rilV = vec3(0.0); float rilR = 0.0, rilF = 0.0, rilL = 0.0, rilS = 0.0;   // quanto si piega la normale (mondo e vista), ruvidità, peso, luccichio, cielo che si specchia
-  float rilK(vec3 P){ return uRil.w * (1.0 - smoothstep(24.0, 38.0, length(vViewPosition))) * (1.0 - smoothstep(uRil.z - 15.0, uRil.z, distance(P.xz, uRil.xy))); }
+  float rilK(vec3 P){ vec2 b = abs(P.xz - uRil.xy) - uRil.zw; return (1.0 - smoothstep(24.0, 38.0, length(vViewPosition))) * (1.0 - smoothstep(-15.0, 0.0, max(b.x, b.y))); }
   vec4 rilT(vec2 p, vec2 dx, vec2 dy, int m, float s){ vec4 t = textureGrad(tRil, vec3(p * s, float(m)), dx * s, dy * s); return vec4(t.r * 2.0, t.gb * 2.0 - 1.0, t.a); }
   void rilPiu(vec3 d, float r, float k){ rilD += d * k; rilR += r * k; rilF += k; }
 `;
@@ -121,7 +121,7 @@ const comune = (sh, u, extra, luc = LUCIDO) => {
   if (extra.includes(MURO)) cambia(sh, [['#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + CIELO]]);
 };
 const varia = (sh) => {   // vRm: lungo il muro, quota, direzione del muro (2, 0: faccia in piano); vRk: dentro la piazza (1) o fuori (0)
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vRm; varying float vRk; uniform vec4 uRil;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 h = normalize(vec2(-normal.z, normal.x) + 1e-5); vRm = abs(normal.y) > 0.72 ? vec4(position.xz, 2.0, 0.0) : vec4(dot(position.xz, h), position.y, h); vRk = uRil.w * (1.0 - smoothstep(uRil.z - 15.0, uRil.z, distance(position.xz, uRil.xy))); }');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vRm; varying float vRk; uniform vec4 uRil;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 h = normalize(vec2(-normal.z, normal.x) + 1e-5); vRm = abs(normal.y) > 0.72 ? vec4(position.xz, 2.0, 0.0) : vec4(dot(position.xz, h), position.y, h); vec2 b = abs(position.xz - uRil.xy) - uRil.zw; vRk = 1.0 - smoothstep(-15.0, 0.0, max(b.x, b.y)); }');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRm; varying float vRk;');
 };
 const RK = 'float rk = vRk * (1.0 - smoothstep(38.0, 60.0, length(vViewPosition)));';
@@ -209,7 +209,7 @@ export class Rilievo {
       for (let k = 0; k < 4; k++) { const D = g.getImageData((k & 1) * Q, (k >> 1) * Q, Q, Q).data; for (let i = 0, o = n * Q * Q * 4 + k; i < D.length; i += 4, o += 4) A[o] = D[i]; await new Promise((ok) => setTimeout(ok, 0)); }
     }
     cv.width = cv.height = 0; const t = new THREE.DataArrayTexture(A, Q, Q, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; };   // in memoria resta solo la copia della scheda
-    this.U = { tRil: { value: t }, uRil: { value: new THREE.Vector4(PIAZZA.x, PIAZZA.z, PIAZZA.r, 1) }, uAsf: { value: this.media(this.G.world.M.deckAsph.map.image) } };
+    this.U = { tRil: { value: t }, uRil: { value: new THREE.Vector4((ZONA.x0 + ZONA.x1) / 2, (ZONA.z0 + ZONA.z1) / 2, (ZONA.x1 - ZONA.x0) / 2, (ZONA.z1 - ZONA.z0) / 2) }, uAsf: { value: this.media(this.G.world.M.deckAsph.map.image) } };
     if (!this.guarda) { this.guarda = true; this.G.renderer.domElement.addEventListener('webglcontextrestored', () => { const on = this.on; this.spegni(); for (const m of this.V.values()) m.dispose(); this.V.clear(); this.pronto = false; this.carico = null; if (on) this.accendi(); }); }   // la scheda ha perso tutto (telefono in secondo piano): si riprendono i file
   }
   media(im) {   // colore medio (lineare) dell'asfalto di sempre
@@ -225,13 +225,13 @@ export class Rilievo {
   }
   dato(o) { return Array.isArray(o.material) ? o.material[0] : o.material; }
   metti(o, m) { if (Array.isArray(o.material)) o.material = [m]; else o.material = m; }
-  // mezza volta al secondo: i riquadri attorno alla piazza che si sono caricati passano ai gemelli, a shader già pronti
+  // mezza volta al secondo: i riquadri della zona che si sono caricati passano ai gemelli, a shader già pronti
   passo(dt) {
-    if (!this.on || !this.pronto || (this.t += dt) < 0.5) return; this.t = 0; if (!this.puo()) { this.spegni(); return; } const G = this.G, W = G.world, R = PIAZZA.r, C = G.camera.position; if (Math.hypot(C.x - PIAZZA.x, C.z - PIAZZA.z) > R + 260) { const f = W.fac.mesh, q = f && this.S.get(f); if (q) { this.metti(f, q.m.vero); this.S.delete(f); } return; }   // i balconi sono una mesh sola per tutta la città: lontano dalla piazza tornano quelli di sempre
+    if (!this.on || !this.pronto || (this.t += dt) < 0.5) return; this.t = 0; if (!this.puo()) { this.spegni(); return; } const G = this.G, W = G.world, C = G.camera.position; if (Math.max(ZONA.x0 - C.x, C.x - ZONA.x1, ZONA.z0 - C.z, C.z - ZONA.z1) > 260) { const f = W.fac.mesh, q = f && this.S.get(f); if (q) { this.metti(f, q.m.vero); this.S.delete(f); } return; }   // i balconi sono una mesh sola per tutta la città: lontano dalla zona tornano quelli di sempre
     const L = [], cerca = (o, t) => { let b = o.isMesh && this.dato(o); if (b && b.name === 'arredo' && !b.vero && !this.V.has(b)) this.V.set(b, this.gemello(b, 'arredo')); const m = b && this.V.get(b); if (m) L.push([o, m, t]); };
     const fac = this.tipi(); if (fac) cerca(fac, null);
     for (const t of W.tiles.values()) {
-      if (!t.ready || !t.group || !t.d && !t.tmat) continue; const x = W.x0 + t.i * W.TILE, z = W.z0 + t.j * W.TILE; if (x > PIAZZA.x + R || x + W.TILE < PIAZZA.x - R || z > PIAZZA.z + R || z + W.TILE < PIAZZA.z - R) continue;
+      if (!t.ready || !t.group || !t.d && !t.tmat) continue; const x = W.x0 + t.i * W.TILE, z = W.z0 + t.j * W.TILE; if (x > ZONA.x1 || x + W.TILE < ZONA.x0 || z > ZONA.z1 || z + W.TILE < ZONA.z0) continue;
       if (t.tmat && !this.V.has(t.tmat)) { const m = this.gemello(t.tmat, 'terreno'), b = t.tmat; this.V.set(b, m); b.addEventListener('dispose', () => { this.V.delete(b); m.dispose(); }); }
       t.group.traverse((o) => cerca(o, t));
     }

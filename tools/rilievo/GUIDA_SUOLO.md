@@ -1,19 +1,19 @@
 # Ricalcare il suolo da un pannello
 
-Un pannello è un pezzo di strada visto dall'alto, 24 x 20 m, 1536 x 1280 pixel, **64 pixel al metro**; nord in alto, x cresce verso est
+Un pannello è un pezzo di strada visto dall'alto, 36 x 30 m, 1536 x 1280 pixel, **42,67 pixel al metro** (una casella della griglia = 2 m = 85 pixel); nord in alto, x cresce verso est
 (destra), z verso sud (basso). Si chiama come il suo angolo in alto a sinistra: `X_Z`. Due immagini:
-- `pan/X_Z_0.jpg` ogni punto dallo scatto più vicino; `pan/X_Z_1.jpg` dal secondo scatto: serve a vedere sotto le auto e a sciogliere i dubbi.
+- `p36/X_Z_0.jpg`: dove si può, senza auto e passanti (presi da un altro scatto); `p36/X_Z_1.jpg`: ogni punto dallo scatto più vicino, un po' più nitido ma con tutti gli ostacoli. Si guardano tutt'e due.
 Linee rosse = piante dei palazzi nel gioco (possono sbagliare di qualche decimetro). Numeri blu = metri del mondo. Grigio chiaro = non visto.
 **I muri dei palazzi appaiono sdraiati** oltre il loro piede: una fascia colorata lungo la casa con stipiti, serrande o insegne accanto è la facciata, non un marciapiede dipinto.
 Le cose alte (auto, pali, persone, muri) appaiono sdraiate, allungate via dalla camera: **conta il piede**, dove toccano terra.
 Fra uno scatto e l'altro ci sono giunte con salti di 10-30 cm: la linea vera è una sola, continua e liscia; si segue la media, mai lo scalino.
 
 ## Che cosa si scrive
-`suolo/g_X_Z.json`: `{"x0":X,"z0":Z,"o":[ ...oggetti... ]}`, coordinate in **pixel dell'immagine** (interi), un oggetto per riga.
+`suolo/g_X_Z.json`: `{"x0":X,"z0":Z,"w":36,"h":30,"o":[ ...oggetti... ]}`, coordinate in **pixel dell'immagine** (interi), un oggetto per riga.
 
 | oggetto | esempio | quando |
 |---|---|---|
-| marciapiede rialzato | `["M",mat,cm,[[x,y],…]]` | tutto il rialzo dal ciglio della strada al muro dei palazzi (entrare di 60 px dentro il muro vero, non fermarsi alla linea rossa) |
+| marciapiede rialzato | `["M",mat,cm,[[x,y],…]]` | tutto il rialzo dal ciglio della strada al muro dei palazzi (entrare di 40 px dentro il muro vero, non fermarsi alla linea rossa) |
 | scivolo | `["R",mat,[[x,y],…]]` | dove il marciapiede scende a filo: attraversamenti, passi carrai. Va disegnato SOPRA il marciapiede, fino al ciglio |
 | aiuola | `["A",fondo,cm,[…]]` | fondo: prato, terra, ghiaia (sassi grossi), ghiaino, cemento. Anche la buca quadrata di un albero |
 | isola | `["I",mat,cm,[…]]` | spartitraffico, isole pavimentate |
@@ -42,7 +42,7 @@ Altezza del cordolo: 12-14 cm di norma; 3-6 se si vede quasi a filo; a filo → 
 
 ## Regole
 1. Quello che non è coperto da un oggetto è asfalto della strada: le parti di marciapiede dimenticate diventano strada. Il bordo del marciapiede è la cosa più importante di tutte.
-2. Punti fitti nelle curve (uno ogni 30-40 px), radi nei dritti. I contorni che si toccano usano gli stessi punti.
+2. Punti fitti nelle curve (uno ogni 20-30 px), radi nei dritti. I contorni che si toccano usano gli stessi punti.
 3. Sul bordo del pannello i contorni arrivano esattamente a x=0, x=1536, y=0, y=1280. Se il pannello vicino è già fatto (`ricalco.py` dice dove le sue linee attraversano il bordo) si riparte da quei punti.
 4. **Le auto non si disegnano**: si segna solo la fila di sosta con P, e sotto l'auto il marciapiede e le righe continuano. Un'auto in marcia o ferma al semaforo non è sosta.
 5. **Niente cantieri**: ponteggi, teli, transenne di cantiere, new jersey, buche aperte non si disegnano; al loro posto si continua il marciapiede e la strada come nel tratto accanto.
@@ -56,4 +56,4 @@ Altezza del cordolo: 12-14 cm di norma; 3-6 se si vede quasi a filo; a filo → 
 ## Lavoro
 Per ogni pannello: guardare le due immagini; `python3 tools/rilievo/ricalco.py X_Z CARTELLA USCITA.jpg` dice prima di tutto da quali punti ripartire sui bordi dei
 pannelli già fatti; scrivere il file `CARTELLA/g_X_Z.json`; rilanciare `ricalco.py`, che controlla il formato e ridisegna il ricalco su bianco con la stessa griglia e le stesse
-piante rosse: **guardarlo accanto alla vista e correggere** finché ogni bordo passa dagli stessi punti della griglia, entro 6-8 px (10-12 cm).
+piante rosse: **guardarlo accanto alla vista e correggere** finché ogni bordo passa dagli stessi punti della griglia, entro 4-6 px (10-14 cm).
