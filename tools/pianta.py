@@ -20,7 +20,7 @@ no {sw dec zeb sg wl: indici, trees props cars: [x, z]} da non disegnare, tr, pr
 """
 import glob, hashlib, json, lzma, math, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rilievo'))
-import campo as rilievo
+import campo as rilievo, giunte
 import cv2, numpy as np, shapely
 from PIL import Image, PngImagePlugin
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
@@ -73,8 +73,9 @@ def scrivi(k, a, su, new):
 class Zona: pass
 def carica():
     Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri = [], [], [], [], [], [], [], []; C = rilievo.di()
-    for f in sorted(glob.glob(os.path.join(rilievo.cartella(), '*.json'))):
-        d = json.load(open(f)); s = d.get('ppm') or 1536 / d.get('w', 36); w = lambda c: C.punto(d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = C.contorno(d['x0'], d['z0'], d['x0'] + d.get('w', 36), d['z0'] + d.get('h', 30)); Q.rett.append(R)
+    F = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rilievo.cartella(), 'g_*.json')))]; giunte.cuci({(d['x0'], d['z0']): d for d in F if d.get('w', 36) == 36})
+    for d in F:
+        s = d.get('ppm') or 1536 / d.get('w', 36); w = lambda c: C.punto(d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = C.contorno(d['x0'], d['z0'], d['x0'] + d.get('w', 36), d['z0'] + d.get('h', 30)); Q.rett.append(R)
         fitti = lambda L: W(C.fitti(L, 6 * s))   # i lati lunghi seguono il campo come il contorno: niente fessure fra pannelli accanto
         for e in d['o']:
             t = e[0]
