@@ -1,1 +1,15 @@
-{"x0":-302,"z0":422,"w":36,"h":30,"o":[["N",[[0,0],[1536,0],[1536,112],[1466,139],[1207,188],[1023,236],[811,273],[542,328],[347,370],[137,418],[0,464]]],["N",[[43,874],[227,804],[282,769],[336,732],[528,710],[1056,588],[1143,536],[1242,511],[1511,440],[1536,423],[1536,1280],[102,1280],[52,1076]]],["A","prato",5,[[0,596],[139,550],[275,521],[365,502],[454,484],[544,458],[664,426],[830,406],[923,385],[1025,366],[1082,347],[1192,316],[1486,276],[1536,247],[1536,112],[1466,139],[1207,188],[1023,236],[811,273],[542,328],[347,370],[137,418],[0,464]]],["E",[[227,804],[282,769],[336,732]]],["S","b",12,0,[[0,517],[90,495],[190,478],[331,611],[523,567],[689,515],[900,471],[1079,430],[1358,381],[1536,330]]],["S","b",12,[1,1],[[328,598],[519,554],[685,502],[896,458],[1076,417],[1355,368],[1536,317]]],["P","linea",[[527,705],[1051,583],[1035,503],[508,625]]],["C","ringhiera",1.7,[[1143,536],[1242,511],[1511,440],[1536,423]]],["O","palo",[161,522],null,{}],["O","palo",[79,558],null,{}],["O","palo",[728,404],null,{}]],"nota":"Quasi tutto arancione e buio. Lo scatto di sinistra (x 0-430) e' fuori di circa 2,2 m verso nord: spostato in basso di 92 px, cosi' continua coi vicini e col palazzo. Nessun marciapiede: a nord scarpata con erba e canne a filo dell'asfalto, a sud auto lungo la casa, saracinesca, poi ringhiera a bacchette chiare.","dubbi":["(750,580): auto a sud ferme lungo la casa oppure in coda nella corsia: scritte come sosta","(650,505): doppia riga di mezzeria, a nord sembra tratteggiata (passo stimato)","(90,900): facciata ovest della casa illeggibile, bordo N indicativo"]}
+{"x0":-302,"z0":422,"w":36,"h":30,"o":[
+["N",[[0,0],[1536,0],[1536,121],[1466,139],[1207,188],[1023,236],[811,273],[542,328],[347,370],[137,418],[0,464]]],
+["N",[[43,874],[227,804],[282,769],[336,732],[528,710],[1056,588],[1143,536],[1242,511],[1511,440],[1536,434],[1536,1280],[102,1280],[52,1076]]],
+["A","prato",5,[[0,596],[139,550],[275,521],[365,502],[454,484],[544,458],[664,426],[830,406],[923,385],[1025,366],[1082,347],[1192,316],[1486,276],[1536,263],[1536,121],[1466,139],[1207,188],[1023,236],[811,273],[542,328],[347,370],[137,418],[0,464]]],
+["E",[[227,804],[282,769],[336,732]]],
+["S","b",12,0,[[0,667],[100,648],[200,632],[331,611],[523,567],[689,515],[900,471],[1079,430],[1358,381],[1536,345]]],
+["S","b",12,[1,1],[[328,598],[519,554],[685,502],[896,458],[1076,417],[1355,368],[1536,332]]],
+["P","linea",[[527,705],[1051,583],[1035,503],[508,625]]],
+["C","ringhiera",1.7,[[1143,536],[1242,511],[1511,440],[1536,434]]],
+["O","palo",[161,522],null,{}],
+["O","palo",[79,558],null,{}],
+["O","palo",[728,404],null,{}]
+],
+"nota":"Quasi tutto arancione e buio. Lo scatto di sinistra (x 0-430) resta fuori di circa 2,2 m verso nord: riportato in basso di 92 px, cosi' continua coi vicini e col palazzo. Nessun marciapiede: a nord scarpata con erba e canne a filo dell'asfalto, a sud auto lungo la casa, saracinesca, poi ringhiera a bacchette chiare.",
+"dubbi":["(750,580): auto a sud ferme lungo la casa oppure in coda nella corsia: scritte come sosta", "(650,515): doppia riga di mezzeria, a nord sembra tratteggiata (passo stimato)", "(90,900): facciata ovest della casa illeggibile, bordo N indicativo"]}

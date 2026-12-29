@@ -1,0 +1,7 @@
+{"x0":-230,"z0":602,"w":36,"h":30,"o":[
+["N",[[0,0],[0,140],[60,180],[125,270],[170,370],[193,480],[187,600],[260,690],[310,800],[332,890],[400,990],[435,1130],[429,1280],[1536,1280],[1536,0]]],
+["M",16,12,[[0,850],[40,945],[80,1045],[125,1125],[160,1200],[282,1280],[77,1280],[40,1150],[0,1035]]],
+["A","terra",50,[[0,140],[60,180],[125,270],[170,370],[193,480],[187,600],[260,690],[310,800],[332,890],[400,990],[435,1130],[429,1280],[282,1280],[160,1200],[125,1125],[80,1045],[40,945],[0,850]]],
+["S","b",12,0,[[0,1095],[30,1190],[52,1280]]],
+["C","muretto",1.2,[[0,850],[40,945],[80,1045],[125,1125],[160,1200],[282,1280]]]
+],"nota":"Si vede solo l'angolo ovest: marciapiede in autobloccanti grigi, muretto di contenimento chiaro, erba secca alta sul terrapieno.","dubbi":["(160-282,1200-1280): qui il piede del muro sta a circa x 190 sul bordo basso, il riquadro sotto lo mette a 282 (2 m piu a est): raccordato, da correggere di la.","Tutto il visto e' arancione: posizione agganciata alla riga bianca del riquadro sotto."]}

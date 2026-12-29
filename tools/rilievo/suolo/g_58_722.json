@@ -1,0 +1,23 @@
+{"x0":58,"z0":722,"w":36,"h":30,"o":[
+["N",[[66,0],[78,130],[95,250],[118,388],[165,500],[240,640],[90,745],[40,880],[0,1000],[0,1022],[15,1055],[105,1235],[165,1250],[385,1150],[630,1040],[760,980],[852,1064],[935,1140],[1003,1280],[1536,1280],[1536,0]]],
+["M",9,5,[[32,0],[66,0],[78,130],[95,250],[118,388],[102,388],[62,258],[45,130]]],
+["M",4,12,[[80,1228],[95,1280],[392,1280],[520,1213],[630,1165],[740,1113],[852,1064],[765,945],[630,1000],[500,1056],[385,1110],[165,1210],[85,1200]]],
+["E",[[95,250],[118,388],[165,500]]],
+["E",[[0,1022],[15,1055],[85,1200],[105,1235]]],
+["E",[[165,1250],[385,1150],[500,1096],[630,1040],[745,988]]],
+["C","muretto+ringhiera",1.6,[[82,0],[88,120],[97,240]]],
+["H","b",55,[[0,1024],[15,1058],[85,1203],[80,1226],[55,1226],[0,1108]],[[42,1120],[8,1137]]],
+["H","b",55,[[392,1280],[520,1215],[630,1168],[740,1116],[852,1068],[900,1100],[932,1138],[790,1202],[700,1234],[600,1262],[505,1280]],[[688,1145],[712,1205]]],
+["S","b",12,0,[[508,1280],[600,1264],[700,1236],[790,1205],[935,1140]]],
+["S","b",12,0,[[8,521],[27,558]]],
+["O","caditoia",[68,322],[76,342]],
+["O","chiusino",[601,1088],null],
+["O","caditoia",[628,1177],[648,1168]],
+["O","vaso",[96,1212],null],
+["X","cancello carraio",[[97,255],[118,385]],"grigio"],
+["X","portone in ferro",[[138,442],[165,500]],"grigio"],
+["X","blocco bianco dipinto ai piedi del muro",[[20,225],[55,248]],"bianco"],
+["X","gradini d'ingresso",[[110,1215],[180,1245]],"pietra chiara"],
+["X","toppa d'asfalto scuro sopra la zebratura",[[430,1255],[640,1190]],"grigio scuro"],
+["X","motorino in sosta contro il muro",[[0,30],[60,220]],"grigio"]
+],"nota":"In alto a sinistra il fianco est della traversa (arancione): striscia di cemento chiaro ai piedi del muro. Più a sud, fino a y=1225, sul lato est della traversa il marciapiede manca: zebratura bianca a filo del muro. In basso la via principale: marciapiede in piastrelle rosse rigate con zebratura lungo il cordolo.","dubbi":["(60,880): spigolo del palazzo fra la zona arancione e quella sicura: non combaciano di circa 2 m, muro lasciato non rilevato fra y=745 e y=1022.","(170,600): slargo asfaltato davanti al portone, forma presa dall'arancione.","(250,1230): marciapiede d'angolo nascosto da cartellone e piante, completato."]}

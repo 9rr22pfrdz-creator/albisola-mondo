@@ -1,0 +1,13 @@
+{"x0":-14,"z0":512,"w":36,"h":30,"o":[
+["N",[[0,0],[1228,0],[1310,120],[1385,245],[1420,335],[1445,430],[1460,550],[1480,690],[1492,800],[1500,1000],[1480,1080],[1370,1180],[1400,1280],[0,1280]]],
+["A","terra",6,[[1405,590],[1465,580],[1487,688],[1415,703]]],
+["A","prato",12,[[1536,1000],[1500,1000],[1480,1080],[1370,1180],[1400,1280],[1536,1280]]],
+["C","muretto+ringhiera",2,[[1228,0],[1310,120],[1385,245],[1420,335],[1445,430],[1460,550],[1480,690],[1492,800],[1500,1000]]],
+["S","b",12,0,[[1350,0],[1400,75],[1455,150],[1500,300],[1536,458]]],
+["S","b",12,0,[[1482,662],[1536,647]]],
+["S","b",12,0,[[1500,575],[1536,620]]],
+["P","linea",[[1390,238],[1590,985],[1674,960],[1472,215]],4],
+["X","traverse di legno sul terreno",[[1370,1265],[1536,1125]],"0,2 m"]
+],
+"nota":"Si vede solo il bordo destro: recinzione chiara a doghe su cordolo di cemento con erba al piede, auto in sosta lungo la recinzione, nessun marciapiede. In basso scarpata di terra secca con traverse di legno.",
+"dubbi":["(1150,300)-(1445,430): la recinzione appare in due scatti (scuro e chiaro) sfalsati di circa 1 m, piede raccordato", "(1515,610): due righe bianche a punta, forse fine di uno stallo", "(1300,900): auto bianca sdraiata, il piede della recinzione da y 690 a 1000 e' prolungato"]}

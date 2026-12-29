@@ -1,1 +1,16 @@
-{"x0":-338,"z0":422,"w":36,"h":30,"o":[["N",[[0,0],[1536,0],[1536,464],[1339,577],[1335,632],[950,489],[872,662],[839,857],[895,1095],[985,1156],[1098,1189],[1111,1280],[0,1280]]],["A","prato",5,[[1536,596],[1450,656],[1361,548],[1331,527],[1335,632],[1339,577],[1536,464]]],["S","b",12,0,[[1131,571],[1251,574],[1311,579]]],["S","b",12,0,[[973,716],[1043,705],[1059,812],[1056,1072],[1083,1196]]],["S","b",12,0,[[844,857],[954,831],[1059,812]]],["S","b",12,0,[[1402,973],[1394,1085],[1384,1216]]],["S","b",12,[0.9,0.9],[[1536,517],[1491,692],[1411,576],[1357,611],[1292,657],[1251,707],[1215,766],[1187,835],[1136,1058],[1109,1125],[1094,1160]]],["S","b",25,[1,0.7],[[1185,1101],[1160,1152],[1134,1213]]],["P","linea",[[970,493],[1310,492],[1311,577],[971,571]]],["P","pettine",[[946,1181],[832,642],[1036,600],[1082,1181]],4],["P","linea",[[1477,1271],[1536,994],[1407,975],[1415,1273]]],["O","chiusino",[1163,673],null,{}]],"nota":"Sicuro solo il pezzo in basso (sotto y 960). La strada curva da est verso sud; a ovest uno slargo d'asfalto con posti a pettine e in linea, senza marciapiedi. Lo scatto di mezzo e' stato spostato di 50 px a sinistra per continuare la riga dei posti del pezzo sicuro, quello in alto a destra di 92 px in basso.","dubbi":["(1165,1080): due file di tratti parallele a 1,4 m (quella a destra piu' larga): mezzeria doppia per due scatti o passaggio ciclabile","(1090,1230): piede della parete a lastre a ovest non leggibile, solo N","(1480,850): lato interno della curva coperto da auto e muri: nessun bordo leggibile"]}
+{"x0":-338,"z0":422,"w":36,"h":30,"o":[
+["N",[[0,0],[1536,0],[1536,464],[1338,574],[1333,629],[968,632],[875,801],[820,996],[852,1121],[982,1151],[1075,1207],[1110,1280],[0,1280]]],
+["A","prato",5,[[1536,596],[1449,654],[1379,696],[1349,674],[1334,629],[1339,574],[1536,464]]],
+["S","b",12,0,[[1140,714],[1264,720],[1326,725]]],
+["S","b",12,0,[[966,857],[1036,847],[1045,954],[1058,1072],[1083,1196]]],
+["S","b",12,0,[[828,997],[938,972],[1045,954]]],
+["S","b",12,0,[[1402,973],[1394,1085],[1384,1216]]],
+["S","b",12,[0.9,0.9],[[1536,667],[1489,691],[1429,724],[1372,758],[1303,801],[1255,850],[1210,908],[1173,978],[1138,1061],[1108,1125],[1094,1160]]],
+["S","b",25,[1,0.7],[[1185,1101],[1160,1152],[1134,1213]]],
+["P","linea",[[985,636],[1328,639],[1328,724],[985,714]]],
+["P","pettine",[[855,1206],[830,783],[1035,743],[1083,1181]],4],
+["P","linea",[[1474,1272],[1492,976],[1407,975],[1390,1273]]],
+["O","chiusino",[1160,817],null,{}]
+],
+"nota":"Nella vista c'e' solo il pezzo in basso (sotto y 960) e, arancione, quello in alto a destra (riportato in basso di 92 px come nel riquadro accanto); quello che sta in mezzo viene da uno scatto che ora non e' piu' nella vista ed e' stato agganciato ai due pezzi. La strada curva da est verso sud; a ovest uno slargo d'asfalto con posti a pettine e in linea, senza marciapiedi.",
+"dubbi":["(1000,800): slargo coi posti di sosta non piu' visibile nella vista, posizione da ricontrollare", "(1160,1100): due file di tratti parallele a 1,4 m (quella a destra piu' larga): mezzeria doppia per due scatti o passaggio ciclabile", "(1480,850): lato interno della curva coperto da auto e muri: nessun bordo leggibile"]}

@@ -1,1 +1,18 @@
-{"x0":22,"z0":452,"w":36,"h":30,"o":[["N",[[0,0],[733,0],[721,124],[752,239],[867,293],[887,360],[856,437],[864,518],[879,605],[893,667],[1013,774],[1035,856],[1014,932],[1031,1064],[1108,1159],[1129,1280],[0,1280]]],["N",[[942,0],[946,74],[958,156],[970,238],[1033,357],[1006,422],[1056,534],[1065,645],[1109,710],[1139,832],[1155,934],[1173,1045],[1219,1149],[1247,1280],[1536,1280],[1536,0]]],["E",[[893,667],[1013,774],[1035,856],[1014,932],[1031,1064]]],["E",[[1108,1159],[1129,1280]]],["E",[[1006,422],[1056,534],[1065,645],[1109,710],[1139,832],[1155,934],[1173,1045],[1219,1149],[1247,1280]]],["C","muretto",2.5,[[733,0],[721,124],[752,239],[867,293],[887,360],[856,437],[864,518],[879,605],[893,667]]],["C","muretto",3,[[942,0],[946,74],[958,156],[970,238],[1033,357],[1006,422]]],["H","g",25,[[777,161],[933,101],[944,145],[786,206]],[[839,146],[849,188]]],["O","caditoia",[763,114],[783,109],{}],["O","caditoia",[895,267],[917,259],{}],["O","caditoia",[922,258],[944,251],{}],["O","caditoia",[948,250],[971,243],{}],["O","caditoia",[975,241],[964,242],{}],["O","tombino",[893,501],null,{}]],"dubbi":["dosso di gomma giallo e nero (785,135)-(910,130): si vede due volte, scostato di circa 1,8 m; tenuta la copia di destra, che combacia coi muri; scritto come zebratura gialla","griglia di scolo a tutta larghezza da (830,270) a (935,227), resa con 4 caditoie in fila; anche lei doppia, l'altra copia 60 px a sinistra e 30 sopra","piede ovest fra (725,105) e (850,360) spostato di (65,35) px per combaciare con la copia di destra"],"nota":"vicolo stretto (2,5-4 m) tutto d'asfalto fra muri: nessun marciapiede dai due lati. A ovest muro di pietra alto con un pannello chiaro, poi casa gialla; a est muro di pietra, poi case rosa."}
+{"x0":22,"z0":452,"w":36,"h":30,"o":[
+["N",[[0,0],[760,0],[772,124],[790,200],[820,275],[848,350],[858,437],[864,518],[879,605],[893,667],[955,774],[985,856],[1002,932],[1030,1064],[1098,1159],[1129,1280],[0,1280]]],
+["N",[[942,0],[946,74],[958,156],[970,238],[989,300],[1008,362],[1028,425],[1047,534],[1074,645],[1095,730],[1130,832],[1160,934],[1188,1045],[1217,1149],[1247,1280],[1536,1280],[1536,0]]],
+["E",[[893,667],[955,774],[985,856],[1002,932],[1030,1064]]],
+["E",[[1098,1159],[1129,1280]]],
+["E",[[1028,425],[1047,534],[1074,645],[1095,730],[1130,832],[1160,934],[1188,1045],[1217,1149],[1247,1280]]],
+["C","muretto",2.5,[[760,0],[772,124],[790,200],[820,275],[848,350],[858,437],[864,518],[879,605],[893,667]]],
+["C","muretto",3,[[942,0],[946,74],[958,156],[970,238],[989,300],[1008,362],[1028,425]]],
+["H","g",25,[[777,161],[933,101],[944,145],[786,206]],[[839,146],[849,188]]],
+["O","caditoia",[797,100],[817,95],{}],
+["O","caditoia",[895,267],[917,259],{}],
+["O","caditoia",[922,258],[944,251],{}],
+["O","caditoia",[948,250],[971,243],{}],
+["O","caditoia",[975,241],[964,242],{}],
+["O","caditoia",[868,276],[890,268],{}],
+["O","caditoia",[841,284],[863,276],{}],
+["O","tombino",[893,501],null,{}]
+],"dubbi":["dosso di gomma giallo e nero da (780,180) a (940,120) e griglia di scolo a tutta larghezza da (830,285) a (970,240): si vedono due volte, l'altra copia 60-95 px più a ovest; tenuta quella di destra, che combacia col muro est", "lungo le case a est una striscia grigia ruvida di 60-70 cm, con una riga chiara verso la strada (1015,430)-(1170,1100): zoccolo del muro o fascia a filo; se è zoccolo il piede sta 25 px più a ovest", "piede ovest da (893,667) a (1030,1064): scatti sfalsati fra loro di 40-70 px, linea raccordata"],"nota":"vicolo stretto (2,5-4 m) tutto d'asfalto fra muri: nessun marciapiede dai due lati. A ovest muro di pietra alto con un pannello chiaro, poi casa gialla; a est muro di pietra, poi case rosa."}

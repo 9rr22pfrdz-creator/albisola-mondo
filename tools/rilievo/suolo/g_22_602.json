@@ -1,0 +1,11 @@
+{"x0":22,"z0":602,"w":36,"h":30,"o":[
+["N",[[0,0],[1536,0],[1536,700],[1470,785],[1402,880],[1363,1000],[1350,1115],[1358,1200],[1375,1280],[0,1280]]],
+["M",10,12,[[1375,1280],[1358,1200],[1350,1115],[1363,1000],[1402,880],[1470,785],[1536,700],[1536,920],[1524,1020],[1512,1120],[1497,1200],[1480,1280]]],
+["E",[[1415,1280],[1398,1200],[1390,1120],[1402,1010],[1440,900],[1536,780]]],
+["S","b",12,0,[[1500,1280],[1514,1205],[1531,1110]]],
+["O","paletto",[1487,1140]],
+["O","paletto",[1474,1212]],
+["O","chiusino",[1413,1122]],
+["O","chiusino",[1480,1170]],
+["O","chiusino",[1530,1255]]
+],"nota":"Si vede solo l'angolo in basso a destra: marciapiede a mattoncini con paletti scuri e catenella. In alto a sinistra solo una facciata sdraiata.","dubbi":["(1470,1000): marciapiede visto a pezzi da tre scatti scostati fino a 1,5 m, raccordato fra (1480,1280) e il riquadro a destra."]}

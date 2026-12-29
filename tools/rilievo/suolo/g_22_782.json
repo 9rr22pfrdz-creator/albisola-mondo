@@ -1,0 +1,9 @@
+{"x0":22,"z0":782,"w":36,"h":30,"o":[
+["N",[[0,309],[60,325],[190,272],[320,205],[455,120],[600,0],[1536,0],[1536,1280],[0,1280]]],
+["A","prato",12,[[0,157],[60,120],[150,57],[232,0],[370,0],[260,75],[150,155],[0,309]]],
+["M",2,12,[[0,309],[150,155],[260,75],[370,0],[600,0],[455,120],[320,205],[190,272],[60,325]]],
+["E",[[545,0],[430,82],[300,165],[170,232],[60,292]]],
+["S","b",12,0,[[0,140],[60,102],[150,38],[205,0]]],
+["C","ringhiera",1.1,[[370,6],[300,54]]],
+["X","pannello con cartello appeso alla ringhiera",[[350,40],[480,10]],"bianco e rosso"]
+],"nota":"Si vede solo l'angolo in alto a sinistra, quasi tutto coperto dall'auto in marcia e dalle facciate sdraiate: marciapiede e striscia verde continuano dal riquadro sopra e da quello a sinistra.","dubbi":["(150,100): cordolo e aiuola sotto l'auto, tirati fra i due riquadri accanto.","(300,165): piede del muro letto solo a tratti dietro la ringhiera, incerto di 0,5 m."]}

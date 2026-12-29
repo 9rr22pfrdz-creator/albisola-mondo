@@ -1,0 +1,11 @@
+{"x0":94,"z0":512,"w":36,"h":30,"o":[
+["N", [[0, 0], [1536, 0], [1536, 1280], [0, 1280], [0, 1107], [45, 1065], [100, 1015], [230, 880], [265, 790], [240, 725], [265, 682], [330, 660], [290, 590], [250, 560], [178, 560], [120, 518], [60, 540], [0, 567]]],
+["F", 5, [[45, 548], [60, 540], [120, 518], [178, 560], [250, 560], [290, 590], [330, 660], [265, 682], [185, 720], [120, 640]]],
+["F", 9, [[0, 777], [20, 782], [45, 800], [30, 826], [0, 833]]],
+["C", "muretto", 3, [[0, 567], [60, 540], [120, 518]]],
+["C", "muretto+siepe", 1.5, [[0, 1107], [45, 1065], [100, 1015]]],
+["P", "linea", [[225, 790], [45, 970], [-15, 912], [165, 735]], 1],
+["X", "cordolino a filo fra l'asfalto e l'ingresso in porfido", [[45, 548], [120, 640], [185, 720]], "3 cm"],
+["X", "cancello nero", [[120, 518], [178, 560]], "2 m"],
+["X", "pilastro o muro chiaro accanto al cancello", [[178, 560], [270, 640]], "2 m"]
+],"nota":"Si vede solo il lembo sinistro, tutto nel contorno arancione: asfalto chiaro screpolato senza marciapiede, muro alto a nord, ingresso privato in porfido ad archi coperto di foglie, siepe a sud.","dubbi":["(150,900): un'auto bianca copre il bordo est della via fra (185,720) e (100,1015); limite dedotto.", "(230,620): quota e forma dell'ingresso in porfido incerte, bordo destro nascosto da foglie e muro."]}

@@ -1,0 +1,9 @@
+{"x0":-266,"z0":902,"w":36,"h":30,"o":[
+["A","prato",12,[[0,126],[100,112],[200,102],[300,93],[420,78],[530,62],[760,40],[960,20],[1142,0],[1450,0],[1340,105],[1200,170],[1070,192],[950,178],[898,160],[865,190],[770,255],[690,290],[560,310],[460,300],[392,282],[340,330],[260,370],[160,400],[65,410],[0,404]]],
+["N",[[1450,0],[1536,0],[1536,1280],[0,1280],[0,404],[65,410],[160,400],[260,370],[340,330],[392,282],[460,300],[560,310],[690,290],[770,255],[865,190],[898,160],[950,178],[1070,192],[1200,170],[1340,105]]],
+["C","muretto",0.6,[[0,126],[100,112],[200,102],[300,93],[420,78],[530,62],[760,40],[960,20],[1142,0]]],
+["O","albero",[543,75],null,{"h":8,"sp":"latifoglia"}],
+["O","albero",[728,50],null,{"h":8,"sp":"latifoglia"}],
+["O","albero",[1019,20],null,{"h":8,"sp":"latifoglia"}],
+["O","albero",[1262,8],null,{"h":8,"sp":"latifoglia"}]
+],"nota":"Bordo sud della strada bassa: nessun marciapiede, subito il bosco in pendio, foglie secche e terra più che prato (tenuto prato come nel riquadro sopra).","dubbi":["(300,93): lungo il bordo fascia chiara, letta come seguito del muretto basso del riquadro sopra; potrebbe essere solo un cordolo","(830,30): da x 530 a 1142 solo scatti dubbi: bordo raccordato fra il tratto sicuro a sinistra e il punto del vicino","(728,50): piede dei tronchi incerto, visti sdraiati verso sud"]}

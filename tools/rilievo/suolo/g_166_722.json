@@ -1,0 +1,17 @@
+{"x0":166,"z0":722,"w":36,"h":30,"o":[
+["N",[[0,480],[62,400],[72,302],[180,264],[310,217],[420,181],[500,155],[690,95],[790,62],[820,0],[880,45],[1000,95],[1130,112],[1250,98],[1360,60],[1440,0],[1536,0],[1536,1280],[0,1280]]],
+["M",11,12,[[0,222],[75,170],[230,123],[400,54],[545,0],[820,0],[790,62],[690,95],[500,155],[420,181],[310,217],[180,264],[72,302],[0,345]]],
+["M",1,12,[[820,0],[1440,0],[1360,60],[1250,98],[1130,112],[1000,95],[880,45]]],
+["A","prato",12,[[0,345],[72,302],[62,400],[0,480]]],
+["C","muretto",0.6,[[0,345],[72,302]]],
+["C","siepe",1.0,[[512,150],[600,120],[690,93]]],
+["H","b",50,[[0,166],[110,108],[215,80],[400,15],[440,0],[540,0],[400,52],[230,121],[75,168],[0,220]],[[165,96],[175,135]]],
+["S","b",12,0,[[165,0],[130,18],[38,56]]],
+["O","tombino",[151,32],null],
+["O","paletto",[150,121],null],
+["X","paletto alto a fasce",[[150,121]],"bianco e rosso, circa 1 m"],
+["X","parete di pannelli chiari con vetri sopra",[[75,300],[180,262],[310,215],[420,180],[500,155]],"bianco rosato, circa 2-3 m"],
+["X","vasca o gradini rossi con siepe",[[560,130],[640,115],[740,200],[700,255]],"rosso mattone"],
+["X","due righe bianche sottili sull'asfalto",[[495,80],[640,18]],"bianche"],
+["X","segno bianco sul marciapiede",[[185,180],[235,165]],"bianco"]
+],"nota":"Tutto in arancione: si vede solo la fascia in alto. Marciapiede d'asfalto largo fino a una parete chiara; zebratura bianca lungo il cordolo. A destra quasi solo un'auto in sosta (fila scritta nel riquadro sopra) e siepi. Il vuoto bianco è il punto sotto la camera.","dubbi":["(290,215): la parete chiara potrebbe essere un palazzo o una veranda: piede scritto come X, non come E; la pianta del gioco è 5 m più a sud.","(560,45): due righe bianche dove dal riquadro sopra passa il marciapiede: scatto spostato, cordolo tenuto come sopra.","(1100,60): marciapiede rosso sotto l'auto e la siepe, preso dal riquadro sopra."]}

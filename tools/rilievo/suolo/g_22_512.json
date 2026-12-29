@@ -1,1 +1,17 @@
-{"x0":22,"z0":512,"w":36,"h":30,"o":[["N",[[159,0],[198,281],[245,522],[297,771],[309,836],[302,936],[405,1120],[564,1093],[447,1102],[486,1147],[469,1212],[363,1280],[331,1280],[1536,1280],[1536,0]]],["C","muretto+ringhiera",2,[[159,0],[198,281],[245,522],[297,771],[309,836]]],["C","muretto+ringhiera",2,[[405,1120],[564,1093]]],["P","linea",[[146,2],[295,833],[211,849],[63,21]],4],["S","b",12,0,[[0,458],[59,637],[100,804],[277,971],[155,996]]],["S","b",12,0,[[0,647],[57,637]]],["S","b",12,0,[[0,849],[108,826]]],["S","b",12,0,[[0,994],[162,1010],[178,1060],[0,1105],[185,1155],[0,1210],[0,1273],[0,1280]]],["H","b",45,[[0,994],[162,1010],[178,1060],[0,1105],[185,1155],[0,1210],[0,1273],[0,1280]],[[-82,1201],[177,1160]]],["S","b",12,[1,1],[[116,1103],[124,1138],[142,1155],[119,1233],[99,1277],[99,1280],[88,1280]]],["O","chiusino",[191,1012],null,{}],["O","chiusino",[198,1222],null,{}],["O","pietra",[332,1280],null,{}]],"dubbi":["zebratura curva: si vede due volte, a x=42 e a x=243 (200 px, 4,7 m); tenuta quella a sinistra, che segue la riga dei posti e la larghezza della via; tratteggio e chiusino spostati di (-200,-10)","traversa a est (262,1064)-(600,1105): muro sud da (430,1243) a (585,1170) incerto di 2-4 m, per questo niente E","fila di sosta a ovest della riga (0,422)-(138,960), posti lunghi circa 4,6 m: il centro cade nel riquadro -14_512"],"nota":"nessun marciapiede leggibile a est: recinzione verde e garage a filo dietro le auto in sosta."}
+{"x0":22,"z0":512,"w":36,"h":30,"o":[
+["N",[[159,0],[198,281],[245,522],[297,771],[309,836],[318,930],[405,1118],[447,1105],[486,1150],[540,1203],[478,1280],[1536,1280],[1536,0]]],
+["A","prato",12,[[0,1000],[28,1022],[48,1075],[62,1120],[88,1175],[108,1230],[118,1280],[0,1280]]],
+["E",[[309,836],[318,930],[405,1118]]],
+["E",[[447,1105],[486,1150],[540,1203]]],
+["C","muretto+ringhiera",2,[[159,0],[198,281],[245,522],[297,771],[309,836]]],
+["C","muretto+ringhiera",2,[[405,1118],[447,1105]]],
+["P","linea",[[146,2],[295,833],[205,849],[57,21]],4],
+["S","b",12,0,[[0,458],[59,637],[100,804],[138,960],[164,1012],[176,1060],[182,1110],[184,1170],[176,1230],[160,1280]]],
+["S","b",12,0,[[0,647],[60,637]]],
+["S","b",12,0,[[0,849],[107,829]]],
+["H","b",45,[[60,1082],[174,1048],[182,1110],[184,1170],[176,1230],[160,1280],[118,1280],[108,1230],[88,1175],[62,1120]],[[90,1160],[178,1100]]],
+["S","b",12,[1,0.5],[[327,1160],[328,1195],[322,1245],[316,1280]]],
+["O","chiusino",[207,1043],null,{}],
+["O","chiusino",[198,1222],null,{}],
+["O","pietra",[332,1280],null,{}]
+],"dubbi":["aiuola con erba e cespugli a ovest della zebratura (0,1000)-(118,1280): forse con una ringhiera bassa lungo il bordo a (95,1190)-(118,1280); cordolo poco leggibile", "garage e recinzione a est (309,836)-(405,1118): due scatti sfalsati di circa 30 px; fondo della rientranza (447,1105)-(540,1203) visto molto di scorcio", "fila di sosta a ovest della riga (0,458)-(138,960), posti lunghi circa 4,6 m: il centro cade nel riquadro -14_512; la riga che chiude l'ultimo posto non si legge"],"nota":"nessun marciapiede leggibile a est: recinzione verde e garage a filo dietro le auto in sosta."}

@@ -1,1 +1,15 @@
-{"x0":58,"z0":692,"w":36,"h":30,"o":[["N",[[91,0],[95,149],[97,449],[55,449],[56,694],[54,789],[427,783],[444,898],[430,1008],[392,1119],[338,1205],[336,1280],[1536,1280],[1536,0]]],["M",10,12,[[0,0],[9,82],[3,199],[7,449],[55,449],[55,149],[51,0]]],["M",9,5,[[7,449],[16,694],[20,894],[24,1074],[32,1280],[66,1280],[57,1174],[52,894],[56,694],[55,449]]],["A","cemento",60,[[51,0],[55,149],[55,449],[97,449],[95,149],[91,0]]],["F",16,[[87,788],[427,783],[444,898],[430,1008],[392,1119],[338,1205],[336,1280],[66,1280],[57,1174],[52,894],[54,789]]],["C","muretto+ringhiera",1.6,[[91,0],[95,149],[97,449]]],["C","muretto+ringhiera",1.6,[[70,733],[70,893],[71,1093],[75,1173],[82,1280]]],["C","muretto+ringhiera",1.8,[[79,788],[427,783]]],["S","b",12,0,[[94,905],[266,903]]],["S","b",12,0,[[98,1015],[257,1013]]],["S","b",12,0,[[100,1120],[249,1118]]],["P","pettine",[[98,1228],[92,795],[264,793],[270,1226]],4],["O","palo",[87,921]]],"nota":"Cortile di sosta a autobloccanti grigi oltre il muretto; lungo la via, a sud di y=700, solo una striscia di cemento chiaro sgretolata ai piedi del muretto.","dubbi":["(60,330): auto chiara a cavallo del marciapiede, non si capisce se in sosta: non segnata.","(60,560): ringhiere e panche sdraiate oltre il piede, muretto fra y=450 e y=740 non leggibile.","(45,900): striscia chiara fra asfalto e muretto, forse cordolo basso e non marciapiede."]}
+{"x0":58,"z0":692,"w":36,"h":30,"o":[
+["N",[[91,0],[95,149],[97,449],[55,449],[56,694],[54,789],[427,783],[444,898],[430,1008],[392,1119],[338,1205],[336,1280],[1536,1280],[1536,0]]],
+["M",10,12,[[0,0],[0,110],[4,199],[7,449],[55,449],[55,149],[51,0]]],
+["M",9,5,[[7,449],[16,694],[20,894],[24,1074],[32,1280],[66,1280],[57,1174],[52,894],[56,694],[55,449]]],
+["A","cemento",60,[[51,0],[55,149],[55,449],[97,449],[95,149],[91,0]]],
+["F",16,[[87,788],[427,783],[444,898],[430,1008],[392,1119],[338,1205],[336,1280],[66,1280],[57,1174],[52,894],[54,789]]],
+["C","muretto+ringhiera",1.6,[[91,0],[95,149],[97,449]]],
+["C","muretto+ringhiera",1.6,[[70,733],[70,893],[71,1093],[75,1173],[82,1280]]],
+["C","muretto+ringhiera",1.8,[[79,788],[427,783]]],
+["S","b",12,0,[[94,905],[266,903]]],
+["S","b",12,0,[[98,1015],[257,1013]]],
+["S","b",12,0,[[100,1120],[249,1118]]],
+["P","pettine",[[98,1228],[92,795],[264,793],[270,1226]],4],
+["O","palo",[87,921]]
+],"nota":"Cortile di sosta a autobloccanti grigi oltre il muretto; lungo la via, a sud di y=700, solo una striscia di cemento chiaro sgretolata ai piedi del muretto.","dubbi":["(60,330): auto chiara a cavallo del marciapiede, non si capisce se in sosta: non segnata.", "(60,560): ringhiere e panche sdraiate oltre il piede, muretto fra y=450 e y=740 non leggibile.", "(45,900): striscia chiara fra asfalto e muretto, forse cordolo basso e non marciapiede."]}

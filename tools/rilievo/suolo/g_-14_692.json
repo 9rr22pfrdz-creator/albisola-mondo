@@ -1,0 +1,7 @@
+{"x0":-14,"z0":692,"w":36,"h":30,"o":[
+["N",[[0,245],[60,170],[108,40],[115,0],[1536,0],[1536,1280],[540,1280],[475,1120],[380,900],[245,590],[150,370],[100,290],[0,310]]],
+["M",2,12,[[0,310],[100,290],[150,370],[245,590],[380,900],[475,1120],[540,1280],[298,1280],[238,1140],[150,945],[80,790],[0,607]]],
+["O","chiusino",[250,1130],null]
+],
+"nota":"Marciapiede est della strada principale: si vede solo in basso, a fasce grigie e rossicce; piu' su c'e' un cantiere con rete rossa, continuato come nel tratto sotto.",
+"dubbi":["(80,790)-(0,310): cordolo e angolo sotto il cantiere, dedotti in linea col tratto visto in basso.", "(250,1100): il piede del palazzo non si vede (teli e rete)."]}

@@ -1,0 +1,8 @@
+{"x0":-50,"z0":332,"w":36,"h":30,"o":[
+["N", [[0, 0], [1536, 0], [1536, 1150], [1445, 1192], [1375, 1225], [1305, 1280], [825, 1280], [800, 1260], [768, 1238], [735, 1222], [650, 1195], [590, 1183], [525, 1178], [460, 1182], [395, 1195], [355, 1212], [296, 1280], [0, 1280]]],
+["F", 5, [[592, 1280], [660, 1277], [735, 1262], [768, 1238], [800, 1260], [825, 1280]]],
+["M", 4, 12, [[296, 1280], [355, 1212], [395, 1195], [460, 1182], [525, 1178], [590, 1183], [650, 1195], [735, 1222], [768, 1238], [735, 1262], [660, 1277], [592, 1280]]],
+["M", 3, 12, [[1305, 1280], [1375, 1225], [1445, 1192], [1536, 1150], [1536, 1258], [1480, 1280]]],
+["E", [[337, 1280], [392, 1198]]],
+["E", [[1355, 1280], [1390, 1262], [1460, 1232], [1536, 1190]]]
+],"nota":"Si vedono solo due lembi in basso, tutti e due nel contorno arancione: a sinistra marciapiede a piastrelle rosse con cordolo di pietra grigia largo circa 40 cm, a destra il marciapiede a mattoncini sotto il muro di pietra chiara.","dubbi":["(700,1270): nella vista il bordo del marciapiede rosso arriva al margine basso circa a x 740, il riquadro sotto lo fa partire da 592; raccordato.", "(1400,1280): il marciapiede a mattoncini prosegue nel riquadro sotto (fino a circa y 40, x 1285-1455), dove manca."]}
