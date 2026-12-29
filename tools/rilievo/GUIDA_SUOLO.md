@@ -6,7 +6,7 @@ Un pannello è un pezzo di strada visto dall'alto, 36 x 30 m, 1536 x 1280 pixel,
 Linee rosse = piante dei palazzi nel gioco (possono sbagliare di qualche decimetro). Numeri blu = metri del mondo. Grigio chiaro = non visto.
 **I muri dei palazzi appaiono sdraiati** oltre il loro piede: una fascia colorata lungo la casa con stipiti, serrande o insegne accanto è la facciata, non un marciapiede dipinto.
 Le cose alte (auto, pali, persone, muri) appaiono sdraiate, allungate via dalla camera: **conta il piede**, dove toccano terra.
-Gli scatti combaciano entro 5-20 cm; ai bordi del visto (oltre 8 m dalla strada percorsa) anche 30-50. La linea vera è una sola, continua e liscia: si segue la media, mai lo scalino.
+Fuori dall'arancione gli scatti di solito combaciano entro 5-20 cm, in qualche punto anche 50; ai bordi del visto (oltre 8 m dalla strada percorsa) 30-50. La linea vera è una sola, continua e liscia: si segue la media, mai lo scalino.
 Dove si incrociano due passaggi la stessa cosa può comparire due volte, spostata: è una sola; vale la copia più nitida e più vicina al centro della strada percorsa, e si annota nei dubbi.
 
 **Contorno arancione** = pezzo preso da scatti dalla posizione dubbia (anche 1-2 m fuori): di lì si prende che cosa c'è (materiali, tipo di sosta, larghezze), ma la posizione si aggancia ai pezzi fuori dall'arancione e ai muri; se non combacia, le linee si fanno continuare da quelle sicure.
@@ -44,6 +44,10 @@ Materiali (mat): 0 lastre grigie, 1 piastrelle quadrate vecchie rossastre, 2 fas
 Se nessuno somiglia, il più vicino e in fondo al file `"nota":"…"` che cosa si vede davvero.
 Altezza del cordolo: 12-14 cm di norma; 3-6 se si vede quasi a filo; a filo → F.
 
+Quello che si vede ma non ha un tipo suo (scritta TAXI, bicicletta, numeri degli stalli, simbolo giallo, sbarra, cancello, griglia, dosso, scala, muro di sostegno, staccionata) si annota con
+`["X","che cos'è",[punti in pixel],"colore o altezza"]`: per ora non si disegna, ma così non si perde.
+Le righe degli stalli che si vedono si scrivono come S, oltre alla fila P.
+
 ## Regole
 1. Quello che non è coperto da un oggetto è asfalto della strada: le parti di marciapiede dimenticate diventano strada. Il bordo del marciapiede è la cosa più importante di tutte.
 2. Punti fitti nelle curve (uno ogni 20-30 px), radi nei dritti. I contorni che si toccano usano gli stessi punti.
@@ -60,6 +64,11 @@ Altezza del cordolo: 12-14 cm di norma; 3-6 se si vede quasi a filo; a filo → 
 13. Stessa strada, stesse regole: righe, larghezza e materiale del marciapiede di una via continuano uguali da un riquadro all'altro; se cambiano, è perché si vede.
 14. Strisce e zebrature: sotto a un'auto o in un buco non visto si completano se si vedono i due capi.
 12. Una strada ha due lati: se da una parte il marciapiede manca davvero (muro o aiuola a filo dell'asfalto) lo si dice in nota, così non sembra una dimenticanza.
+
+## Controllo di un ricalco già fatto
+I ricalchi della prima metà sono stati spostati in automatico insieme agli scatti corretti: le cose sono quelle giuste, ma dove si passa da uno scatto all'altro possono restare gradini, linee spezzate, forme un po' storte.
+Si guarda `ov/X_Z.jpg` e si rimette ogni bordo, riga, striscia, dente e piede di muro sulla vista: linee di nuovo dritte e continue, rettangoli di nuovo rettangoli, bordi attaccati fra loro, N solo dove non si vede.
+Si aggiunge quello che manca e ora si legge, si toglie quello che era doppio. Quello che è già giusto non si tocca.
 
 ## Lavoro
 Per ogni pannello: `ricalco.py X_Z CARTELLA USCITA.jpg` dice prima di tutto da quali punti ripartire sui bordi dei pannelli già fatti; guardare la vista `_0` (la `_1` solo dove

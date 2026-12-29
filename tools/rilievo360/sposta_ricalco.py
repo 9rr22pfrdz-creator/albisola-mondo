@@ -35,6 +35,10 @@ if __name__ == '__main__':
             if not os.path.exists(f): continue
             L = [int(a) for q in v for a, n in [(q.split('*') + [1])[:2]] for _ in range(int(n))]; d = json.load(open(f)); it = iter(L)
             def g(p):
-                x, z, dx, dz, a = S[next(it)]; X, Z = d['x0'] + p[0] / k - x, d['z0'] + p[1] / k - z; c, s = math.cos(a), math.sin(a); X, Z = x + dx + c * X - s * Z, z + dz + s * X + c * Z; q = [round((X - d['x0']) * k), round((Z - d['z0']) * k)]; M.append(math.hypot(q[0] - p[0], q[1] - p[1]) / k); return q
+                x, z, dx, dz, a = S[next(it)]; X, Z = d['x0'] + p[0] / k - x, d['z0'] + p[1] / k - z; c, s = math.cos(a), math.sin(a); X, Z = x + dx + c * X - s * Z, z + dz + s * X + c * Z; q = [round((X - d['x0']) * k), round((Z - d['z0']) * k)]
+                for a_, m in ((0, 1536), (1, 1280)):   # chi stava sul bordo del riquadro ci resta, scorrendo lungo il bordo
+                    if p[a_] in (0, m): q[a_] = p[a_]
+                    elif 0 < p[a_] < m: q[a_] = min(m, max(0, q[a_]))
+                M.append(math.hypot(q[0] - p[0], q[1] - p[1]) / k); return q
             punti(d['o'], g); assert next(it, None) is None, t; json.dump(d, open(f, 'w'), ensure_ascii=False, separators=(',', ':'))
         M.sort(); print('punti', len(M), 'spostati m 50/75/90/100%', *(round(M[min(len(M) - 1, int(len(M) * q))], 2) for q in (.5, .75, .9, 1)))
