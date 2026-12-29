@@ -1,0 +1,13 @@
+{"x0":-50,"z0":422,"w":36,"h":30,"o":[
+["N", [[0, 0], [1536, 0], [1536, 893], [1505, 918], [1430, 826], [1355, 737], [1268, 768], [1200, 830], [1175, 860], [1100, 905], [1030, 980], [1000, 1045], [1085, 1155], [1165, 1260], [1120, 1280], [0, 1280]]],
+["M", 1, 12, [[1268, 765], [1300, 805], [1335, 843], [1372, 880], [1410, 920], [1450, 960], [1485, 993], [1503, 1002], [1522, 998], [1536, 988], [1536, 850], [1515, 858], [1385, 705], [1330, 730]]],
+["M", 1, 12, [[1175, 1225], [1285, 1160], [1302, 1180], [1314, 1212], [1308, 1243], [1285, 1258], [1245, 1280], [1040, 1280], [1140, 1228]]],
+["E", [[1355, 737], [1430, 826], [1505, 918], [1536, 893]]],
+["E", [[1085, 1155], [1165, 1260], [1120, 1280]]],
+["Z", [[1318, 1160], [1455, 980], [1512, 1023], [1375, 1203]], 7],
+["P", "pettine", [[1125, 1205], [1065, 1125], [1217, 1011], [1277, 1091]], 1],
+["O", "caditoia", [1300, 1262], [1322, 1250]],
+["O", "tombino", [1484, 1235]],
+["O", "tombino", [1490, 1135]],
+["O", "chiusino", [1525, 1250]]
+],"nota":"Imbocco di una via laterale fra due marciapiedi rossi; asfalto molto rappezzato. A ovest della via laterale il muro di pietra arriva all'asfalto senza marciapiede.","dubbi":["(1400,1095): strisce pedonali quasi cancellate, si vedono solo i due capi (1320,1200) e (1487,990); numero di strisce stimato.", "(1170,1110): un'auto col muso contro il muro di pietra, scritta come un posto a pettine; nessuna riga a terra.", "(1085,1155): piede del muro di pietra sulla via laterale coperto dall'auto."]}

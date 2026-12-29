@@ -1,0 +1,8 @@
+{"x0":-266,"z0":632,"w":36,"h":30,"o":[
+["N",[[0,0],[1410,0],[1430,110],[1345,200],[1290,300],[1255,405],[1245,480],[1260,680],[1310,800],[1400,930],[1490,990],[1536,1025],[1536,1280],[0,1280]]],
+["A","prato",14,[[1255,405],[1350,425],[1450,446],[1536,465],[1536,1025],[1490,990],[1400,930],[1310,800],[1260,680],[1245,480]]],
+["A","terra",4,[[1345,200],[1366,255],[1352,330],[1385,432],[1350,425],[1255,405],[1290,300]]],
+["S","b",12,[1,0.8],[[1490,0],[1536,130]]]
+],
+"nota":"Imbocco di una strada laterale verso ovest, asfaltata; bordo sud con cordolo sottile a filo del prato, nessun marciapiede.",
+"dubbi":["(1330,320): striscia di terra ed erba sul margine ovest dell'asfalto, forma incerta", "(1510,35): riga nel pezzo di posizione dubbia, agganciata a quella del riquadro a est"]}

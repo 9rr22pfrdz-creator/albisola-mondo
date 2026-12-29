@@ -1,0 +1,8 @@
+{"x0":-338,"z0":602,"w":36,"h":30,"o":[
+["N",[[0,0],[145,0],[125,95],[0,150]]],
+["N",[[0,345],[50,395],[105,430],[170,360],[250,290],[355,208],[490,78],[565,0],[985,0],[1010,50],[1040,95],[1115,95],[1130,0],[1536,0],[1536,1280],[0,1280]]],
+["M",19,10,[[545,0],[478,72],[350,190],[325,216],[345,245],[385,235],[520,105],[610,0]]],
+["E",[[145,0],[125,95],[0,150]]],
+["E",[[565,0],[490,78],[355,208],[250,290],[170,360],[105,430]]],
+["O","chiusino",[135,172],null,{}]
+],"nota":"Tutto arancione. Si vede solo la strada in alto a sinistra: a sud-est una parete chiara e un muro a doghe, con uno zoccolo di cemento stretto (circa 40 cm) fino a (330,220), poi niente marciapiede. In alto il vicolo del riquadro di sopra, spostato di 90 px in alto come li'.","dubbi":["(600,150): la parete va in diagonale, la pianta del gioco no: 2-4 m di differenza", "(1050,50): i lati del vicolo si leggono male"]}

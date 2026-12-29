@@ -1,0 +1,14 @@
+{"x0":-338,"z0":422,"w":36,"h":30,"o":[
+["N",[[0,0],[1536,0],[1536,440],[1330,550],[1325,605],[960,608],[880,780],[845,975],[880,1100],[1010,1130],[1085,1190],[1100,1280],[0,1280]]],
+["A","prato",5,[[1536,572],[1440,630],[1370,672],[1340,650],[1325,605],[1330,550],[1536,440]]],
+["S","b",12,0,[[1140,692],[1260,697],[1320,702]]],
+["S","b",12,0,[[980,835],[1050,825],[1065,932],[1085,1050],[1105,1175]]],
+["S","b",12,0,[[850,975],[960,950],[1065,932]]],
+["S","b",12,0,[[1435,968],[1422,1080],[1405,1210]]],
+["S","b",12,[0.9,0.9],[[1536,643],[1480,667],[1420,700],[1365,735],[1300,780],[1258,830],[1222,888],[1193,957],[1165,1040],[1135,1105],[1118,1140]]],
+["S","b",25,[1,0.7],[[1212,1085],[1185,1135],[1155,1195]]],
+["P","linea",[[980,612],[1320,615],[1320,700],[980,690]]],
+["P","pettine",[[880,1185],[840,760],[1045,720],[1105,1160]],4],
+["P","linea",[[1495,1270],[1525,970],[1440,970],[1410,1270]]],
+["O","chiusino",[1171,795],null,{}]
+],"nota":"Sicuro solo il pezzo in basso (sotto y 960). La strada curva da est verso sud; a ovest uno slargo d'asfalto con posti a pettine e in linea, senza marciapiedi. Lo scatto di mezzo e' stato spostato di 50 px a sinistra per continuare la riga dei posti del pezzo sicuro, quello in alto a destra di 92 px in basso.","dubbi":["(1165,1080): due file di tratti parallele a 1,4 m (quella a destra piu' larga): mezzeria doppia per due scatti o passaggio ciclabile", "(1090,1230): piede della parete a lastre a ovest non leggibile, solo N", "(1480,850): lato interno della curva coperto da auto e muri: nessun bordo leggibile"]}

@@ -293,7 +293,8 @@ function giardinetto(S, fx, fz) {
 }
 // isola della rotonda: corona di porfido, prato a gobba, banchetto con vasi di terracotta e margherite
 function isola(S, x, z) {
-  const l = S.lin; manto(S, ellisse(x, z, 5.45, 5.45, 0, 28), l(0x8b7469), 0.06, TR.pietra, 3, 0.05, 0.1, l(0xbcb7ad)); manto(S, ellisse(x, z, 4.3, 4.3, 0, 24), l(0x6a7a4c), 0.13, TR.prato, 4, 0.42, 0.06, l(0xb0aa9e));
+  const q = S.d.pv && (S.d.pv.ro || []).find((e) => Math.hypot(e[0] - x, e[1] - z) < 6); if (q) [x, z] = q;   // rotonda rilevata (gt81): corone e prato li disegna js/pianta.js, qui solo la gobba d'erba e l'arredo
+  const l = S.lin; if (q) manto(S, ellisse(x, z, 3.8, 3.8, 0, 24), l(0x6a7a4c), 0.17, TR.prato, 4, 0.38); else manto(S, ellisse(x, z, 5.45, 5.45, 0, 28), l(0x8b7469), 0.06, TR.pietra, 3, 0.05, 0.1, l(0xbcb7ad)); if (!q) manto(S, ellisse(x, z, 4.3, 4.3, 0, 24), l(0x6a7a4c), 0.13, TR.prato, 4, 0.42, 0.06, l(0xb0aa9e));
   const T = l(0xc0683f), T2 = l(0xd07d50), g = S.ground(x, z) + 0.5, F = asse(S, [x, z], [x + 0.86, z + 0.5], [x - 0.5, z + 1]), W = l(0x6d5038); S.trama(TR.legno); F.box(-1.3, 1.3, -0.3, 0.3, g + 0.78, g + 0.88, W, { s: 1, d: 1 }); for (const s of [-1.2, 0, 1.2]) for (const t of [-0.24, 0.24]) F.box(s - 0.05, s + 0.05, t - 0.05, t + 0.05, g - 0.3, g + 0.78, W, { d: 1 }); F.box(-1.25, 1.25, -0.26, 0.26, g + 0.22, g + 0.28, W, { s: 1, d: 1 }); S.trama(TR.smalto);
   const vaso = (s, t, y, k, h) => { const c = F.P(s, t, 0); tornio(S, c[0], c[2], h ? [[0.14 * k, y], [0.3 * k, y + 0.35 * k], [0.32 * k, y + 0.62 * k], [0.14 * k, y + 0.95 * k], [0.12 * k, y + 1.08 * k], [0.2 * k, y + 1.18 * k], [0, y + 1.1 * k]] : [[0.26 * k, y], [0.42 * k, y + 0.2 * k], [0.45 * k, y + 0.42 * k], [0.36 * k, y + 0.5 * k], [0.42 * k, y + 0.56 * k], [0, y + 0.5 * k]], 10, T, T2); };
   vaso(-0.75, 0, g + 0.88, 0.95, 1); vaso(0.4, 0, g + 0.88, 0.9, 0); vaso(1.75, 0.55, g - 0.2, 1.25, 1); S.trama(0); S.coll.push({ c: [x, z, 1.4] });

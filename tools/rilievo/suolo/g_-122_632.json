@@ -1,0 +1,11 @@
+{"x0":-122,"z0":632,"w":36,"h":30,"o":[
+["N",[[0,540],[95,495],[300,410],[595,285],[765,212],[985,125],[1175,45],[1280,0],[1536,0],[1536,1280],[0,1280]]],
+["M",17,12,[[0,408],[85,370],[145,346],[360,258],[585,168],[790,88],[1012,0],[1280,0],[1175,45],[985,125],[765,212],[595,285],[300,410],[95,495],[0,540]]],
+["E",[[0,500],[95,455],[300,370],[595,245],[755,178]]],
+["E",[[1130,18],[1172,0]]],
+["C","muretto+ringhiera",1.6,[[765,173],[985,85]]],
+["S","b",12,0,[[85,350],[145,324],[360,236],[575,150],[790,62],[935,0]]],
+["S","b",12,0,[[45,140],[87,124]]],
+["S","b",12,0,[[5,230],[42,208]]],
+["O","caditoia",[285,150],[305,142]]
+],"nota":"Marciapiede rosso liscio (asfalto o resina rossa) con cordolo chiaro stretto; riga bianca continua a circa 30 cm dal cordolo. A est della recinzione si apre un passaggio fra due palazzi.","dubbi":["Scatti incerti oltre x 145: il pezzo fra 145 e 570 e' girato (riga da (140,340) a (535,62)); seguita la retta che unisce il pezzo sicuro a sinistra e quello a destra, scarto fino a 100 px a x 535.","Strisce pedonali a sinistra (0-70,285-385): sono la coda di quelle del riquadro -158_632, non disegnate qui.","Zona liscia (990-1185,15-190): passo carraio o cancello sdraiato, lasciata N; possibile scivolo sul marciapiede davanti."]}

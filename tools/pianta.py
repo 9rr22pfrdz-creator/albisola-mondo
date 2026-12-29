@@ -116,6 +116,9 @@ def carica():
     for k, g in sorted(Q.dischi, key=lambda q: -q[1].area):   # le rotonde stanno sopra a tutto quello che i ricalchi vicini mettono li'
         for v in Q.p.values(): v[:] = [q.difference(g) for q in v]
         Q.p.setdefault(k, []).append(g)
+    # le righe si fermano mezzo metro prima delle strisce pedonali che attraversano (non quelle di arresto, che ci corrono accanto)
+    zz = unary_union([Polygon(z[:4]).convex_hull for z in Q.zeb if len(z) > 3]) if Q.zeb else None
+    if zz is not None: Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in (tratti(l.difference(zz.buffer(.3))) if l.intersection(zz).length > .6 else [l])]
     Q.reg = unary_union(Q.rett).difference(unary_union(Q.no)) if Q.rett else Polygon(); return Q
 
 def prepara(Q, case, vie):
@@ -188,6 +191,8 @@ def principale(togli=False):
                 if h is None: q = q.segmentize(1.0); c = list(q.coords); hh = [quota(x, z, H) for x, z in c]; hh = hh[0] if min(hh) == max(hh) else hh
                 else: c = list(q.coords); hh = h
                 pv['k'].append([round(w * 100), hh, cm(c, ox, oz)])
+        ro = [(g.centroid, math.sqrt(g.area / math.pi)) for _, g in Q.dischi]; ro = [(c, r) for c, r in ro if r > 3 and qui(c.x, c.y) and not any(q > r and p.distance(c) < 2 for p, q in ro)]
+        if ro: pv['ro'] = [[round(c.x, 2), round(c.y, 2), round(r, 2)] for c, r in ro]   # rotonde: js/luoghi_capo.js ci mette l'arredo
         for c, w, tr, l in Q.righe:
             for q in tratti(l.intersection(B)): pv['dec'].append([c, w, *(tr or (0, 0)), 0.0, [round(v, 2) for p in q.coords for v in p], 0])
         for a, b, c, e, ns in Q.zeb:

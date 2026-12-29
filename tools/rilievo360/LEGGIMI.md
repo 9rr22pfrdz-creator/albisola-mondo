@@ -21,3 +21,4 @@ Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono sol
 - Gli scatti dubbi si usano solo dove non c'è altro, e si segnano (arancione).
 - Ogni punto dallo scatto più vicino, cambiandolo solo dove è un ostacolo. La media o la mediana dei punti danno un'immagine illeggibile.
 - Un numero di errore piccolo non basta: guardare sempre qualche incrocio.
+- La stabilità fra due calcoli (8 cm) **non** è la precisione: ricalcando si sono visti scatti vicini sfalsati di 0,5-2 m, a volte 3-5, anche fuori dall'arancione. Prima del ricalco va misurato quanto combacia il suolo fra scatti vicini.

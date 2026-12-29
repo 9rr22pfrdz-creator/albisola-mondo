@@ -1,0 +1,5 @@
+{"x0":-86,"z0":632,"w":36,"h":30,"o":[
+["N",[[0,0],[1145,0],[1215,185],[1265,300],[1345,500],[1390,585],[1450,715],[1487,800],[1536,900],[1536,1280],[0,1280]]],
+["M",2,13,[[1455,0],[1536,178],[1536,900],[1487,800],[1450,715],[1390,585],[1345,500],[1265,300],[1215,185],[1145,0]]],
+["E",[[1185,10],[1255,185],[1305,300],[1385,500],[1430,585],[1490,715],[1512,768]]]
+],"nota":"Si vede solo l'angolo in alto a destra: marciapiede a fasce grigie e rossicce davanti ai palazzi; in alto a sinistra ci sono soltanto facciate sdraiate.","dubbi":["Cordolo in alto a destra (1455,0)-(1536,178) coperto dalle auto: preso dal vecchio ricalco vicino -50_632.","Piede del muro: qui a (1437,600), nel vecchio ricalco vicino a circa (1561,600), 2,9 m piu' a est; seguita la vista di adesso, che coincide con la linea rossa."]}
