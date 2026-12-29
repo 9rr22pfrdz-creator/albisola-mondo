@@ -11,9 +11,9 @@ export function innesta(d) {
   const via = (L, Q, r) => (!L || !Q ? L || [] : L.filter((e) => !Q.some((q) => Math.abs(q[0] - e[0]) < r && Math.abs(q[1] - e[1]) < r)));
   if (no.sw) s.sw = senza(s.sw, no.sw); if (v.sw) s.sw = (s.sw || []).concat(v.sw); if (no.sg) s.sg = senza(s.sg, no.sg); if (v.sg) s.sg = (s.sg || []).concat(v.sg);
   if (no.sdec) s.dec = senza(s.dec, no.sdec); v.nd = no.dec ? new Set(no.dec) : null;
-  d.zeb = senza(d.zeb, no.zeb).concat(v.z || []); d.trees = via(d.trees, no.trees, 0.02).concat((v.tr || []).map(([x, z, , o]) => [x, z, o.sp || 9, (o.h || 5) / 5]));
-  if (no.wl) d.wl = senza(d.wl, no.wl);
-  d.props = via(d.props, no.props, 0.02).concat(v.pr || []); if (no.cars) { d.cars = via(d.cars, no.cars, 0.02); if (s.cars) s.cars = via(s.cars, no.cars, 0.02); }
+  d.zeb = senza(d.zeb, no.zeb).concat(v.z || []); d.trees = via(d.trees, no.trees, 0.02).concat(v.tr || []);
+  if (no.wl) d.wl = senza(d.wl, no.wl); if (v.wl) d.wl = (d.wl || []).concat(v.wl);
+  d.props = via(d.props, no.props, 0.02).concat(v.pr || []); if (no.cars) { d.cars = via(d.cars, no.cars, 0.02); if (s.cars) s.cars = via(s.cars, no.cars, 0.02); } if (v.cars) s.cars = (s.cars || []).concat(v.cars);
 }
 // le righe di prima portano il numero d'ordine: si tolgono prima che js/suoli.js le rinumeri
 export function righe(d) { const v = d.pv; if (!v || v.rok) return; v.rok = 1; const s = d.su, n = d.dec.length, S = v.nd, no = s.no || (s.no = {}); if (S) no.dec = [...new Set([...(no.dec || []), ...S])].filter((i) => i < n); if (v.dec) s.dec = (s.dec || []).concat(v.dec); }

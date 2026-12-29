@@ -1,0 +1,53 @@
+# Ricalcare il suolo da un pannello
+
+Un pannello è un pezzo di strada visto dall'alto, 24 x 20 m, 1536 x 1280 pixel, **64 pixel al metro**; nord in alto, x cresce verso est
+(destra), z verso sud (basso). Si chiama come il suo angolo in alto a sinistra: `X_Z`. Due immagini:
+- `pan/X_Z_0.jpg` ogni punto dallo scatto più vicino; `pan/X_Z_1.jpg` dal secondo scatto: serve a vedere sotto le auto e a sciogliere i dubbi.
+Linee rosse = piante dei palazzi nel gioco (possono sbagliare di qualche decimetro). Numeri blu = metri del mondo. Grigio chiaro = non visto.
+Le cose alte (auto, pali, persone, muri) appaiono sdraiate, allungate via dalla camera: **conta il piede**, dove toccano terra.
+Fra uno scatto e l'altro ci sono giunte con salti di 10-30 cm: la linea vera è una sola, continua e liscia; si segue la media, mai lo scalino.
+
+## Che cosa si scrive
+`suolo/g_X_Z.json`: `{"x0":X,"z0":Z,"o":[ ...oggetti... ]}`, coordinate in **pixel dell'immagine** (interi), un oggetto per riga.
+
+| oggetto | esempio | quando |
+|---|---|---|
+| marciapiede rialzato | `["M",mat,cm,[[x,y],…]]` | tutto il rialzo dal ciglio della strada al muro dei palazzi (entrare di 60 px dentro il muro vero, non fermarsi alla linea rossa) |
+| scivolo | `["R",mat,[[x,y],…]]` | dove il marciapiede scende a filo: attraversamenti, passi carrai. Va disegnato SOPRA il marciapiede, fino al ciglio |
+| aiuola | `["A",fondo,cm,[…]]` | fondo: prato, terra, ghiaia (sassi grossi), ghiaino, cemento. Anche la buca quadrata di un albero |
+| isola | `["I",mat,cm,[…]]` | spartitraffico, isole pavimentate |
+| pavimentazione a filo | `["F",mat,[…]]` | strada o piazza lastricata senza cordolo, percorsi pedonali a filo dell'asfalto |
+| non rilevato | `["N",[…]]` | zona non vista o illeggibile, che NON va indovinata (dietro muri, cortili, bordo del cerchio visto) |
+| piede dei muri | `["E",[[x,y],…]]` | dove i muri dei palazzi toccano terra **nella vista** (non le linee rosse, che possono sbagliare anche di 2 m): una linea per facciata, da spigolo a spigolo |
+| riga | `["S",colore,cm,tratto,[[x,y],…]]` | colore b bianca, g gialla, u blu; cm larghezza vera (12 di solito, 30-50 le linee di stop); tratto 0 = continua, `[pieno,vuoto]` in metri = tratteggiata: una sola riga da capo a fondo. Doppia riga = due righe |
+| strisce pedonali | `["Z",[a,b,c,d]]` | i quattro angoli del rettangolo che contiene tutte le strisce: a-b lungo la fila (di traverso alla strada), b-c lungo le singole strisce |
+| triangolo | `["T",punta,centroBase,larghezzaBase]` | dare precedenza |
+| zebratura | `["H",colore,cm,[contorno],[p,q]]` | cm larghezza delle bande, p-q una banda |
+| scritta | `["W","STOP",centro,cima,largoM,altoM]` | STOP o BUS; cima = punto verso cui è l'alto delle lettere |
+| parcheggi | `["P","linea",[a,b,c,d]]` | fila di sosta: a-b lungo il marciapiede, c-d verso la strada. linea = parallele, pettine = a 90 gradi, spina = oblique (aggiungere `[p,q]`, asse di un'auto), moto. Quinto valore facoltativo: quanti posti |
+| recinzioni | `["C","siepe",metri,[[x,y],…]]` | muretto, ringhiera, siepe, muretto+ringhiera, muretto+siepe; altezza stimata |
+| oggetto | `["O","cestino",[x,y],[verso] o null,{…}]` | vedi elenco |
+
+Oggetti: caditoia, tombino (tondo), chiusino (quadrato), lampione, palo, cestino, cestone (cilindro grande), panchina, panca (senza schienale), fioriera, vaso, paletto, archetto,
+catena, pietra (dissuasore di pietra), pilomat, transenna, armadietto, parchimetro, rastrelliera, cassonetti, fermata (pensilina), palina, semaforo, parcheggio, divieto, divieto_sosta, precedenza, stop, senso_unico, strisce (cartello del passaggio pedonale), pannello (cartellone), tricolore, albero.
+`verso`: un punto nella direzione in cui guarda (panchina: dove guarda chi siede; caditoia: lungo il lato lungo; cartelli: verso chi li legge).
+Albero: `{"h":altezza m,"sp":"pero|platano|leccio|palma|pino|cipresso|olivo|oleandro|arbusto|magnolia|latifoglia"}`.
+
+Materiali (mat): 0 lastre grigie, 1 piastrelle quadrate vecchie rossastre, 2 fasce di pietra grigia e porfido rosso (corso principale), 3 autobloccanti rossi, 4 piastrelle rosse rigate,
+5 porfido a cubetti ad archi, 6 ardesia in diagonale, 7 ciottoli, 9 asfalto chiaro screpolato, 10 mattoncini ocra e rosa, 11 asfalto di marciapiede, 13 porfido a lastre, 16 autobloccanti grigi, 17 asfalto rosso, 19 quadrotti di cemento.
+Se nessuno somiglia, il più vicino e in fondo al file `"nota":"…"` che cosa si vede davvero.
+Altezza del cordolo: 12-14 cm di norma; 3-6 se si vede quasi a filo; a filo → F.
+
+## Regole
+1. Quello che non è coperto da un oggetto è asfalto della strada: le parti di marciapiede dimenticate diventano strada. Il bordo del marciapiede è la cosa più importante di tutte.
+2. Punti fitti nelle curve (uno ogni 30-40 px), radi nei dritti. I contorni che si toccano usano gli stessi punti.
+3. Sul bordo del pannello i contorni arrivano esattamente a x=0, x=1536, y=0, y=1280. Se il pannello vicino è già fatto (`ricalco.py` dice dove le sue linee attraversano il bordo) si riparte da quei punti.
+4. **Le auto non si disegnano**: si segna solo la fila di sosta con P, e sotto l'auto il marciapiede e le righe continuano. Un'auto in marcia o ferma al semaforo non è sosta.
+5. **Niente cantieri**: ponteggi, teli, transenne di cantiere, new jersey, buche aperte non si disegnano; al loro posto si continua il marciapiede e la strada come nel tratto accanto.
+6. Niente persone, ombre, sporcizia, cassette, tavolini mobili. Mai nomi di negozi o marche, nemmeno nelle note.
+7. Quello che non si capisce non si inventa: N, oppure `"dubbi":["…"]` nel file, con il punto in pixel e che cosa potrebbe essere.
+
+## Lavoro
+Per ogni pannello: guardare le due immagini; `python3 tools/rilievo/ricalco.py X_Z CARTELLA USCITA.jpg` dice prima di tutto da quali punti ripartire sui bordi dei
+pannelli già fatti; scrivere il file `CARTELLA/g_X_Z.json`; rilanciare `ricalco.py`, che controlla il formato e ridisegna il ricalco su bianco con la stessa griglia e le stesse
+piante rosse: **guardarlo accanto alla vista e correggere** finché ogni bordo passa dagli stessi punti della griglia, entro 6-8 px (10-12 cm).

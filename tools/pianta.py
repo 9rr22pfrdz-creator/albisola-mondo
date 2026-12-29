@@ -9,12 +9,13 @@ Legge i pannelli di tools/rilievo/suolo/*.json: {x0, z0 (angolo nel mondo, metri
   S colore cm tratto punti   riga (b bianca, u blu, g gialla; tratto 0 continua, oppure [pieno, vuoto] in metri)
   Z [a b c d]           strisce pedonali: a-b lungo la fila, b-c lungo la striscia          T punta base largo   triangolo di precedenza
   H colore cm punti [p q]    zebratura parallela a p-q        W testo punto cima largo alto (STOP, BUS)
+  P linea|pettine|spina|moto [a b c d] [p q]   sosta: a-b lungo il marciapiede, c-d verso la strada   C tipo metri punti   muretto, ringhiera, siepe
   O tipo punto [verso] {..}  oggetto                          X ...              solo un appunto, non si disegna
 Ripetibile: tutto quello che cambia sta nella chiave pv del riquadro (js/pianta.js) e nel blocco pvOr del png; ogni lancio riparte da prima.
 Chiave pv: a [[mat, gradi, quota cm o elenco, punti cm]], k cordoli [[largo cm, quota cm o elenco, punti cm]], dec, sg, z strisce [x, z, verso, larga, [4 punti]],
-no {sw dec zeb sg wl: indici, trees props cars: [x, z]} da non disegnare, tr e pr alberi e arredi in più.
+no {sw dec zeb sg wl: indici, trees props cars: [x, z]} da non disegnare, tr, pr, cars, wl alberi [x, z, specie, scala], arredi, auto ferme e recinzioni in più.
 """
-import glob, json, lzma, math, os, struct, sys
+import glob, hashlib, json, lzma, math, os, struct, sys
 import cv2, numpy as np, shapely
 from PIL import Image, PngImagePlugin
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
@@ -23,7 +24,12 @@ from shapely import affinity
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.environ.get('GT_DATA') or os.path.join(ROOT, 'data')
 META = json.load(open(os.path.join(D, 'meta.json'))); X0, Z0, T = META['x0'], META['z0'], META['tile']; TPX, SDR = 512, 1.2
 FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); COL = dict(b=0, u=1, g=2); KW, RAMPA = .25, 1.2
-K = dict(lampione=0, panchina=1, cestino=2, palo=67, cestone=68)
+K = {k: 60 + i for i, k in enumerate(['cilindro', 'cilindro2', 'alto', 'ghisa', 'ghisa2', 'parete', 'appeso', 'palo', 'cestone', 'fioriera', 'vaso', 'pietra', 'catena', 'paletto', 'archetto', 'arco', 'transenna', 'pannello', 'armadietto', 'pilomat'])}   # come TIPI di tools/arredo.py
+K.update(lampione=60, panchina=1, cestino=2, stop=3, precedenza=4, strisce=5, divieto=6, parcheggio=7, senso_unico=8, divieto_sosta=9, fermata=11, semaforo=12, rastrelliera=16, parchimetro=21, cassonetti=27, tricolore=29, palina=59, panca=88)
+SP = dict(latifoglia=0, pino=1, palma=2, cipresso=3, leccio=4, arbusto=5, olivo=6, oleandro=7, platano=8, pero=9, cedro=10, magnolia=11); ALTI = [8.4, 11, 9.6, 11, 7.6, 1.5, 4.8, 2.7, 14, 7.9, 14, 9.5]
+MURI = {'muretto': 0, 'ringhiera': 1, 'siepe': 2, 'muretto+ringhiera': 3, 'muretto+siepe': 4}
+CARCOL = [0xe8e8e8, 0x2a2c30, 0x9a9da1, 0xc4c8cc, 0x3a6aa0, 0xb02a2a, 0xf4f4ee, 0x6d7d55, 0xd8c49a, 0x4a86c0, 0xb4b4b4, 0x7a3a3a, 0xf0f0f0, 0xdedede, 0x8e9296, 0xf2f2f2, 0x4c4f54, 0x3a3d42]
+def caso(*k): return int.from_bytes(hashlib.md5('|'.join(map(str, k)).encode()).digest()[:6], 'big') / 2 ** 48
 
 def pezzi(g):
     return [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and p.area > .02] if g is not None and not g.is_empty else []
@@ -60,7 +66,7 @@ def scrivi(k, a, su, new):
 # ---------------------------------------------------------------- i pannelli, in metri del mondo
 class Zona: pass
 def carica():
-    Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no = [], [], [], [], [], []
+    Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri = [], [], [], [], [], [], [], []
     for f in sorted(glob.glob(os.path.join(ROOT, 'tools', 'rilievo', 'suolo', '*.json'))):
         d = json.load(open(f)); s = d.get('ppm', 64); w = lambda c: (d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = box(d['x0'], d['z0'], d['x0'] + d.get('w', 24), d['z0'] + d.get('h', 20)); Q.rett.append(R)
         for e in d['o']:
@@ -78,6 +84,15 @@ def carica():
                 for i in range(-40, 41):
                     o = c + n * i * L * 2.2
                     for z in tratti(LineString([o - u * 60, o + u * 60]).intersection(g.buffer(-L * .3))): Q.righe.append((COL[e[1]], L, 0, z))
+            elif t == 'P':
+                a, b, c, g = map(np.array, W(e[2])); u = b - a; L = np.hypot(*u); u = u / L; v = (c + g - a - b) / 2; pr = np.hypot(*v); v = v / pr; ax = e[3] if len(e) > 3 and isinstance(e[3], list) else None; tipo = e[1]
+                if ax: d_ = np.subtract(w(ax[1]), w(ax[0])); d_ = d_ / np.hypot(*d_)
+                else: d_ = u if tipo == 'linea' else v
+                sn = abs(d_[0] * u[1] - d_[1] * u[0]); passo = 5.3 if tipo == 'linea' else .95 if tipo == 'moto' else 2.45 / max(.4, sn); n = next((q for q in e[3:] if isinstance(q, int)), max(1, int(L / passo + .25)))
+                for i in range(n):
+                    m = a + u * L * (i + .5) / n + v * min(pr / 2, 1.05 if tipo == 'linea' else 2.45); h = caso(d['x0'], d['z0'], round(float(m[0]), 1), round(float(m[1]), 1))
+                    if h < (.72 if tipo == 'moto' else .8): s_ = 1 if caso(h, 's') < .7 or tipo == 'linea' else -1; Q.auto.append([*m, math.atan2(*(d_ * s_)), CARCOL[int(caso(h, 'c') * len(CARCOL))], (10 if tipo == 'moto' else 0) + int(caso(h, 't') * (3 if tipo == 'moto' else 10))])
+            elif t == 'C': Q.muri.append((MURI[e[1]], e[2], LineString(W(e[3]))))
             elif t == 'W': a, b = np.array(w(e[2])), np.array(w(e[3])); Q.sg.append([e[1], *a, math.atan2(*(b - a)), e[4], e[5]])
             elif t == 'O':
                 a = np.array(w(e[2])); v = e[3] if len(e) > 3 and e[3] else None; Q.og.append([e[1], *a, math.atan2(*(np.array(w(v)) - a)) if v else 0, e[4] if len(e) > 4 else {}])
@@ -140,7 +155,7 @@ def principale(togli=False):
         for r in d['rd']: vie.append(LineString(list(zip(r[4][::2], r[4][1::2]))))
     S, alti, OUT, cord, quota, H = prepara(Q, case, vie); reg = Q.reg; r1 = reg.buffer(.4); tot = dict()
     for k in sorted(tocca):
-        d = DD[k]; d.pop('pv', None); ox, oz = d['ox'], d['oz']; B = box(ox, oz, ox + T, oz + T); su = d.get('su') or {}; pv = dict(a=[], k=[], dec=[], sg=[], z=[], tr=[], pr=[]); qui = lambda x, z: ox <= x < ox + T and oz <= z < oz + T
+        d = DD[k]; d.pop('pv', None); ox, oz = d['ox'], d['oz']; B = box(ox, oz, ox + T, oz + T); su = d.get('su') or {}; pv = dict(a=[], k=[], dec=[], sg=[], z=[], tr=[], pr=[], cars=[], wl=[]); qui = lambda x, z: ox <= x < ox + T and oz <= z < oz + T
         for m, an, h, g in OUT:
             if not g.intersects(B): continue
             for p in (y for x in pezzi(g.intersection(B)) for y in senza_buchi(x)):
@@ -165,7 +180,11 @@ def principale(togli=False):
             x, z, an = round(float(x), 2), round(float(z), 2), round(an, 3)
             if t in ('caditoia', 'tombino', 'chiusino'): w, h = dict(caditoia=(.45, .75), tombino=(.65, .65), chiusino=(.6, .6))[t]; pv['sg'].append([dict(caditoia='CAD', tombino='TOM', chiusino='CHI')[t], x, z, an, w, h, round(quota(x, z, H)) if alti.contains(Point(x, z)) else 0])
             elif t in K: pv['pr'].append([x, z, K[t], an])
-            elif t == 'albero': pv['tr'].append([x, z, an, o])
+            elif t == 'albero': n = SP.get(o.get('sp'), 9); pv['tr'].append([x, z, n, round(min(1.3, max(.35, o.get('h', 6) / ALTI[n])), 2)])
+            else: print('oggetto sconosciuto', t, k)
+        pv['cars'] = [[round(float(x), 2), round(float(z), 2), round(a, 3), c, t] for x, z, a, c, t in Q.auto if qui(x, z)]
+        for t, h, l in Q.muri:
+            for q in tratti(l.intersection(B)): pv['wl'].append([t, max(.3, h - .95) if t == 3 else h, [round(v, 2) for p in q.coords for v in p], .5 if t in (2, 4) else .3])
         dentro = lambda x, z: reg.contains(Point(x, z)); no = {}
         nl = lambda pts: (l := LineString(list(zip(pts[::2], pts[1::2])))).intersection(r1).length > .5 * l.length
         no['dec'] = [i for i, e in enumerate(d.get('dec') or []) if e[0] < 3 and len(e[5]) > 3 and nl(e[5])]; no['sdec'] = [i for i, e in enumerate(su.get('dec') or []) if e[0] < 3 and nl(e[5])]
@@ -179,7 +198,7 @@ def principale(togli=False):
                 if q.length < .6: continue
                 u = np.array(q.coords); u = u[::-1] if l.project(Point(u[0])) > l.project(Point(u[-1])) else u; ww = [int(round(np.interp(l.project(Point(v)), s, w))) or 1 for v in u]; tagli.append([m, ww, cm(u, ox, oz), an, 0])
         if tagli: pv['sw'] = tagli
-        no['trees'] = [e[:2] for e in d.get('trees') or [] if dentro(e[0], e[1])]; no['props'] = [e[:2] for e in d.get('props') or [] if dentro(e[0], e[1]) and e[2] in (0, 1, 2, 5, *range(60, 90))]; no['cars'] = [e[:2] for e in (d.get('cars') or []) + (su.get('cars') or []) if dentro(e[0], e[1]) and alti.buffer(.9).contains(Point(e[0], e[1]))]
+        no['trees'] = [e[:2] for e in d.get('trees') or [] if dentro(e[0], e[1])]; no['props'] = [e[:2] for e in d.get('props') or [] if dentro(e[0], e[1]) and e[2] in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 21, 27, 29, 59, *range(60, 80), 88)]; no['cars'] = [e[:2] for e in (d.get('cars') or []) + (su.get('cars') or []) if dentro(e[0], e[1])]
         no['wl'] = [i for i, e in enumerate(d.get('wl') or []) if nl(e[2])]
         pv['no'] = {a: b for a, b in no.items() if b}; d['pv'] = {a: b for a, b in pv.items() if b}
         # superfici: sotto il rialzo asfalto fino a 40 cm dentro il bordo, poi pavimentazione (per chi legge il png: pedoni, mappe)
