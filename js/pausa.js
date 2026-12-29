@@ -6,8 +6,8 @@
 //   { t, bar: { a, b, p, get, set, f } }  barra { t, az: [{ t, act }] }  le azioni stanno nel dettaglio
 //   { tit }              titoletto (non si sceglie)
 // e può avere: ico, col (campione di colore), sub, val (testo a destra), d (spiegazione), det(el), off, ko (in rosso).
-import { icona, metti } from './icone.js?v=gt74b';
-import { paginaPad } from './padpagina.js?v=gt74b';
+import { icona, metti } from './icone.js?v=gt75';
+import { paginaPad } from './padpagina.js?v=gt75';
 
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -124,6 +124,7 @@ const COM = [
     ['Mappa grande', 'M', '=auto:mappa', 'Tocca la minimappa'],
     ['Mappa: cursore', 'Mouse|W A S D', '=muovi', 'Trascina con un dito'],
     ['Mappa: zoom', 'Rotella|+ −', '=zoomMeno zoomPiu', 'Due dita'],
+    ['Mappa: ruota, da vicino', 'Q E|Tasto destro', '=mappa:guarda', 'Due dita, girandole'],
     ['Portami qui, togli percorso', 'X|Invio', '=conferma', 'Tocca un posto, poi Portami qui'],
     ['Segnaposto', 'Clic', '=segna', 'Tocca un punto vuoto'],
     ['Categorie', '← ↑ ↓ →', '=categorie', 'Le icone a sinistra'],
@@ -423,7 +424,7 @@ export class Pausa {
     for (const r of R) {
       const v = r[1 + k]; if (!v) continue; if (v[0] === '=') { const w = el('div'), c = el('span', 'k'); w.append(el('span', 'a', r[0]), c); if (this.cella(v, i, c)) T.append(w); continue; } const w = el('div'), c = el('span', 'k'); w.append(el('span', 'a', r[0]), c);
       if (k === 2 || v.length > 24 || /^(Cammina|Dal menu|Lascia)/.test(v)) { const m = /^@(\S+) ?(.*)$/.exec(v); if (m) { const i = el('i', 'tasto t'); i.innerHTML = icona(m[1]); c.append(i); if (m[2]) c.append(el('em', '', m[2])); } else c.append(el('em', '', v)); }
-      else v.split('|').forEach((g, i) => { if (i) c.append(el('em', '', 'o')); g.split(/\+(?=.)/).forEach((x, j) => { if (j) c.append(el('em', '', '+')); const P = /^(Trascina|Tasto|Levetta|Clic|Rotella)/.test(x) ? [x] : x === '1 … 8' ? ['1-8'] : x.split(' '); for (const y of P) c.append(el('i', 'tasto', y)); }); });
+      else v.split('|').forEach((g, i) => { if (i) c.append(el('em', '', 'o')); g.split(/\+(?=[^ ])/).forEach((x, j) => { if (j) c.append(el('em', '', '+')); const P = /^(Trascina|Tasto|Levetta|Clic|Rotella)/.test(x) ? [x] : x === '1 … 8' ? ['1-8'] : x.split(' '); for (const y of P) c.append(el('i', 'tasto', y)); }); });
       T.append(w);
     }
     D.append(T);

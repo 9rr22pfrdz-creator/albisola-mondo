@@ -1,7 +1,7 @@
 // Le due mappe del gioco sul disegno 3D di js/mappa3d.js (gt73): la grande sulla tela del gioco (a mappa aperta la città non si disegna)
 // e la minimappa tonda sotto la sua tela 2D, che resta trasparente e porta solo i segni. Qui sta solo il raccordo: quando si prepara,
 // quando si ridisegna, dov'è sullo schermo. MAP (js/main.js) resta il padrone di centro e scala: x, z, s.
-import { Mappa3D, Vista } from './mappa3d.js?v=gt74b';
+import { Mappa3D, Vista } from './mappa3d.js?v=gt75';
 
 const TETTO = 2.2e6;   // pixel al massimo della mappa grande su telefoni, tablet e in qualità bassa, se il gioco non ne usa già di più: una tela smussata pesa 36 byte a pixel
 const MINC = 0.78;   // minimappa inclinata: un po' meno della mappa grande (39°), la strada davanti non si schiaccia
@@ -23,10 +23,13 @@ export class Mappe3D {
   // a mappa aperta la tela prende i pixel veri dello schermo (fino a 2 per punto, entro TETTO), anche se la qualità del gioco ne usa meno; alla chiusura torna com'era
   apri(on) { const R = this.M.R; let d = Math.min(2, window.devicePixelRatio || 1); if (this.leggera) d = Math.min(d, Math.sqrt(TETTO / (innerWidth * innerHeight))); if (on && !this.pr && R.getPixelRatio() < d) { this.pr = R.getPixelRatio(); R.setPixelRatio(d); } else if (!on && this.pr) { R.setPixelRatio(this.pr); this.pr = 0; } }
   // ---- mappa grande. vai: MAP -> vista; torna: vista -> MAP
-  vai(MAP, W, H) { const v = this.v; if (!this.pronta) v.inc = 0; v.w = W; v.h = H; v.cx = MAP.x; v.cz = MAP.z; v.s = MAP.s; return v.aggiorna(this.M); }
+  vai(MAP, W, H) { const v = this.v; v.rot = MAP.rot; if (!this.pronta) v.inc = v.rot = 0; v.w = W; v.h = H; v.cx = MAP.x; v.cz = MAP.z; v.s = MAP.s; return v.aggiorna(this.M); }
   torna(MAP) { const v = this.v, M = this.M; MAP.x = Math.min(M.x0 + M.WW, Math.max(M.x0, v.cx)); MAP.z = Math.min(M.z0 + M.HH, Math.max(M.z0, v.cz)); MAP.s = v.s; }
   zoom(MAP, W, H, f, mx, my) { this.vai(MAP, W, H).zoom(f, mx, my); this.torna(MAP); }
   trascina(MAP, W, H, x0, y0, x1, y1) { this.vai(MAP, W, H).trascina(x0, y0, x1, y1); this.torna(MAP); }
+  // gira fino a rot attorno al pixel (mx, my); sposta: di tanti pixel in piano, alla stessa velocità su colline e valli (levetta)
+  gira(MAP, W, H, rot, mx, my) { this.vai(MAP, W, H).zoom(1, mx, my, rot); MAP.rot = rot; this.torna(MAP); }
+  sposta(MAP, W, H, dx, dy) { this.vai(MAP, W, H).sposta(dx, dy); this.torna(MAP); }
   inquadra(MAP, W, H, P, m) { this.vai(MAP, W, H).inquadra(P, m); this.torna(MAP); }
   // una sola volta per fotogramma: chi chiede di ridisegnare di nuovo aspetta il prossimo
   tocca() { const n = this.LAV.TEMPO.n; if (this.n === n) { this.dopo = true; return false; } this.n = n; this.dopo = false; return true; }

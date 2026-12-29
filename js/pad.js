@@ -24,7 +24,7 @@ const SCHERMATE = {
   menu: { conferma: 'a', indietro: 'b', prec: 'lb', succ: 'rb', chiudi: 'start', scorri: 'R' },
   negozio: { conferma: 'a', indietro: 'b|start', prec: 'lb', succ: 'rb' },
   officina: { conferma: 'a', indietro: 'b|start', prec: 'lb', succ: 'rb' },
-  mappa: { muovi: 'L', conferma: 'a', segna: 'x', teletrasporto: 'y', indietro: 'b|start', zoomMeno: 'lt', zoomPiu: 'rt', centra: 'l3', vista3d: 'r3', categorie: 'su|giu', chiudi: 'vista' },   // (gt73) js/mappone.js
+  mappa: { muovi: 'L', guarda: 'R', conferma: 'a', segna: 'x', teletrasporto: 'y', indietro: 'b|start', zoomMeno: 'lt', zoomPiu: 'rt', centra: 'l3', vista3d: 'r3', categorie: 'su|giu', chiudi: 'vista' },   // (gt73, gt75: R ruota) js/mappone.js
   foto: { muovi: 'L', guarda: 'R', scatta: 'a', indietro: 'b', nascondi: 'y', rimetti: 'x', zoomPiu: 'rt', zoomMeno: 'lt', alza: 'rb', abbassa: 'lb', vocePrec: 'su', voceSucc: 'giu', meno: 'sx', piu: 'dx', dritta: 'r3', chiudi: 'vista|start' },   // (gt71) modalità foto (js/foto.js)
   camera: { muovi: 'L', guarda: 'R', alza: 'rt', abbassa: 'lt', succ: 'rb', prec: 'lb', vieni: 'a', fine: 'b', mappa: 'vista', menu: 'start' },
 };
@@ -72,7 +72,7 @@ const PAROLE = {
   conferma: 'Conferma', indietro: 'Indietro', prec: 'Sezione prima', succ: 'Sezione dopo', chiudi: 'Chiudi', scorri: 'Scorri il testo', zoomPiu: 'Ingrandisci', zoomMeno: 'Rimpicciolisci', centra: 'Torna su di te', segna: 'Segnaposto', vista3d: 'Dall\'alto o inclinata', categorie: 'Categorie', teletrasporto: 'Teletrasporto (sviluppatore)',
   'piedi.muovi': 'Muoviti', 'mira.muovi': 'Muoviti', 'piedi.sali': 'Sali, ruba un veicolo', 'piedi.menu': 'Menu', 'mira.guarda': 'Sposta la mira', 'moto.muovi': 'Sterzo e piega', 'bici.gas': 'Pedala', 'bici.mano': 'Derapa', 'bici.clacson': 'Campanello', 'moto.clacson': 'Clacson',
   'barca.gas': 'Avanti', 'barca.freno': 'Indietro', 'barca.muovi': 'Timone', 'barca.clacson': 'Clacson', 'barca.strada': 'Torna al largo', 'barca.sali': 'Scendi, o tuffati', 'aereo.gas': 'Più manetta', 'aereo.freno': 'Meno manetta, freno', 'aereo.muovi': 'Cloche', 'aereo.sali': 'Lanciati; a terra scendi', 'aereo.strada': 'Riporta al campo',
-  'elicottero.gas': 'Sali', 'elicottero.freno': 'Scendi di quota', 'elicottero.muovi': 'Avanti, indietro, gira', 'elicottero.sali': 'Lanciati; a terra scendi', 'elicottero.strada': 'Riporta all\'eliporto', 'elicottero.timoneSx': 'Di lato, a sinistra', 'elicottero.timoneDx': 'Di lato, a destra', 'caduta.muovi': 'Vira, picchiata, frena', 'mappa.muovi': 'Sposta la mappa', 'mappa.conferma': 'Portami qui, togli percorso',
+  'elicottero.gas': 'Sali', 'elicottero.freno': 'Scendi di quota', 'elicottero.muovi': 'Avanti, indietro, gira', 'elicottero.sali': 'Lanciati; a terra scendi', 'elicottero.strada': 'Riporta all\'eliporto', 'elicottero.timoneSx': 'Di lato, a sinistra', 'elicottero.timoneDx': 'Di lato, a destra', 'caduta.muovi': 'Vira, picchiata, frena', 'mappa.muovi': 'Sposta la mappa', 'mappa.guarda': 'Ruota la mappa, da vicino', 'mappa.conferma': 'Portami qui, togli percorso',
 };
 export const parola = (c, a) => PAROLE[c + '.' + a] || PAROLE[a] || a;
 

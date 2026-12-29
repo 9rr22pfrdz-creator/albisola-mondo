@@ -1,8 +1,8 @@
 // Comandi della modalità foto (gt71): una fila di pastiglie in basso, la regolazione scelta sopra, lo scatto a destra. Mentre si inquadra
 // spariscono tutti; mentre si regola resta solo il cursore. Le stesse voci per dita, mouse, tastiera (frecce) e controller (croce).
-import { CORNICI, anteprima } from './fotocornici.js?v=gt74b';
-import { FILTRI } from './fotolab.js?v=gt74b';
-import { icona } from './icone.js?v=gt74b';
+import { CORNICI, anteprima } from './fotocornici.js?v=gt75';
+import { FILTRI } from './fotolab.js?v=gt75';
+import { icona } from './icone.js?v=gt75';
 
 const el = (t, c, p, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; if (p) p.appendChild(e); return e; }, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const MINI = [78, 52];

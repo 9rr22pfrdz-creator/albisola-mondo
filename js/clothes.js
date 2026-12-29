@@ -5,16 +5,16 @@
 // torna com'era. I capi comprati restano suoi (G.wardrobe) e in ogni negozio di vestiti li rimette gratis («Il tuo guardaroba»).
 // L'aspetto passa solo dall'API di js/look.js (C.preview prova, C.wear tiene e salva).
 import * as THREE from 'three';
-import { Room, Person, board, plant, pick, span, shade, rng } from './rooms.js?v=gt74b';
-import { makeHero } from './foot.js?v=gt74b';
-import { GENTE } from './gente.js?v=gt74b';
-import { Figura, lookWear } from './figura.js?v=gt74b';
-import { Mirror } from './mirror.js?v=gt74b';
-import { LAMPS } from './daynight.js?v=gt74b';
-import { euro } from './hud.js?v=gt74b';
-import { ALI } from './tuta.js?v=gt74b';
-import { TINTE, tutaLook } from './ali.js?v=gt74b';
-import { SHOES, SLOTS, item, normLook, withItem, withColor, colorName, randomLook } from './look.js?v=gt74b';
+import { Room, Person, board, plant, pick, span, shade, rng } from './rooms.js?v=gt75';
+import { makeHero } from './foot.js?v=gt75';
+import { GENTE } from './gente.js?v=gt75';
+import { Figura, lookWear } from './figura.js?v=gt75';
+import { Mirror } from './mirror.js?v=gt75';
+import { LAMPS } from './daynight.js?v=gt75';
+import { euro } from './hud.js?v=gt75';
+import { ALI } from './tuta.js?v=gt75';
+import { TINTE, tutaLook } from './ali.js?v=gt75';
+import { SHOES, SLOTS, item, normLook, withItem, withColor, colorName, randomLook } from './look.js?v=gt75';
 
 // ---------------------------------------------------------------- cosa vende ogni tipo di negozio
 // n: nome del tipo; x: ricarico sui prezzi del catalogo; sell: capi per posto (top, bottom, shoes, hat, glasses);

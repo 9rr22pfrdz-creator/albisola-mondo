@@ -2,7 +2,7 @@
 // scelte di grafica senza che c'entri come si gioca. Il guidatore automatico segue il navigatore coi comandi veri; ogni tappa ha un registratore suo (js/scatti.js).
 // La prima e la penultima tappa sono uguali: se la seconda volta va peggio, il telefono si è scaldato e si è frenato. L'ultima dice chi è il collo: con metà
 // risoluzione la scheda grafica ha un quarto del lavoro, il gioco lo stesso. La partita non ci rimette: da qui in poi non si salva più, e alla fine si ricarica.
-import { Scatti } from './scatti.js?v=gt74b';
+import { Scatti } from './scatti.js?v=gt75';
 
 const CENTRO = { x: -2690, z: 3318, a: Math.atan2(-2477 + 2690, 3149 - 3318) }, MARE = { x: -86.6, z: 547.6, a: Math.atan2(-79.1 + 86.6, 566.1 - 547.6) }, PARCO = { x: -473, z: 373, a: 0 };
 const TAPPE = [   // da: dove si comincia (se manca si prosegue da lì), ora, a: dove porta il navigatore, km: velocità

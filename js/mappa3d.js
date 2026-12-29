@@ -11,7 +11,7 @@ const Q = 0.2, QY = 0.02, Y0 = 20;                    // passo delle coordinate 
 const KT = 0.62;                                      // rilievo: le colline al 62% del vero, sennò inclinando coprono le valli
 const FOV = 26 * Math.PI / 180, INC = 50 * Math.PI / 180;
 const CP = 800, TP = 20;                              // lato di un pezzo (strade e palazzi, m); celle da 40 m per pezzo di terreno
-const AZ = 0.42, SOMMA = new Uint16Array(64);           // nomi delle vie: ventaglio delle direzioni da cui si guarda (rad); conti parziali
+const AZ = Math.PI * 2 / 15, SOMMA = new Uint16Array(64);           // nomi delle vie: ventaglio delle direzioni da cui si guarda (rad); conti parziali
 const NOTTE = [0.066, 0.094, 0.205];
 const GRID = 50;                                      // indice dei palazzi, per il cursore
 const crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();
@@ -57,7 +57,8 @@ export class Vista {
     this.cx = (x0 + x1) / 2; this.cz = (z0 + z1) / 2; this.s = Math.min(sMax, Math.max(sMin, Math.min(W / (x1 - x0 + 1), H / (z1 - z0 + 1))));
     for (let q = 0; q < 7; q++) { this.aggiorna(); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < P.length + k; i += k) { const j = Math.min(i, P.length - 2); this.aSchermo(P[j], P[j + 1], o); a = Math.min(a, o[0]); c = Math.max(c, o[0]); b = Math.min(b, o[1]); d = Math.max(d, o[1]); } const f = Math.min(W / (c - a + 1), H / (d - b + 1)), s = Math.min(sMax, Math.max(sMin, this.s * f)); this.sposta(m[3] + W / 2 - (a + c) / 2, m[0] + H / 2 - (b + d) / 2); this.s = s; } this.aggiorna();
   }
-  zoom(f, mx, my) { const a = [0, 0, 0], o = [0, 0, 0]; this.aggiorna(); this.daSchermo(mx, my, a); this.s *= f; for (let q = 0; q < 3; q++) { this.aggiorna(); this.aSchermo(a[0], a[1], o); this.sposta(mx - o[0], my - o[1]); } this.aggiorna(); }
+  // ingrandisce e, se serve, gira: il punto sotto (mx, my) resta lì
+  zoom(f, mx, my, rot = this.rot) { const a = [0, 0, 0], o = [0, 0, 0]; this.aggiorna(); this.daSchermo(mx, my, a); this.s *= f; this.rot = rot; for (let q = 0; q < 3; q++) { this.aggiorna(); this.aSchermo(a[0], a[1], o); this.sposta(mx - o[0], my - o[1]); } this.aggiorna(); }
 }
 
 // ---------------------------------------------------------------- shader
@@ -388,7 +389,7 @@ export class Mappa3D {
     for (const r of L) {
       const D = r.D || (r.D = this.dritto(r)), N = D.n - 1, g = r.r > 6 ? 13 : 12; v.aSchermo(D.X[0], D.Z[0], A); v.aSchermo(D.X[N], D.Z[N], B); if (Math.max(A[0], B[0]) < 0 || Math.min(A[0], B[0]) > v.w || Math.max(A[1], B[1]) < 0 || Math.min(A[1], B[1]) > v.h) continue;
       const l = Math.hypot(B[0] - A[0], B[1] - A[1]); let w = tw.get(r.n + g); if (!w) { c.font = `600 ${g}px "GT Cifre",system-ui,sans-serif`; w = c.measureText(r.n).width; tw.set(r.n + g, w); } if (l < w + 14) continue;
-      let k = 0.5; const m = (w + 8) / l / 2; if (coperta) { if (!D.H) { if (performance.now() - T0 > 2) { manca = true; continue; } this.orizzonte(D); } k = this.scoperto(D, v, m); if (k < 0) continue; }   // m: mezza scritta, in parti del tratto
+      let k = 0.5; const m = (w + 8) / l / 2; if (coperta) { k = this.scoperto(D, v, m, performance.now() - T0 < 2); if (k === -2) manca = true; if (k < 0) continue; }   // m: mezza scritta, in parti del tratto
       this.lungo(D, k - m, v, A); this.lungo(D, k + m, v, B); const x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2; if (x < 20 || y < 20 || x > v.w - 20 || y > v.h - 20) continue; const p = visti.get(r.n); if (p && p.some((q) => Math.hypot(q[0] - x, q[1] - y) < 420)) continue;
       let a = Math.atan2(B[1] - A[1], B[0] - A[0]); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; const ex = Math.abs(Math.cos(a)) * w / 2 + 8, ey = Math.abs(Math.sin(a)) * w / 2 + 8; if (posti.some((q) => Math.abs(q[0] - x) < q[2] + ex && Math.abs(q[1] - y) < q[3] + ey)) continue; posti.push([x, y, ex, ey]); if (p) p.push([x, y]); else visti.set(r.n, [[x, y]]);
       c.save(); c.translate(x, y); c.rotate(a); c.font = `600 ${g}px "GT Cifre",system-ui,sans-serif`; c.lineWidth = 3; c.strokeStyle = 'rgba(244,246,251,.9)'; c.strokeText(r.n, 0, 0.5); c.fillStyle = '#4a5672'; c.fillText(r.n, 0, 0.5); c.restore();
@@ -404,17 +405,19 @@ export class Mappa3D {
     return D;
   }
   lungo(D, k, v, o) { const e = Math.max(0, Math.min(1, k)) * (D.n - 1), i = Math.min(D.n - 2, e | 0), f = e - i; return v.aSchermo(D.X[i] + (D.X[i + 1] - D.X[i]) * f, D.Z[i] + (D.Z[i + 1] - D.Z[i]) * f, o); }
-  // quanto sono alti i palazzi visti da ogni punto della via guardando verso chi osserva (che sta sempre a sud): la pendenza più ripida, in tre direzioni.
-  // Non dipende da dove si è né dall'ingrandimento: si calcola una volta sola per via, e trascinando la mappa le scritte non ballano
-  orizzonte(D) {
-    const B = this.B, H = D.H = new Float32Array(D.n * 3);
-    for (let e = 0; e < D.n; e++) { const x = D.X[e], z = D.Z[e], y = this.quota(x, z); for (let q = 0; q < 3; q++) { const dx = Math.sin((q - 1) * AZ), dz = Math.cos((q - 1) * AZ); let h = 0; for (let d = 2.5; d < 110 && h * d < 80; d += 3.5) { const i = this.dentro(x + dx * d, z + dz * d); if (i >= 0) { const p = (KT * (B.g[i] - y) + B.h[i]) / d; if (p > h) h = p; } } H[e * 3 + q] = h; } }
+  // quanto sono alti i palazzi visti da ogni punto della via guardando verso chi osserva, nella direzione q del ventaglio (0 è il sud): la pendenza più ripida.
+  // Non dipende da dove si è né dall'ingrandimento: si calcola una volta sola per via e direzione, e trascinando la mappa le scritte non ballano
+  orizzonte(D, q) {
+    const B = this.B, H = D.H[q] = new Float32Array(D.n), sx = Math.sin(q * AZ), sz = Math.cos(q * AZ);
+    for (let e = 0; e < D.n; e++) { const x = D.X[e], z = D.Z[e], y = this.quota(x, z); let h = 0; for (let d = 2.5; d < 110 && h * d < 80; d += 3.5) { const i = this.dentro(x + sx * d, z + sz * d); if (i >= 0) { const p = (KT * (B.g[i] - y) + B.h[i]) / d; if (p > h) h = p; } } H[e] = h; }
+    return H;
   }
-  // dove scrivere il nome (0…1 lungo il tratto): il punto più scoperto, a parità quello più in mezzo; -1 se la strada è tutta dietro ai palazzi.
+  // dove scrivere il nome (0…1 lungo il tratto): il punto più scoperto, a parità quello più in mezzo; -1 se la strada è tutta dietro ai palazzi, -2 se manca ancora il conto e non c'è tempo per farlo.
   // Chi ha già un posto ci resta finché si legge
-  scoperto(D, v, m) {
-    const n = D.n, i = n >> 1, dx = v.e[0] - D.X[i], dz = v.e[2] - D.Z[i], p = (v.e[1] - v.uQ * this.quota(D.X[i], D.Z[i])) / Math.max(1, Math.hypot(dx, dz)) / v.uH, a = Math.max(-1, Math.min(1, Math.atan2(dx, dz) / AZ)), q = a < 0 ? 0 : 1, f = a < 0 ? a + 1 : a, H = D.H;
-    const S = SOMMA; S[0] = 0; for (let e = 0; e < n; e++) S[e + 1] = S[e] + (H[e * 3 + q] * (1 - f) + H[e * 3 + q + 1] * f > p ? 1 : 0); const parte = (k) => { const a = Math.max(0, Math.round((k - m) * (n - 1))), b = Math.min(n - 1, Math.round((k + m) * (n - 1))); return (S[b + 1] - S[a]) / (b - a + 1); };
+  scoperto(D, v, m, tempo) {
+    const n = D.n, i = n >> 1, dx = v.e[0] - D.X[i], dz = v.e[2] - D.Z[i], p = (v.e[1] - v.uQ * this.quota(D.X[i], D.Z[i])) / Math.max(1, Math.hypot(dx, dz)) / v.uH, a = (Math.atan2(dx, dz) / AZ + 15) % 15, q = Math.floor(a) % 15, f = a - Math.floor(a), T = D.H || (D.H = []);
+    if (!tempo && (!T[q] || !T[(q + 1) % 15])) return -2; const A = T[q] || this.orizzonte(D, q), B = T[(q + 1) % 15] || this.orizzonte(D, (q + 1) % 15);
+    const S = SOMMA; S[0] = 0; for (let e = 0; e < n; e++) S[e + 1] = S[e] + (A[e] * (1 - f) + B[e] * f > p ? 1 : 0); const parte = (k) => { const a = Math.max(0, Math.round((k - m) * (n - 1))), b = Math.min(n - 1, Math.round((k + m) * (n - 1))); return (S[b + 1] - S[a]) / (b - a + 1); };
     if (D.k >= m && D.k <= 1 - m && parte(D.k) <= 0.3) return D.k; let best = -1, bc = 0.2; for (let e = 0; e <= 10; e++) { const k = 0.5 + (e & 1 ? 1 : -1) * Math.ceil(e / 2) / 5 * (0.5 - m), c = parte(k); if (c < bc - 0.01 || (best < 0 && c <= bc)) { bc = c; best = k; } } return (D.k = best);
   }
 }

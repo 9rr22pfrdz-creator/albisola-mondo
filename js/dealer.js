@@ -6,13 +6,13 @@
 // menu e la scheda della mappa), il menu Compra / Vendi e lo sportello (dealDesk) che, con gli agganci di main.js, consegna il
 // veicolo comprato sulla strada davanti alla porta, registrato a tuo nome, e fa sparire quello venduto.
 import * as THREE from 'three';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, nomeCasa, cE } from './vehicles.js?v=gt74b';
-import { carMatOwn } from './models.js?v=gt74b';
-import { autoDi, haVicina, chiediVicina, daRifare } from './auto.js?v=gt74b';
-import { Car } from './car.js?v=gt74b';
-import { tuneValue, tuneSummary } from './tuning.js?v=gt74b';
-import { Geo } from './workshop.js?v=gt74b';
-import { Room, Person, rng, pick, span, shade, chair, table, plant, board } from './rooms.js?v=gt74b';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, nomeCasa, cE } from './vehicles.js?v=gt75';
+import { carMatOwn } from './models.js?v=gt75';
+import { autoDi, haVicina, chiediVicina, daRifare } from './auto.js?v=gt75';
+import { Car } from './car.js?v=gt75';
+import { tuneValue, tuneSummary } from './tuning.js?v=gt75';
+import { Geo } from './workshop.js?v=gt75';
+import { Room, Person, rng, pick, span, shade, chair, table, plant, board } from './rooms.js?v=gt75';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
