@@ -234,6 +234,30 @@ export function planEdge(b, q, e, L, nb, porte = null) {
   veri();
   return { bays, items, wallL };
 }
+// (gt81) lo stesso per un lato rilevato dal vero (js/muri.js): le vetrine sono quelle misurate, ognuna con la sua larghezza e altezza. Ogni negozio dei dati va
+// sulla vetrina più vicina (due sulla stessa se è larga), o su una serranda se vetrine non ce ne sono; le altre vetrine prendono una bottega senza nome.
+// giu = [{ t: 4 vetrina, 5 serranda, 10 vetrata…, s0, s1, h, k: tinta, cel }]; torna lo stesso elenco con le vetrine divise in campate e la loro casella
+export function planMuri(b, q, e, L, giu, ht, porte = []) {
+  const shops = e[3] || [], room = e.length > 4 ? e[4] / 10 : (e[2] ? 1.0 : 0), key = b.id + ':' + q, items = [], out = giu.filter((g) => g.t !== 4), wallL = lum(b.g ?? b.c ?? '#d8c8a8');
+  const V = giu.filter((g) => g.t === 4).map((g) => ({ g, su: [] })), S = giu.filter((g) => g.t === 5 || g.t === 10).map((g) => ({ g, su: [] })), fuori = [], lontana = (v, s) => Math.max(0, v.g.s0 - s, s - v.g.s1) + 0.1 * Math.abs((v.g.s0 + v.g.s1) / 2 - s);
+  for (const sh of shops) {
+    let kind = String(sh[3] || ''); const only = kind.endsWith('!'); if (only) kind = kind.slice(0, -1); const name = sh[0] || LABEL[kind] || '', o = porte.find((o) => o.n === name && Math.abs(o.f - sh[1]) * L < 6), u = { name, kind, s: (o ? o.f : sh[1]) * L, sh };
+    const cerca = (E, m) => E.filter((v) => (v.su.length + 1) * 1.7 <= v.g.s1 - v.g.s0 || !v.su.length).map((v) => [lontana(v, u.s), v]).filter((x) => x[0] < m).sort((x, y) => x[0] - y[0])[0], v = !only && (cerca(V, 7) || cerca(S, 4)); if (v) v[1].su.push(u); else fuori.push({ ...u, only });
+  }
+  const ctx = (g, bw) => { const y1 = Math.max(g.h + .34, Math.min(ht - .05, g.h + .75)), y0 = Math.min(g.h + .05, y1 - .34); return { key, bw, fh: Math.min(ht, 3.6), room, wallL, yWin: g.h, y0, y1: Math.min(y1, y0 + .7), bandH: Math.min(y1 - y0, .7), L, gf: 1, via: shops.length > 0, storico: b.k === 'storico' || b.k === 'centro' }; };
+  for (const v of [...V, ...S]) {
+    const { g, su } = v, W = g.s1 - g.s0; su.sort((a, z) => a.s - z.s); if (g.t !== 4 && !su.length) continue;
+    const m = Math.max(1, su.length); for (let i = 0; i < m; i++) {   // un pezzo di vetrina per negozio, a campate di tre metri
+      const a = g.s0 + W * i / m, w = W / m, n = Math.max(1, Math.round(w / 3.1)), bw = w / n, C = ctx(g, bw), un = { k0: a / bw, k1: a / bw + n - 1, name: su[i] ? su[i].name : '', kind: su[i] ? su[i].kind : '', vetro: 1 }, celle = [], setBay = (k, c, t) => celle.push([c, t]);
+      if (su[i]) { const st = makeStyle(un.kind, un.name + '|' + key), suo = CELLE[un.kind]; for (let k = 0; k < n; k++) setBay(k, pk(suo || (k && st.F.cells2) || st.F.cells, hs(key, un.name, k ? 'c2' : 'c')), st.frame); const n0 = items.length; shopItems(un, st, un.name, C, items); for (let k = n0; k < items.length; k++) items[k].vero = 1; }
+      else freeUnit(un, C, items, setBay, e);
+      if (g.t === 4) celle.forEach(([c, t], k) => out.push({ ...g, s0: a + k * bw, s1: a + (k + 1) * bw, cel: 32 + c[0] * 8 + c[1], k: g.k < 0 ? toInt(t) : g.k }));
+    }
+  }
+  for (const u of fuori) if (u.name && !u.only) items.push({ t: 'plate', s: Math.max(.3, Math.min(L - .3, u.s)), y: 1.75, text: u.name, st: makeStyle(u.kind, u.name + '|' + key), vero: 1 });
+    else if (u.name) { const st = makeStyle(u.kind, u.name + '|' + key), w = Math.min(L - .3, +u.sh[4] || 4.5), h = .55, type = st.type === 'tenda' || st.type === 'targa' || st.type === 'vetro' ? 'lettere' : st.type; items.push({ t: 'sign', type, s: Math.max(w / 2 + .1, Math.min(L - w / 2 - .1, u.s)), maxW: w, yc: Math.max(Math.min(ht - .4, 3.2), (+u.sh[5] || 0) + h / 2 + .14), h, text: u.name, st, fit: true, vero: 1 }); }
+  return { giu: out, plan: { bays: [], items, wallL } };
+}
 // sporgenza possibile: non oltre lo spazio libero davanti e mai con la mantovana sotto i due metri (piani terra bassi: tenda più corta)
 function awningOK(C, proj, yAtt, val = .15) { const p = Math.min(proj, C.room - .25, (yAtt - 1.97 - val) / .2); return p >= .45 ? p : 0; }
 function flagItem(st, C, s, y) {
@@ -272,7 +296,8 @@ function freeUnit(un, C, items, setBay, e) {
   let what = bar ? wpk([['tenda', C.via ? 14 : 40], ['mestiere', C.via ? 6 : 16], ['chiuso', 26], ['casa', 54]], u('w'))
     : wpk([['tenda', C.via ? 9 : 4], ['mestiere', C.via ? 7 : 3], ['vecchia', 7], ['chiuso', 20], ['casa', 62]], u('w'));
   const yb = (C.y0 + C.y1) / 2;
-  if (C.L < 1.8) { setBay(un.k0, [13, 0], '#808080'); return; }   // lato troppo corto per una vetrina: zoccolo e muro
+  if (un.vetro) what = wpk([['tenda', 30], ['mestiere', 22], ['vetrina', 48]], u('w'));   // (gt81) una vetrina vista dal vero resta una vetrina
+  else if (C.L < 1.8) { setBay(un.k0, [13, 0], '#808080'); return; }   // lato troppo corto per una vetrina: zoccolo e muro
   const tinta = pk(SERR, hs(C.key, 'sr'));
   if (what === 'casa') {
     for (let k = un.k0; k <= un.k1; k++) {
