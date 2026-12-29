@@ -1727,6 +1727,7 @@ const opzioni = () => [
   { g: 'Volo', t: 'Levetta su e giù', opt: { l: [['dir', 'Tira e sale'], ['inv', 'Spingi e sale']], get: () => (OPT.volY === 'inv' ? 'inv' : 'dir'), set: optSet('volY') }, d: 'Come si alza il muso degli aerei. Vale anche per W e S.' },
   ...PAD.opzioni(optGet, optSet),
   { g: 'Grafica', t: 'Qualità', opt: { l: [['low', 'Bassa'], ['mid', 'Media'], ['high', 'Alta']], get: () => QSCELTA, set: (v) => { QSCELTA = v; } }, d: 'Bassa: più fluida. Alta: ombre e luci migliori.', az: () => (QSCELTA === OPT.q ? [] : [{ t: 'Applica e ricarica', act: () => optSet('q')(QSCELTA) }]) },
+  { g: 'Grafica', t: 'Materiali veri', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => SVI.ril.on, set: (v) => SVI.setMateriali(v) }, d: 'Solo con la qualità Alta, per ora ad Albisola Capo.' },
   { g: 'Grafica', t: 'Fotogrammi', opt: { l: [[30, '30'], [60, '60'], [0, 'Massimo']], get: () => +OPT.fps || 0, set: optSet('fps') }, d: 'Al secondo. Meno sono, meno si scalda.' },
   { g: 'Audio', t: 'Volume', bar: { a: 0, b: 1, p: 0.05, get: () => +OPT.vol, set: optSet('vol'), f: (v) => Math.round(v * 100) + '%' }, d: 'Motori, colpi, città.' },
   { g: 'Audio', t: 'Radio', bar: { a: 0, b: 1, p: 0.05, get: () => OPT.radioV ?? 0.7, set: (v) => { radioVol(v); $('#rVol').value = v; }, f: (v) => Math.round(v * 100) + '%' }, d: 'Il volume della radio in auto.' },
@@ -3174,7 +3175,7 @@ function frame(now) {
   if (!ST.paused) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     dt *= STUNT.timeK() * RUOTA.tempo;   // salto unico: rallentatore in volo; ruota delle armi aperta: quasi fermo (gt66)
-    if (SVI.on || SVI.attesa) dt = SVI.passo(dt);   // attesa: chi spegne la modalità dalla camera libera deve ancora tornare coi piedi per terra
+    SVI.ril.passo(dt); if (SVI.on || SVI.attesa) dt = SVI.passo(dt);   // attesa: chi spegne la modalità dalla camera libera deve ancora tornare coi piedi per terra
     readInput(dt); snapAfterTeleport(dt); CORSA.passo(dt);
     if (INT.shown) {   // dentro un negozio: fuori è tutto fermo (traffico, pedoni, scoppi, raccolte, navigatore); passa solo il tempo
       updateFoot(dt); INT.update(dt, false); HEIST.update(dt); FX3.update(dt, camera); MENU.update(dt); updateLife(rdt);

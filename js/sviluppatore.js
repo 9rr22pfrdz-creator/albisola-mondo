@@ -36,10 +36,10 @@ export class Sviluppo {
     this.fx = { inv: false, ferro: false, colpi: false, fiato: false, nos: false }; this.diag = false; this.linee = null; this.kd = {}; this.lt = this.dt = 0;
     this.segna = null;   // la segnalazione che si sta scrivendo
     this.reg = this.regV = null;   // (gt67) il registratore di scatti acceso, e l'ultimo spento (il resoconto resta)
-    this.ril = new Rilievo(G);   // (gt77) materiali veri, in prova su piazza Dante
+    this.ril = new Rilievo(G); if (leggi(MATK, false)) setTimeout(() => this.ril.accendi(), 1500);   // materiali veri: dalla gt81 si accendono dalle impostazioni, anche fuori da questa modalità
     this.modulo();
   }
-  accendi() { this.on = true; document.body.classList.add('dev'); if (leggi(SCATTIK, false)) this.setReg(true); if (leggi(MATK, false)) this.ril.accendi(); }
+  accendi() { this.on = true; document.body.classList.add('dev'); if (leggi(SCATTIK, false)) this.setReg(true); }
   // tutto quello che è acceso si spegne e il gioco torna com'era
   spegni() {
     this.on = false; document.body.classList.remove('dev'); for (const k in this.fx) this.fx[k] = false; this.lento = 1; this.fn = this.ft = this.fr = 0; this.setTempo(null); this.setTraffico(1); this.setPedoni(1); if (this.cam) this.camFine(); this.setDiag(false); this.setLinee(false); this.nudo(false); this.setReg(false); this.ril.spegni();
@@ -47,7 +47,7 @@ export class Sviluppo {
 
   // ---------------- a ogni fotogramma col gioco in moto: gli effetti accesi, l'arrivo di un teletrasporto; rende il passo di tempo
   passo(dt) {
-    const G = this.G, F = this.fx, h = G.hero; this.ril.passo(dt);
+    const G = this.G, F = this.fx, h = G.hero;
     if (this.prova) this.prova.passo(); if (F.inv) { h.hp = 100; h.armor = Math.max(h.armor, 0); } if (F.fiato) { h.stamina = 1; h.tired = false; }
     if (F.colpi) { const A = G.ARM, k = A.cur, Q = G.ARMS[k]; if (Q && Q.max) { A.inv[k] = Q.max; if (Q.clip) A.clip[k] = Q.clip; } }
     if (F.nos && G.car.S && G.car.S.nos) G.car.nosK = 1;
@@ -296,7 +296,6 @@ export class Sviluppo {
       { t: 'Dati sullo schermo', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.diag, set: (v) => this.setDiag(v) }, d: 'Fotogrammi, triangoli, posizione, velocità.' }, { t: 'Linee d\'urto', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.linee, set: (v) => this.setLinee(v) }, d: 'Entro 45 metri. Giallo: palazzi. Azzurro: pali, alberi, veicoli. Rosso: muretti.' },
       { t: 'Registratore di scatti', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.reg, set: (v) => { scrivi(SCATTIK, !!v); this.setReg(v); } }, d: 'Segna i fotogrammi in ritardo degli ultimi cinque minuti, e perché. Poi copia il resoconto.' },
       { t: 'Copia il resoconto degli scatti', ico: 'copia', d: 'Computer, fluidità, cause. Niente di personale.', act: async (M) => { const R = this.reg || this.regV; if (!R) { M.nota('Prima accendi il registratore e gioca'); return; } M.nota(await copia(R.testo()) ? 'Resoconto copiato' : 'Copia non riuscita'); }, det: (D) => { const R = this.reg || this.regV; D.append(el('h3', '', 'Resoconto degli scatti'), el('p', '', R ? '' : 'Il registratore è spento.')); if (R) area(D, R.testo(), true).rows = 14; } },
-      { t: 'Materiali veri', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.ril.on, set: (v) => this.setMateriali(v) }, d: this.ril.puo() ? 'In prova su piazza Dante.' : 'Solo con la qualità Alta.' },
       { t: 'Vai a piazza Dante', ico: 'mappa', act: () => this.vai({ x: -14, z: 800, a: Math.atan2(-12, -20), n: 'Piazza Dante' }, 'piedi') },
       { t: 'Prova di consumo', ico: 'orologio', d: 'Circa cinque minuti da sola: città, lungomare, ora di punta, piazza Dante. Poi copi il resoconto.', conf: { t: 'Iniziare la prova?', d: 'Circa cinque minuti senza toccare lo schermo, staccato dal caricatore. Finisce da sola. La partita resta com\'è.', si: 'Inizia', k: '' }, act: (M) => { const P = new Consumo(this, copia, (t) => scrivi(PROVAK, t)), no = P.via(); if (no) M.nota(no); else this.prova = P; } },
       ...(leggi(PROVAK, '') ? [{ t: 'Copia l\'ultima prova', ico: 'copia', act: async (M) => M.nota(await copia(leggi(PROVAK, '')) ? 'Resoconto copiato' : 'Copia non riuscita'), det: (D) => { area(D, leggi(PROVAK, ''), true).rows = 14; } }] : []),
