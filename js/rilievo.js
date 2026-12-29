@@ -1,29 +1,33 @@
-// Materiali veri (gt77, prova): in un solo posto, piazza Dante, e solo da vicino, asfalto, marciapiedi, cordoli e muri prendono grana, rilievo e
-// ruvidità da scansioni CC0 di Poly Haven (tools/materiali.py). Il colore resta quello del gioco. Si accende dalla modalità sviluppatore, in qualità
-// Alta: finché è spento non si scarica niente e gli shader della città sono quelli di sempre. Acceso, le mesh dei riquadri attorno alla piazza
-// passano a materiali gemelli con il pezzo in più; gli originali non si toccano, e spegnendo tornano al loro posto.
+// Materiali veri (gt77 e gt79, prova): in un solo posto, piazza Dante, e solo da vicino, le superfici prendono grana, rilievo e lucentezza da scansioni
+// CC0 di Poly Haven (tools/materiali.py). Il colore resta quello del gioco. Si accende dalla modalità sviluppatore, in qualità Alta: finché è spento non
+// si scarica niente e gli shader della città sono quelli di sempre. Acceso, le mesh dei riquadri attorno alla piazza passano a materiali gemelli con il
+// pezzo in più; gli originali non si toccano, e spegnendo tornano al loro posto.
+// Chi prende che cosa (vale ovunque, non solo in piazza): terreno, marciapiedi e strisce dal tipo di suolo; facciate dallo shader delle facciate, con lo
+// sporco che dipende dal numero del palazzo; muri fatti a mano dalla trama scritta nei vertici (js/trame.js: pietra, coppi, doghe, legno, metallo,
+// ceramica, lastre…); portici, balconi, arredo, tende e tetti dal loro materiale.
 // Il peso è tenuto basso così: una lettura sola per punto (tinta, due pendenze e ruvidità stanno in un'immagine), che da vicino prende il posto della
-// trama di prima; oltre 38 metri (60 sui muri) si torna a quella; il luccichio, solo per terra, è un conto solo per il sole e per ogni lampione vicino.
+// trama di prima; oltre 38 metri (60 sui muri) si torna a quella; il luccichio si conta solo dove la superficie è liscia, e il cielo che si specchia in
+// vetri, smalti e pavimenti è un colore solo, senza immagini.
 import * as THREE from 'three';
 
 export const PIAZZA = { x: -14, z: 792, r: 95 };
-const N = 4, Q = 1024;   // 0 asfalto, 1 mattoncini, 2 cemento, 3 intonaco
+const N = 6, Q = 1024;   // 0 asfalto, 1 mattoncini, 2 cemento, 3 intonaco, 4 lastre di granito, 5 legno
 
 const PARS = `
   uniform highp sampler2DArray tRil; uniform vec4 uRil; uniform vec3 uAsf;   // uRil: centro (x, z), raggio, forza
-  vec3 rilD = vec3(0.0); float rilR = 0.0, rilF = 0.0;   // quanto si piega la normale (mondo), ruvidità, peso
+  vec3 rilD = vec3(0.0), rilV = vec3(0.0); float rilR = 0.0, rilF = 0.0, rilL = 0.0, rilS = 0.0;   // quanto si piega la normale (mondo e vista), ruvidità, peso, luccichio, cielo che si specchia
   float rilK(vec3 P){ return uRil.w * (1.0 - smoothstep(24.0, 38.0, length(vViewPosition))) * (1.0 - smoothstep(uRil.z - 15.0, uRil.z, distance(P.xz, uRil.xy))); }
   vec4 rilT(vec2 p, vec2 dx, vec2 dy, int m, float s){ vec4 t = textureGrad(tRil, vec3(p * s, float(m)), dx * s, dy * s); return vec4(t.r * 2.0, t.gb * 2.0 - 1.0, t.a); }
   void rilPiu(vec3 d, float r, float k){ rilD += d * k; rilR += r * k; rilF += k; }
 `;
-// solo per terra: sui muri intonacati il riflesso non si vede e costa
+// solo dove rilL dice che la superficie luccica: sull'intonaco non si vede e costa
 const LUCIDO = `
   // luce diretta (sole, lampioni, fari): oltre alla diffusa di sempre, il riflesso di una superficie opaca
   void RE_Direct_Rilievo( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
     RE_Direct_Lambert( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-    if (rilF > 0.01) {
+    if (rilL > 0.01) {
       vec3 h = normalize(directLight.direction + geometryViewDir); float nl = saturate(dot(geometryNormal, directLight.direction)), nh = saturate(dot(geometryNormal, h)), lh = saturate(dot(directLight.direction, h)), r = clamp(rilR / rilF, 0.2, 1.0), a = r * r, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0;
-      reflectedLight.directDiffuse += directLight.color * (nl * min(rilF, 1.0) * a2 * (0.04 + 0.96 * pow(1.0 - lh, 5.0)) / (PI * d * d * max(0.1, lh * lh) * (r + 0.5) * 4.0));
+      reflectedLight.directDiffuse += directLight.color * (nl * min(rilL, 1.0) * a2 * (0.04 + 0.96 * pow(1.0 - lh, 5.0)) / (PI * d * d * max(0.1, lh * lh) * (r + 0.5) * 4.0));
     }
   }
   #undef RE_Direct
@@ -36,7 +40,7 @@ const ASFALTO = `
     vec4 t = rilT(w, dx, dy, 0, 0.2475); vec2 v = vec2(0.8 * w.x + 0.6 * w.y, 0.8 * w.y - 0.6 * w.x) / vec2(9.0, 5.0), id = floor(v), f = fract(v), l = vec2(0.22 + 0.24 * rilCaso(id + 3.1), 0.16 + 0.26 * rilCaso(id + 8.7)), e = l - abs(f - 0.5); e *= vec2(9.0, 5.0);
     float b = min(e.x, e.y), aa = max(length(dx), length(dy)) * 0.5 + 0.004, q = step(rilCaso(id), 0.38) * smoothstep(-aa, aa, b), o = q * (1.0 - smoothstep(0.025, 0.025 + 2.0 * aa, b)) * clamp(0.03 / aa, 0.0, 1.0);
     c = mix(c, uAsf * t.r, k) * mix(1.0, 0.8, q * k) * mix(1.0, 0.72, o * k);
-    rilPiu(vec3(t.y, 0.0, t.z) * 1.5, t.a - 0.17 - 0.08 * q, k * peso); return c;
+    rilPiu(vec3(t.y, 0.0, t.z) * 1.5, t.a - 0.17 - 0.08 * q, k * peso); rilL += k * peso; return c;
   }
 `;
 const LASTRICO = `
@@ -48,29 +52,57 @@ const LASTRICO = `
     vec2 px = R * dx, py = R * dy; int L = m == 3 || m == 4 || m == 10 || m == 16 ? 1 : m == 9 || m == 11 || m == 17 ? 0 : m == 7 || m == 8 || m == 12 || m == 18 ? -1 : 2;
     if (L < 0) return trama(p, px, py, m);   // ciottoli, ghiaia e terra: restano come sono
     bool gira = L == 1; vec4 t = gira ? rilT(p.yx, px.yx, py.yx, 1, 0.5348) : rilT(p, px, py, L, L == 0 ? 0.2475 : 0.3333);   // i mattoncini a file dritte, di traverso alla via
-    vec2 o = gira ? t.zy : t.yz; o = o * R; rilPiu(vec3(o.x, 0.0, o.y) * (L == 2 ? 2.2 : 1.7), t.a - (L == 1 ? 0.12 : L == 0 ? 0.12 : -0.12), k * peso);
+    vec2 o = gira ? t.zy : t.yz; o = o * R; rilPiu(vec3(o.x, 0.0, o.y) * (L == 2 ? 2.2 : 1.7), t.a - (L == 1 ? 0.12 : L == 0 ? 0.12 : -0.12), k * peso); rilL += k * peso;
     vec3 n = L == 2 ? trama(p, px, py, m) * mix(1.0, t.r, 0.8) : textureLod(tLast, vec3(0.5, 0.5, float(m)), 8.0).rgb * mix(1.1, 1.06 * t.r, 0.82);   // il colore medio di prima, con la grana vera
     return k < 1.0 ? mix(trama(p, px, py, m), n, k) : n;
   }
 `;
-// muri: grana dell'intonaco, macchie larghe e colature che scendono; alto: quanto si cola (sotto cornicioni e davanzali)
+// muri e pezzi: vRm dice dove si è sulla faccia (lungo il muro e in su; sulle facce in piano est e sud) e da che parte guarda
 const MURO = `
-  // entro 28 metri la grana, più in là solo le colature: da lontano si vedono quelle
-  vec3 rilMuro(vec3 c, float k, float alto){
-    vec2 p = vRm.xy, dx = dFdx(p), dy = dFdy(p); const float S = 0.1429; float col = smoothstep(0.42, 0.88, textureGrad(tRil, vec3(p * S + 0.37, 3.0), dx * S, dy * S).a), v = k * (1.0 - smoothstep(18.0, 28.0, length(vViewPosition))), g = 1.0;
-    if (v > 0.0) { vec4 t = rilT(p, dx, dy, 3, 0.5); g = mix(1.0, t.r, 0.9 * v); rilPiu(vec3(vRm.z * t.y, t.z, vRm.w * t.y), 0.9, v); }
-    return c * mix(vec3(1.0), (1.05 - 0.1 * col) * mix(vec3(1.0), vec3(0.66, 0.63, 0.58), col * alto), k) * g;
+  bool rilPiano(){ return vRm.z > 1.5; }
+  vec3 rilDir(vec2 o){ return rilPiano() ? vec3(o.x, 0.0, o.y) : vec3(vRm.z * o.x, o.y, vRm.w * o.x); }
+  float rilVia(float a, float b){ return 1.0 - smoothstep(a, b, length(vViewPosition)); }
+  float rilLum(vec3 c){ return dot(c, vec3(0.3, 0.6, 0.1)); }
+  // un materiale delle scansioni: s ripetizioni al metro, forza del rilievo, tinta (quanto si vede il disegno), ru ruvidità in più, luce (luccica) e cielo (si specchia)
+  vec3 rilPezzo(vec3 c, float k, int L, float s, float forza, float tinta, float ru, float luce, float cielo){
+    k *= rilVia(20.0, 32.0); if (k <= 0.0) return c; bool gira = L == 5; vec2 p = gira ? vRm.yx : vRm.xy; vec4 t = rilT(p, dFdx(p), dFdy(p), L, s);
+    rilPiu(rilDir(gira ? t.zy : t.yz) * forza, clamp(t.a + ru, 0.12, 1.0), k); rilL += luce * k; rilS += cielo * k; return c * mix(1.0, t.r, tinta * k);
+  }
+  // liscio e lucido, senza disegno: vernice, metallo, smalto
+  void rilLiscio(float k, float ru, float luce, float cielo){ k *= rilVia(20.0, 32.0); rilPiu(vec3(0.0), ru, k); rilL += luce * k; rilS += cielo * k; }
+  // rilievo ricavato da una quota h (metri) già disegnata: conci, coppi, doghe
+  void rilOnda(float h, float k){
+    k *= rilVia(14.0, 26.0); vec3 P = -vViewPosition, n = normalize(vNormal), a = dFdx(P), b = dFdy(P), r1 = cross(b, n), r2 = cross(n, a); float d = dot(a, r1), hx = dFdx(h), hy = dFdy(h);
+    if (k <= 0.0 || abs(d) < 1e-12) return; vec3 g = (hx * r1 + hy * r2) / d; g *= min(1.0, 1.1 / max(length(g), 1e-4)); rilV -= g * k; rilF += k; rilR += 0.9 * k;
+  }
+  // intonaco: grana entro 28 metri; sporco (0 pulito, 1 molto) porta macchie larghe e, dove alto lo dice (sotto cornicioni e davanzali), qualche colatura
+  vec3 rilMuro(vec3 c, float k, float sporco, float alto){
+    vec2 p = vRm.xy, dx = dFdx(p), dy = dFdy(p); float v = k * rilVia(18.0, 28.0), g = 1.0;
+    if (v > 0.0) { vec4 t = rilT(p, dx, dy, 3, 0.5); g = mix(1.0, t.r, (0.45 + 0.4 * sporco) * v); rilPiu(rilDir(t.yz), 0.9, v); }
+    if (sporco * k > 0.01) { const float S = 0.1429; float m = textureGrad(tRil, vec3(p * S + 0.37, 3.0), dx * S, dy * S).a; c *= mix(vec3(1.0), vec3(0.62, 0.59, 0.54), k * sporco * (0.1 * m + 0.75 * alto * smoothstep(0.52, 0.86, m))); }
+    return c * g;
   }
 `;
 const cambia = (sh, L) => { for (const [a, b] of L) { const t = sh.fragmentShader.replace(a, () => b); if (t === sh.fragmentShader) console.error('rilievo: lo shader è cambiato', a.slice(0, 60)); sh.fragmentShader = t; } };
+// il cielo che si specchia: chiaro in alto, le case scure in basso; di sbieco di più
+const CIELO = `
+  #if NUM_HEMI_LIGHTS > 0
+  if (rilS > 0.01) { vec3 v = normalize(vViewPosition); float y = dot(reflect(-v, normal), mat3(viewMatrix) * vec3(0.0, 1.0, 0.0)), f = rilS * (0.04 + 0.96 * pow(1.0 - saturate(abs(dot(normal, v))), 5.0));
+    reflectedLight.indirectDiffuse += mix(hemisphereLights[0].groundColor * 0.16, hemisphereLights[0].skyColor * 0.62, smoothstep(-0.12, 0.45, y)) * min(f, 0.8); }
+  #endif
+`;
 const comune = (sh, u, extra, luc = LUCIDO) => {
   Object.assign(sh.uniforms, u);
-  cambia(sh, [['#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + PARS + luc + extra], ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (rilF > 0.0) normal = normalize(normal + mat3(viewMatrix) * rilD);']]);
+  cambia(sh, [['#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + PARS + luc + extra], ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (rilF > 0.0) normal = normalize(normal + mat3(viewMatrix) * rilD + rilV);']]);
+  if (extra.includes(MURO)) cambia(sh, [['#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + CIELO]]);
 };
-const varia = (sh) => {   // vRm: lungo il muro, quota, direzione del muro; vRk: dentro la piazza (1) o fuori (0)
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vRm; varying float vRk; uniform vec4 uRil;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 h = normalize(vec2(-normal.z, normal.x) + 1e-5); vRm = vec4(dot(position.xz, h), position.y, h); vRk = abs(normal.y) > 0.6 ? 0.0 : uRil.w * (1.0 - smoothstep(uRil.z - 15.0, uRil.z, distance(position.xz, uRil.xy))); }');
+const varia = (sh) => {   // vRm: lungo il muro, quota, direzione del muro (2, 0: faccia in piano); vRk: dentro la piazza (1) o fuori (0)
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vRm; varying float vRk; uniform vec4 uRil;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 h = normalize(vec2(-normal.z, normal.x) + 1e-5); vRm = abs(normal.y) > 0.72 ? vec4(position.xz, 2.0, 0.0) : vec4(dot(position.xz, h), position.y, h); vRk = uRil.w * (1.0 - smoothstep(uRil.z - 15.0, uRil.z, distance(position.xz, uRil.xy))); }');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRm; varying float vRk;');
 };
+const RK = 'float rk = vRk * (1.0 - smoothstep(38.0, 60.0, length(vViewPosition)));';
+// un pezzo che sta tutto in poche righe: dopo che il colore è pronto (a), si passa di qui
+const semplice = (a, fai) => (sh, u) => { comune(sh, u, MURO); cambia(sh, [[a, a + `\n  { ${RK} if (rk > 0.0) { ${fai} } }`]]); varia(sh); };
 const TIPI = {
   terreno: (sh, u) => { comune(sh, u, ASFALTO + LASTRICO); cambia(sh, [
     ['vec3 asph = texture2D(tAsph, w * 0.17).rgb * 0.92;\n      #endif\n      if (a <', 'float rk = rilK(vWp); vec3 asph = vec3(0.0); if (rk < 1.0) asph = TRAMA(tAsph, 0.17).rgb * 0.92;\n      #endif\n      if (a <'],
@@ -78,17 +110,50 @@ const TIPI = {
     ['// rappezzi e crepe larghi, a zone, che da lontano spariscono\n', '\n        if (rk > 0.0) asph = rilAsfalto(asph, w, wdx, wdy, rk, a * (1.0 - st));\n']]); },
   marciapiede: (sh, u) => { comune(sh, u, LASTRICO); cambia(sh, [['lastrico(wm, dFdx(wm), dFdy(wm), vMa.x, vMa.y, vMd);', 'lastricoR(wm, dFdx(wm), dFdy(wm), vMa.x, vMa.y, vMd, rilK(vWm), 1.0);']]); },
   facciata: (sh, u) => { comune(sh, u, MURO, ''); cambia(sh, [
-    ['vec3 nGlow = vec3(0.0);', 'vec3 nGlow = vec3(0.0); float rilM = 1.0;'], ['col = mix(col, el, t.a);', 'col = mix(col, el, t.a); rilM = 1.0 - t.a;'], ['vec3 gl = mix(vec3(0.075, 0.15, 0.18)', 'rilM = 0.0; vec3 gl = mix(vec3(0.075, 0.15, 0.18)'],
-    ['diffuseColor.rgb = col;', `float rk = vRk * (1.0 - smoothstep(38.0, 60.0, length(vViewPosition))) * rilM * (1.0 - clamp(bal, 0.0, 1.0)); if (rk > 0.0) {
-        float fy = fract(q.y), fx = abs(fract(q.x) - 0.5), al = max(smoothstep(vTop - 1.3, vTop - 0.1, q.y), q.y > 1.0 ? (1.0 - smoothstep(0.2, 0.34, fx)) * (1.0 - smoothstep(0.02, 0.3, fy)) : 0.0);
-        col = rilMuro(col, rk, 0.14 + 0.6 * al) * mix(1.0, 0.86, rk * (1.0 - smoothstep(0.0, 0.22, q.y))); }
+    ['vec3 nGlow = vec3(0.0);', 'vec3 nGlow = vec3(0.0); float rilM = 1.0, rilG = 0.0, rilU = 0.0;'],
+    ['col = mix(col, el, t.a);', `col = mix(col, el, t.a); rilM = 1.0 - t.a;
+        if (vRk > 0.0 && t.a > 0.3 && length(vViewPosition) < 45.0) {   // vetri: si specchia il cielo; il resto (stecche, telai, serrande): rilievo dalla differenza col punto appena sopra
+          rilG = t.a * (1.0 - tm) * (1.0 - smoothstep(0.08, 0.22, dot(t.rgb, vec3(0.3, 0.5, 0.2)))) * smoothstep(0.002, 0.012, t.b - t.r);
+          if (rilG < 0.5) { float e = 1.5 / float(textureSize(tAtlas, 0).y); rilU = (t.g - textureGrad(tAtlas, auv + vec2(0.0, e), dx, dy).g) * t.a * (1.0 - rilG); }
+        }`],
+    ['vec3 gl = mix(vec3(0.075, 0.15, 0.18)', 'rilM = 0.0; vec3 gl = mix(vec3(0.075, 0.15, 0.18)'],
+    ['diffuseColor.rgb = col;', `${RK} rk *= 1.0 - clamp(bal, 0.0, 1.0); if (rk > 0.0) {
+        // più di metà dei palazzi è pulita, qualcuno è vissuto, uno su otto è sporco: lo dice il numero del palazzo, sempre lo stesso
+        float hs = h21(vec2(sd * 1.31, sd * 0.47 + 5.0)), sp = hs < 0.56 ? 0.0 : hs < 0.87 ? 0.35 : 1.0, fy = fract(q.y), fx = abs(fract(q.x) - 0.5);
+        float al = max(smoothstep(vTop - 0.9, vTop - 0.1, q.y), q.y > 1.0 ? (1.0 - smoothstep(0.2, 0.34, fx)) * (1.0 - smoothstep(0.02, 0.3, fy)) : 0.0);
+        col = rilMuro(col, rk * rilM, sp, al) * mix(1.0, 0.9 - 0.08 * sp, rk * rilM * (1.0 - smoothstep(0.0, 0.18, q.y)));
+        float kv = rk * rilVia(30.0, 45.0); rilPiu(vec3(0.0, clamp(rilU * 2.2, -0.9, 0.9), 0.0), 0.6, kv * step(rilM, 0.5));
+        if (rilG > 0.0) { vec2 pz = vec2(floor(q.x * 2.0), floor(q.y)); rilD += rilG * kv * 0.05 * vec3(h21(pz + sd) - 0.5, h21(pz.yx + sd * 1.7) - 0.5, h21(pz + 3.3) - 0.5); rilR -= 0.42 * rilG * kv; rilS += 2.6 * rilG * kv; } }
       diffuseColor.rgb = col;`]]); varia(sh); },
-  // muri dei luoghi rifatti dal vero (js/trame.js): intonaco sul colore pieno, fughe in rilievo su mattoni e tessere
-  muri: (sh, u) => { comune(sh, u, MURO, ''); cambia(sh, [['if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);', `if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);
-  { float rk = vRk * (1.0 - smoothstep(38.0, 60.0, length(vViewPosition))); if (rk > 0.0) { if (vTr < 0.5) { rk *= smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))); if (rk > 0.0) diffuseColor.rgb = rilMuro(diffuseColor.rgb, rk, 0.2); }
-      else if (vTr < 1.5 || (vTr > 5.5 && vTr < 6.5)) { vec2 h = vRm.zw, p = vRm.xy, r = p / (vTr < 1.5 ? vec2(0.26, 0.075) : vec2(0.075, 0.24)), aa = fwidth(r); if (vTr < 1.5) r.x += 0.5 * mod(floor(r.y), 2.0); else r.y += 0.5 * mod(floor(r.x), 2.0) + 0.3 * th(vec2(floor(r.x), 2.0));
-        vec2 f = fract(r), id = floor(r), z = vTr < 1.5 ? vec2(0.06, 0.18) : vec2(0.18, 0.06), o = smoothstep(vec2(0.0), z + aa, vec2(1.0) - f) - smoothstep(vec2(0.0), z + aa, f); o = -0.7 * o + 0.12 * (vec2(th(id + 1.7), th(id + 5.3)) - 0.5);   // i bordi scendono verso la fuga, e ogni pezzo sta un po' storto
-        rilPiu(vec3(h.x * o.x, o.y, h.y * o.x), vTr < 1.5 ? 0.62 : 0.3, rk * (1.0 - smoothstep(0.3, 1.1, max(aa.x, aa.y)))); } } }`]]); varia(sh); },
+  muri: (sh, u) => { comune(sh, u, MURO); cambia(sh, [['if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);', `vec3 c0 = diffuseColor.rgb; if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);
+  { ${RK} float k = floor(vTr + 0.004); if (rk > 0.0) { vec3 c = diffuseColor.rgb; float l0 = rilLum(c0);
+      if (k < 0.5) {   // senza etichetta: le tinte molto scure sono ferro verniciato, il resto intonaco; in piano cemento
+        if (l0 < 0.05) rilLiscio(rk, 0.45, 0.6, 0.6); else if (rilPiano()) c = rilPezzo(c, rk, 2, 0.3333, 1.4, 0.6, 0.0, 0.0, 0.0);
+        else c = rilMuro(c, rk, 0.55 * smoothstep(0.62, 0.84, tn(vTp.xz * 0.05 + 3.1)), 0.5); }
+      else if (k < 1.5 || k == 6.0) { if (!rilPiano()) { vec2 h = vRm.zw, p = vRm.xy, r = p / (k < 1.5 ? vec2(0.26, 0.075) : vec2(0.075, 0.24)), aa = fwidth(r); if (k < 1.5) r.x += 0.5 * mod(floor(r.y), 2.0); else r.y += 0.5 * mod(floor(r.x), 2.0) + 0.3 * th(vec2(floor(r.x), 2.0));
+        vec2 f = fract(r), id = floor(r), z = k < 1.5 ? vec2(0.06, 0.18) : vec2(0.18, 0.06), o = smoothstep(vec2(0.0), z + aa, vec2(1.0) - f) - smoothstep(vec2(0.0), z + aa, f); o = -0.7 * o + 0.12 * (vec2(th(id + 1.7), th(id + 5.3)) - 0.5);   // i bordi scendono verso la fuga, e ogni pezzo sta un po' storto
+        float kb = rk * (1.0 - smoothstep(0.3, 1.1, max(aa.x, aa.y))); rilPiu(vec3(h.x * o.x, o.y, h.y * o.x), k < 1.5 ? 0.62 : 0.3, kb); if (k > 1.5) { rilL += 0.8 * kb; rilS += 0.7 * kb; } } }
+      else if (k < 4.5) { rilOnda(rilLum(c) / max(l0, 0.02) * (k == 4.0 ? 0.05 : 0.022), rk); if (k < 3.5) c = rilPezzo(c, rk, 2, 0.6, 1.2, 0.6, 0.0, 0.0, 0.0); }
+      else if (k == 5.0) { float w = vRm.y / 0.11, a = fwidth(w), f = fract(w), kd = rk * (1.0 - smoothstep(0.35, 1.0, a)); if (!rilPiano()) rilPiu(vec3(0.0, 0.3 - 1.1 * (1.0 - smoothstep(0.05, 0.3 + a, f)), 0.0), 0.5, kd); rilL += 0.4 * kd; rilS += 0.3 * kd; }   // stecche inclinate verso l'alto, col labbro di sotto in ombra
+      else if (k == 7.0) rilLiscio(rk, 0.15, 0.8, 1.2);
+      else if (k == 10.0) c = rilPezzo(c, rk, 0, 0.2475, 1.5, 0.8, -0.17, 1.0, 0.0);
+      else if (k == 12.0) rilLiscio(rk, 0.22, 1.0, 1.6);
+      else if (k == 13.0) c = rilPezzo(c, rk, 5, 0.9, 1.3, 0.75, 0.0, 0.5, 0.3);
+      else if (k == 14.0) rilLiscio(rk, 0.4, 0.9, 0.8);
+      else if (k == 15.0) c = rilPezzo(c, rk, 4, 0.5549, 1.0, 0.8, 0.0, 0.7, 0.8);
+      else if (k == 16.0) c = rilPezzo(c, rk, 2, 0.3333, 1.6, 0.8, 0.0, 0.0, 0.0);
+      diffuseColor.rgb = c; } }`]]); varia(sh); },
+  // portici: pilastri e architravi scuri di pietra levigata a lastre, volte e pareti chiare d'intonaco, soffitti di cemento
+  portico: semplice('#include <color_fragment>', 'vec3 c = diffuseColor.rgb; diffuseColor.rgb = rilPiano() ? rilPezzo(c, rk, 2, 0.3333, 1.4, 0.6, 0.0, 0.0, 0.0) : rilLum(c) < 0.28 ? rilPezzo(c, rk, 4, 0.5549, 1.0, 0.85, -0.45, 0.7, 0.5) : rilMuro(c, rk, 0.0, 0.0);'),
+  pavimento: semplice('#include <map_fragment>', 'diffuseColor.rgb = rilPezzo(diffuseColor.rgb, rk, 2, 0.3333, 0.5, 0.45, -0.25, 0.9, 0.2);'),
+  // balconi: soletta e parapetti pieni d'intonaco, il resto (bacchette, correnti, griglie) ferro verniciato; le foglie restano come sono
+  balcone: semplice('vColor.rgb * lu * 1.12, tb.g);', 'float rg = floor(vMapUv.y * 8.0); if (rg == 6.0 || rg == 2.0) diffuseColor.rgb = rilPezzo(diffuseColor.rgb, rk, 3, 0.5, 1.0, 0.7, 0.0, 0.0, 0.0); else if (rg < 6.0) rilLiscio(rk, 0.4, 0.8, 0.6);'),
+  // arredo: le doghe marroni sono legno, il resto lamiera verniciata
+  arredo: semplice('#include <map_fragment>', 'vec3 c = diffuseColor.rgb; if (c.r > 1.4 * c.g && c.r < 6.0 * c.g && c.g > 1.5 * c.b) diffuseColor.rgb = rilPezzo(c, rk, 5, 0.9, 1.2, 0.8, 0.0, 0.5, 0.3); else rilLiscio(rk, 0.38, 0.9, 0.8);'),
+  tenda: semplice('#include <color_fragment>', 'diffuseColor.rgb = rilPezzo(diffuseColor.rgb, rk, 3, 2.6, 0.6, 0.6, 0.0, 0.0, 0.0);'),
+  // strisce e segni a terra: la grana dell'asfalto passa sotto la vernice
+  segni: semplice('#include <color_fragment>', 'diffuseColor.rgb = rilPezzo(diffuseColor.rgb, rk, 0, 0.2475, 1.3, 0.45, -0.25, 1.0, 0.0);'),
+  tetto: semplice('#include <color_fragment>', 'rilOnda(rilLum(diffuseColor.rgb) / max(rilLum(vColor.rgb), 0.02) * 0.05, rk);'),
 };
 
 export class Rilievo {
@@ -110,7 +175,6 @@ export class Rilievo {
     cv.width = cv.height = 0; const t = new THREE.DataArrayTexture(A, Q, Q, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; };   // in memoria resta solo la copia della scheda
     this.U = { tRil: { value: t }, uRil: { value: new THREE.Vector4(PIAZZA.x, PIAZZA.z, PIAZZA.r, 1) }, uAsf: { value: this.media(this.G.world.M.deckAsph.map.image) } };
     if (!this.guarda) { this.guarda = true; this.G.renderer.domElement.addEventListener('webglcontextrestored', () => { const on = this.on; this.spegni(); for (const m of this.V.values()) m.dispose(); this.V.clear(); this.pronto = false; this.carico = null; if (on) this.accendi(); }); }   // la scheda ha perso tutto (telefono in secondo piano): si riprendono i file
-    const M = this.G.world.M; for (const [m, k] of [[M.marciapiede, 'marciapiede'], [M.facade, 'facciata'], [M.vcolDS, 'muri']]) this.V.set(m, this.gemello(m, k));
   }
   media(im) {   // colore medio (lineare) dell'asfalto di sempre
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 64, 64); const D = g.getImageData(0, 0, 64, 64).data, s = [0, 0, 0]; for (let i = 0; i < D.length; i += 4) for (let e = 0; e < 3; e++) s[e] += ((D[i + e] / 255) ** 2.2) * 0.92; return new THREE.Vector3(...s.map((v) => v / 4096));
@@ -118,18 +182,27 @@ export class Rilievo {
   gemello(m, k) {
     const c = m.clone(), chiave = 'ril-' + k; c.onBeforeCompile = (sh, r) => { m.onBeforeCompile(sh, r); TIPI[k](sh, this.U); }; c.customProgramCacheKey = () => chiave; c.vero = m; return c;
   }
+  // materiali della città che hanno un gemello; alcuni nascono solo col primo portico o col primo balcone, quindi si riguarda ogni volta
+  tipi() {
+    const W = this.G.world, M = W.M, m = W.fac.mesh; for (const [b, k] of [[M.marciapiede, 'marciapiede'], [M.facade, 'facciata'], [M.vcolDS, 'muri'], [M.porWall, 'portico'], ...(M.porFloor || []).map((b) => [b, 'pavimento']), [W.fac.mat, 'balcone'], [M.shopSolid, 'tenda'], [M.decal, 'segni'], [M.roof, 'tetto']])
+      if (b && !this.V.has(b)) this.V.set(b, this.gemello(b, k)); return m;
+  }
+  dato(o) { return Array.isArray(o.material) ? o.material[0] : o.material; }
+  metti(o, m) { if (Array.isArray(o.material)) o.material = [m]; else o.material = m; }
   // mezza volta al secondo: i riquadri attorno alla piazza che si sono caricati passano ai gemelli, a shader già pronti
   passo(dt) {
-    if (!this.on || !this.pronto || (this.t += dt) < 0.5) return; this.t = 0; if (!this.puo()) { this.spegni(); return; } const G = this.G, W = G.world, R = PIAZZA.r, C = G.camera.position; if (Math.hypot(C.x - PIAZZA.x, C.z - PIAZZA.z) > R + 260) return;
-    const L = []; for (const t of W.tiles.values()) {
+    if (!this.on || !this.pronto || (this.t += dt) < 0.5) return; this.t = 0; if (!this.puo()) { this.spegni(); return; } const G = this.G, W = G.world, R = PIAZZA.r, C = G.camera.position; if (Math.hypot(C.x - PIAZZA.x, C.z - PIAZZA.z) > R + 260) { const f = W.fac.mesh, q = f && this.S.get(f); if (q) { this.metti(f, q.m.vero); this.S.delete(f); } return; }   // i balconi sono una mesh sola per tutta la città: lontano dalla piazza tornano quelli di sempre
+    const L = [], cerca = (o, t) => { let b = o.isMesh && this.dato(o); if (b && b.name === 'arredo' && !b.vero && !this.V.has(b)) this.V.set(b, this.gemello(b, 'arredo')); const m = b && this.V.get(b); if (m) L.push([o, m, t]); };
+    const fac = this.tipi(); if (fac) cerca(fac, null);
+    for (const t of W.tiles.values()) {
       if (!t.ready || !t.group || !t.d && !t.tmat) continue; const x = W.x0 + t.i * W.TILE, z = W.z0 + t.j * W.TILE; if (x > PIAZZA.x + R || x + W.TILE < PIAZZA.x - R || z > PIAZZA.z + R || z + W.TILE < PIAZZA.z - R) continue;
       if (t.tmat && !this.V.has(t.tmat)) { const m = this.gemello(t.tmat, 'terreno'), b = t.tmat; this.V.set(b, m); b.addEventListener('dispose', () => { this.V.delete(b); m.dispose(); }); }
-      t.group.traverse((o) => { const m = o.isMesh && this.V.get(o.material); if (m && !this.S.has(o)) L.push([o, m, t]); });
+      t.group.traverse((o) => cerca(o, t));
     }
-    for (const [o, q] of this.S) if (W.tiles.get(q.t.k) !== q.t) this.S.delete(o);   // riquadri scaricati
+    for (const [o, q] of this.S) if (q.t ? W.tiles.get(q.t.k) !== q.t || !o.parent : o !== fac) this.S.delete(o);   // riquadri scaricati
     if (!L.length || this.compila) return; const S = new THREE.Scene(); for (const [o, m] of L) { const p = new THREE.Mesh(o.geometry, m); p.receiveShadow = o.receiveShadow; S.add(p); }
-    this.compila = true; const via = () => { this.compila = false; if (!this.on) return; for (const [o, m, t] of L) if (o.material === m.vero && W.tiles.get(t.k) === t) { o.material = m; this.S.set(o, { m, t }); } G.ST.ridisegna = true; }; G.renderer.compileAsync(S, G.camera, G.scene).then(via, via);
+    this.compila = true; const via = () => { this.compila = false; if (!this.on) return; for (const [o, m, t] of L) if (this.dato(o) === m.vero && (!t || W.tiles.get(t.k) === t)) { this.metti(o, m); this.S.set(o, { m, t }); } G.ST.ridisegna = true; }; G.renderer.compileAsync(S, G.camera, G.scene).then(via, via);
   }
   posati() { return this.pronto && !this.compila && this.S.size > 0; }
-  spegni() { this.on = false; for (const [o, q] of this.S) if (o.material === q.m) o.material = q.m.vero; this.S.clear(); this.G.ST.ridisegna = true; }
+  spegni() { this.on = false; for (const [o, q] of this.S) if (this.dato(o) === q.m) this.metti(o, q.m.vero); this.S.clear(); this.G.ST.ridisegna = true; }
 }

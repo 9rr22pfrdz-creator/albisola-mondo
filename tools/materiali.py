@@ -3,7 +3,7 @@
 
 Ogni data/materiali/N.webp è 2048 x 2048 in quattro quadri da 1024: in alto a sinistra la tinta divisa per la sua media (1 = 127,5), con le fughe scurite;
 in alto a destra la pendenza lungo u; in basso a sinistra la pendenza lungo v (riga dopo riga); in basso a destra la ruvidità. Il colore non c'è: resta
-quello del gioco, preso dalle foto. Nell'intonaco la ruvidità è sempre la stessa: al suo posto c'è la maschera delle colature, fatta qui. Grigia perché i colori delle webp sono a metà risoluzione e il rilievo verrebbe impastato.
+quello del gioco, preso dalle foto. In fila: asfalto, mattoncini, cemento, intonaco, lastre di granito, legno. Nell'intonaco la ruvidità è sempre la stessa: al suo posto c'è la maschera delle colature, fatta qui. Grigia perché i colori delle webp sono a metà risoluzione e il rilievo verrebbe impastato.
     python3 tools/materiali.py
 """
 import os
@@ -12,7 +12,8 @@ from PIL import Image
 
 Q, SRC, OUT = 1024, 'data-src/materiali', 'data/materiali'
 # scansione, seconda scansione (tinta e rilievo in piccola parte), quanto si spianano le macchie larghe, forza del rilievo, fughe dalla quota, qualità webp
-STRATI = [('asphalt_04', None, 0.7, 1.0, 0.0, 70), ('brick_floor_02', None, 0.5, 1.0, 0.55, 74), ('concrete_floor_worn_001', None, 0.7, 1.0, 0.0, 72), ('painted_plaster_wall', 'white_stucco_02', 0.25, 1.0, 0.0, 76)]
+STRATI = [('asphalt_04', None, 0.7, 1.0, 0.0, 70), ('brick_floor_02', None, 0.5, 1.0, 0.55, 74), ('concrete_floor_worn_001', None, 0.7, 1.0, 0.0, 72), ('painted_plaster_wall', 'white_stucco_02', 0.6, 1.0, 0.0, 76),
+          ('granite_tile_03', None, 0.6, 1.0, 0.35, 74), ('wood_table_001', None, 0.5, 1.4, 0.0, 76)]
 
 
 def apri(n, m, modo):

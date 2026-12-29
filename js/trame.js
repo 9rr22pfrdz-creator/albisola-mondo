@@ -3,9 +3,11 @@
 // niente triangoli e nessuna chiamata di disegno in più. Il numero sta nell'attributo «trama» (chi non ce l'ha vale 0: colore pieno).
 // 1 mattoni, 2 pietra a spacco, 3 opera incerta a conci chiari, 4 coppi, 5 doghe, 6 tessere, 7 vetro (la parte decimale decide
 // quando si accende la sera), 8 ghiaia, 9 prato, 10 asfalto vecchio, 11 foglie. Da lontano la trama sfuma nel colore medio, senza sfarfallio.
+// Dal 12 in su (gt79) sono solo etichette di materiale: 12 ceramica e smalto, 13 legno, 14 metallo, 15 lastre di pietra levigata, 16 cemento. Qui restano
+// colore pieno; js/rilievo.js, quando i materiali veri sono accesi, legge da lì che superficie è.
 import * as THREE from 'three';
 
-export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10, foglie: 11 };
+export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10, foglie: 11, smalto: 12, legno: 13, metallo: 14, lastre: 15, cemento: 16 };
 
 export function matMuri(uWin) {
   const M = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -13,7 +15,7 @@ export function matMuri(uWin) {
     sh.uniforms.uWin = uWin;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float trama; varying float vTr; varying vec3 vTp; varying vec3 vTn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTr = trama; vTp = position; vTn = normal;')
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (trama > 10.5) objectNormal = normalize(objectNormal + vec3(0.0, 1.1, 0.0));   // fogliame: la luce non fa le facce')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (trama > 10.5 && trama < 11.5) objectNormal = normalize(objectNormal + vec3(0.0, 1.1, 0.0));   // fogliame: la luce non fa le facce')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\n  if (trama > 7.99 && trama < 10.5 && normal.y > 0.9) worldPosition.y += 0.18;   // prati e asfalti stesi a terra: niente ombra di sé stessi con la luna bassa\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `
       uniform float uWin; varying float vTr; varying vec3 vTp; varying vec3 vTn;
@@ -24,7 +26,7 @@ export function matMuri(uWin) {
         for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y), c = i + g; vec2 r = g + 0.18 + 0.64 * vec2(th(c), th(c + 17.3)) - f; float d = dot(r, r); if (d < a) { b = a; a = d; id = c; } else if (d < b) b = d; }
         return vec3(sqrt(b) - sqrt(a), th(id + 3.1), th(id + 9.7)); }
       vec3 trama(vec3 c, out vec3 luce){
-        luce = vec3(0.0); float k = floor(vTr + 0.004); vec3 n = normalize(vTn); bool pari = abs(n.y) > 0.96;
+        luce = vec3(0.0); float k = floor(vTr + 0.004); if (k > 11.5) return c; vec3 n = normalize(vTn); bool pari = abs(n.y) > 0.96;
         vec2 h = pari ? vec2(1.0, 0.0) : normalize(vec2(-n.z, n.x)); vec2 p = pari ? vTp.xz : vec2(dot(vTp.xz, h), vTp.y);
         float sp = 0.93 + 0.14 * tn(p * 0.8);   // sporco largo
         if (k < 1.5) {   // mattoni 25 x 7 cm a corsi sfalsati
@@ -66,6 +68,6 @@ export function matMuri(uWin) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 trL = vec3(0.0); if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += trL;');
   };
-  M.customProgramCacheKey = () => 'muri7';
+  M.customProgramCacheKey = () => 'muri8';
   return M;
 }

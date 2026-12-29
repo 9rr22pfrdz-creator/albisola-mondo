@@ -3,10 +3,10 @@
 // funzioni che toccano il suo stato. Regole: a modalità spenta nessuno di questi pezzi lavora (main.js guarda solo «on» e «cam»);
 // uscendo ogni effetto si spegne; soldi, armi e veicoli presi da qui restano nella partita.
 import * as THREE from 'three';
-import { icona, metti } from './icone.js?v=gt78';
-import { Scatti } from './scatti.js?v=gt78';
-import { Consumo } from './consumo.js?v=gt78';
-import { Rilievo } from './rilievo.js?v=gt78';
+import { icona, metti } from './icone.js?v=gt79';
+import { Scatti } from './scatti.js?v=gt79';
+import { Consumo } from './consumo.js?v=gt79';
+import { Rilievo } from './rilievo.js?v=gt79';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
@@ -296,7 +296,7 @@ export class Sviluppo {
       { t: 'Dati sullo schermo', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.diag, set: (v) => this.setDiag(v) }, d: 'Fotogrammi, triangoli, posizione, velocità.' }, { t: 'Linee d\'urto', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.linee, set: (v) => this.setLinee(v) }, d: 'Entro 45 metri. Giallo: palazzi. Azzurro: pali, alberi, veicoli. Rosso: muretti.' },
       { t: 'Registratore di scatti', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.reg, set: (v) => { scrivi(SCATTIK, !!v); this.setReg(v); } }, d: 'Segna i fotogrammi in ritardo degli ultimi cinque minuti, e perché. Poi copia il resoconto.' },
       { t: 'Copia il resoconto degli scatti', ico: 'copia', d: 'Computer, fluidità, cause. Niente di personale.', act: async (M) => { const R = this.reg || this.regV; if (!R) { M.nota('Prima accendi il registratore e gioca'); return; } M.nota(await copia(R.testo()) ? 'Resoconto copiato' : 'Copia non riuscita'); }, det: (D) => { const R = this.reg || this.regV; D.append(el('h3', '', 'Resoconto degli scatti'), el('p', '', R ? '' : 'Il registratore è spento.')); if (R) area(D, R.testo(), true).rows = 14; } },
-      { t: 'Materiali veri', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.ril.on, set: (v) => this.setMateriali(v) }, d: this.ril.puo() ? 'In prova su piazza Dante: asfalto, mattoncini, muri.' : 'Solo con la qualità Alta.' },
+      { t: 'Materiali veri', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.ril.on, set: (v) => this.setMateriali(v) }, d: this.ril.puo() ? 'In prova su piazza Dante.' : 'Solo con la qualità Alta.' },
       { t: 'Vai a piazza Dante', ico: 'mappa', act: () => this.vai({ x: -14, z: 800, a: Math.atan2(-12, -20), n: 'Piazza Dante' }, 'piedi') },
       { t: 'Prova di consumo', ico: 'orologio', d: 'Circa cinque minuti da sola: città, lungomare, ora di punta, piazza Dante. Poi copi il resoconto.', conf: { t: 'Iniziare la prova?', d: 'Circa cinque minuti senza toccare lo schermo, staccato dal caricatore. Finisce da sola. La partita resta com\'è.', si: 'Inizia', k: '' }, act: (M) => { const P = new Consumo(this, copia, (t) => scrivi(PROVAK, t)), no = P.via(); if (no) M.nota(no); else this.prova = P; } },
       ...(leggi(PROVAK, '') ? [{ t: 'Copia l\'ultima prova', ico: 'copia', act: async (M) => M.nota(await copia(leggi(PROVAK, '')) ? 'Resoconto copiato' : 'Copia non riuscita'), det: (D) => { area(D, leggi(PROVAK, ''), true).rows = 14; } }] : []),

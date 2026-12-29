@@ -1,6 +1,6 @@
 // Il peso negli urti (gt63): la scocca che balla sulle molle dopo una botta (la mia auto, quelle spinte, il traffico) e la spinta
 // della camera, che va dove andava l'auto e torna con un paio di oscillazioni. Sotto i 4 m/s di colpo la camera non si muove.
-import { urtato } from './ribalta.js?v=gt78';
+import { urtato } from './ribalta.js?v=gt79';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // b.mol: i numeri delle sue molle (gt72, js/molle.js), gli stessi di quando la si guida: una sportiva sussulta poco e si ferma subito
 // veicolo libero (js/bodies.js): cambio di velocità (dx, dz) nel mondo → beccheggio b.bp e rollio b.br (rad) che si smorzano da soli
