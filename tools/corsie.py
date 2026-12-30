@@ -1,5 +1,5 @@
 """Il traffico sulle corsie delle vie a sezioni dritte (gt82): sposta nodi e tratti di data/net.json in mezzo alle corsie descritte in
-tools/rilievo/vie_capo.py (NODI, TRATTI). Nel resto della zona rilevata ogni tratto si
+tools/rilievo/vie_*.py (NODI, TRATTI). Nel resto della zona rilevata ogni tratto si
 porta da solo in mezzo allo spazio libero fra cordoli, auto in sosta e palazzi (centra). Si riparte sempre dalla rete di prima, tenuta in
 tools/rilievo/net_prima.json, quindi si può rilanciare quante volte si vuole. Va rilanciato dopo
 tools/net_export.py. Da sola: python3 tools/corsie.py [--controlla]
@@ -7,7 +7,7 @@ tools/net_export.py. Da sola: python3 tools/corsie.py [--controlla]
 import json, math, os, sys
 import numpy as np
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'rilievo')]
-import vie_capo
+import vie_zona
 from vie_dritte import Via
 F = os.path.join(ROOT, 'data', 'net.json')
 
@@ -32,13 +32,13 @@ def rimetti(net, i, X):
     for k in range(0, len(e[10]), 3): e[10][k] = round(e[10][k] * L1 / L0, 1)
 
 def applica():
-    net = carica(); V = {d['n']: Via(d) for d in vie_capo.VIE}; N, E = net['nodes'], net['edges']
+    net = carica(); V = {d['n']: Via(d) for d in vie_zona.VIE}; N, E = net['nodes'], net['edges']
     pt = lambda q: [round(float(v), 1) for v in (V[q[0]].p(q[1], q[2]) if isinstance(q[0], str) else q)]
-    for i, q in vie_capo.NODI.items():
+    for i, q in vie_zona.NODI.items():
         x, z = pt(q); assert math.hypot(x - N[i][0], z - N[i][1]) < 9, (i, N[i], x, z); N[i][0], N[i][1] = x, z
-    toccati = set(vie_capo.TRATTI) | {i for i, e in enumerate(E) if e[0] in vie_capo.NODI or e[1] in vie_capo.NODI}
+    toccati = set(vie_zona.TRATTI) | {i for i, e in enumerate(E) if e[0] in vie_zona.NODI or e[1] in vie_zona.NODI}
     for i in sorted(toccati):
-        e = E[i]; n, q, c = (*vie_capo.TRATTI.get(i, (net['names'][e[2]], None)), {})[:3]; assert net['names'][e[2]] == n, (i, net['names'][e[2]], n)
+        e = E[i]; n, q, c = (*vie_zona.TRATTI.get(i, (net['names'][e[2]], None)), {})[:3]; assert net['names'][e[2]] == n, (i, net['names'][e[2]], n)
         M = [e[9][k:k + 2] for k in range(3, len(e[9]) - 3, 3)] if q is None else [pt(k) for k in q]; rimetti(net, i, [N[e[0]][:2], *M, N[e[1]][:2]])
         if 'hw' in c: e[4] = c['hw']
         if 'classe' in c: e[3] = c['classe']
@@ -81,7 +81,7 @@ def centra(net, A, fermi):
     for i, e in enumerate(E): att.setdefault(e[0], set()).add(i); att.setdefault(e[1], set()).add(i)
     g = np.arange(-4.5, 4.51, .5); K = np.array([(a, b) for a in g for b in g if a * a + b * b <= 20.3]); mossi = 0; dentro = lambda c: np.minimum(c, 2.6)
     for n in {n for i in Z for n in E[i][:2]}:
-        if n in vie_capo.NODI or not q(*N[n][:2]) or not att[n] <= set(Z) | fermi or any(m in fermi for m in att[n]) and largo(np.array(N[n][:2], float)) > .9: continue
+        if n in vie_zona.NODI or not q(*N[n][:2]) or not att[n] <= set(Z) | fermi or any(m in fermi for m in att[n]) and largo(np.array(N[n][:2], float)) > .9: continue
         p = np.array(N[n][:2], float); c = p + K; v = dentro(largo(c)) - .16 * np.hypot(*K.T); k = int(np.argmax(v))
         if v[k] > dentro(largo(p)) + .15: N[n][0], N[n][1] = [round(float(u), 1) for u in c[k]]; mossi += 1
     O = np.arange(-7, 7.01, .25)
@@ -122,10 +122,10 @@ def controlla(net, A, quali=None, soglia=0.0):
     return peggio
 
 if __name__ == '__main__':
-    net, toc = applica(); A = ostacoli(); n = centra(net, A, set(vie_capo.TRATTI))
+    net, toc = applica(); A = ostacoli(); n = centra(net, A, set(vie_zona.TRATTI))
     if '--controlla' in sys.argv:
-        for titolo, q in (('vie a sezioni dritte', set(vie_capo.TRATTI)), ('tutta la zona', None)):
+        for titolo, q in (('vie a sezioni dritte', set(vie_zona.TRATTI)), ('tutta la zona', None)):
             P = controlla(net, A, q); per = {}
             for g, t, i, k, x, z in P: per.setdefault((i, k), []).append((g, t, x, z))
             print(titolo + ':', len(P), "punti dove un'auto del traffico tocca qualcosa"); [print('  ', *k, len(v), min(v)) for k, v in sorted(per.items(), key=lambda q: -len(q[1]))[:40]]
-    else: json.dump(net, open(F, 'w'), separators=(',', ':'), ensure_ascii=False); print('corsie:', len(toc), 'tratti e', len(vie_capo.NODI), 'nodi dalle vie dritte;', n, 'altri centrati')
+    else: json.dump(net, open(F, 'w'), separators=(',', ':'), ensure_ascii=False); print('corsie:', len(toc), 'tratti e', len(vie_zona.NODI), 'nodi dalle vie dritte;', n, 'altri centrati')

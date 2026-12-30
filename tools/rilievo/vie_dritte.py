@@ -137,7 +137,15 @@ def applica(Q, VIE, ALTRO, casa=None):
     for k, v in P.items(): Q.p.setdefault(k, []).extend(v)
     zz = unary_union([Polygon(z[:4]).convex_hull for z in Z]).buffer(.3); R = [(c, w, t, q) for c, w, t, l in R for q in (linee(l.difference(zz)) if l.intersects(zz) and l.intersection(zz).length > .6 else [l])]
     Q.righe = [(c, w, t, q) for c, w, t, l in Q.righe for q in (linee(l.difference(E)) if pe.intersects(l) else [l])] + R
-    Q.zeb = [z for z in Q.zeb if not via(*np.mean(z[:4], 0))] + Z; Q.sg = [s for s in Q.sg if not via(s[1], s[2])] + SG; Q.auto = [a for a in Q.auto if not via(a[0], a[1])] + A
+    Q.zeb = [z for z in Q.zeb if not via(*np.mean(z[:4], 0))] + Z; Q.sg = [s for s in Q.sg if not via(s[1], s[2])] + SG; vicino = prep(E.buffer(1.7)); Q.auto = [a for a in Q.auto if not vicino.contains(Point(a[0], a[1]))] + A   # anche quelle ricalcate a cavallo del bordo
     Q.muri = [(t, h, q) for t, h, l in Q.muri for q in linee(l.difference(quiete))] + [(MURI[t], h, LineString(l)) for t, h, l in ALTRO.get('muri', [])]; Q.file = [f for f in Q.file if not via(*np.mean(f[:4], 0))]
     Q.og = [o for o in Q.og if not (via(o[1], o[2]) and (o[0] == 'albero' or ALTRO.get('og_via', lambda o: False)(o)))] + [list(o) for o in ALTRO.get('oggetti', [])]
-    Q.rett.append(D); Q.dritte = D; Q.carr = C; Q.nomuri = unary_union([D.buffer(3.5), *(pol(c) for c in ALTRO.get('senza_muri', []))]); return D, C, N
+    # paletti, cestini, cartelli rimasti in mezzo alla strada nuova: sul marciapiede piu' vicino, a 35 cm dal cordolo (oltre 4 m si tolgono)
+    Mq = unary_union([g for k, v in P.items() if k[0] == 'M' for g in v]); Mi = Mq.buffer(-.35); pc = prep(C.buffer(.1)); og = []
+    for o in Q.og:
+        if o[0] not in ('albero', 'strisce') and pc.contains(Point(o[1], o[2])) and not Mi.is_empty:
+            a, _ = __import__('shapely.ops', fromlist=['x']).nearest_points(Mi, Point(o[1], o[2]))
+            if math.hypot(a.x - o[1], a.y - o[2]) > 4: continue
+            o = [o[0], a.x, a.y, *o[3:]]
+        og.append(o)
+    Q.og = og; Q.rett.append(D); Q.dritte = D; Q.carr = C; Q.nomuri = unary_union([D.buffer(3.5), *(pol(c) for c in ALTRO.get('senza_muri', []))]); return D, C, N

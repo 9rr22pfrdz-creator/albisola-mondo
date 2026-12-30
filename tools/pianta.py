@@ -22,7 +22,7 @@ no {sw dec zeb sg wl: indici, trees props cars: [x, z]} da non disegnare, tr, pr
 """
 import glob, hashlib, json, lzma, math, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rilievo'))
-import campo as rilievo, giunte, vie_capo, vie_dritte
+import campo as rilievo, giunte, vie_dritte, vie_zona
 from arredi import arreda
 from vie import completa, cortili
 import cv2, numpy as np, shapely
@@ -75,7 +75,7 @@ def scrivi(k, a, su, new):
 
 # ---------------------------------------------------------------- i pannelli, in metri del mondo
 class Zona: pass
-def carica():
+def carica(dritte=True):
     Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri, Q.dischi, Q.denti, Q.file = [[] for _ in range(11)]; C = rilievo.di()
     F = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rilievo.cartella(), 'g_*.json')))]; giunte.cuci({(d['x0'], d['z0']): d for d in F if d.get('w', 36) == 36})
     for d in F:
@@ -124,8 +124,9 @@ def carica():
     # le righe si fermano mezzo metro prima delle strisce pedonali che attraversano (non quelle di arresto, che ci corrono accanto)
     zz = unary_union([Polygon(z[:4]).convex_hull for z in Q.zeb if len(z) > 3]) if Q.zeb else None
     if zz is not None: zb = zz.buffer(.3); pz = prep(zz); Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in (tratti(l.difference(zb)) if pz.intersects(l) and l.intersection(zz).length > .6 else [l])]
+    if not dritte: return Q
     # (gt82) le vie a sezioni dritte prendono il posto del ricalco nel loro pezzo di strada
-    D, *_ = vie_dritte.applica(Q, vie_capo.VIE, vie_capo.ALTRO); Q.no = [g.difference(D) for g in Q.no]
+    D, *_ = vie_dritte.applica(Q, vie_zona.VIE, vie_zona.ALTRO) if vie_zona.VIE else (Polygon(),); Q.no = [g.difference(D) for g in Q.no]
     Q.reg = unary_union(Q.rett).difference(unary_union(Q.no)) if Q.rett else Polygon(); return Q
 
 def prepara(Q, case, vie):

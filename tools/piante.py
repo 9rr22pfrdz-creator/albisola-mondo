@@ -46,12 +46,15 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 from shapely import STRtree
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, 'tools', 'rilievo')); t0 = time.time()
 import campo as rilievo
-from vie_capo import PALAZZI
+from vie_zona import PALAZZI, VIE
 from campo import D, PASSO, RIQ
+from shapely import prepare
+from shapely.ops import unary_union
+LUNGO = unary_union([LineString(d['asse']).buffer(30) for d in VIE]) if VIE else Polygon(); prepare(LUNGO)   # (gt83) lungo le vie a sezioni dritte i palazzi restano dove li mette la carta: larghezze e fronti vengono da lì
 LONTANO, SOGLIA = rilievo.STRETTO, .35                   # spostamento massimo, scarto che non si tocca
 GIRO, AREA = 4, .35                                      # rotazione massima di un lato (gradi), quota massima di area che cambia
 ATTACCO, ACCOSTO = .15, .45                              # vertice su un muro altrui; arredo addossato
@@ -226,7 +229,7 @@ def principale():
     tolti = sum(rimetti(k) for k in vecchi); PT = {}; pt = lambda k: PT.setdefault(k, dict(r={}, rv={}, ed=[], va={}, o=[], g=[])); mossi, FA = [], set()
     if E:
         Q = [k for k in rilievo.riquadri(E) if riq(k)]; C, M = rilievo.calcola(E, {k: R[k].d for k in Q}); print('scarto comune del rilievo, tolto prima di misurare (x z del centro):\n  ' + '\n  '.join(rilievo.elenco(E, C)))
-        for p in M.P: p.f = fermo(p.b)
+        for p in M.P: p.f = fermo(p.b) or not (p.b.get('fa') or {}).get('z') and LUNGO.intersects(Polygon(p.r).buffer(0))
         mossi, FA = conto(M, Q, rilievo.corrette(E, C), pt)
     for k in sorted(set(vecchi) | set(PT)):   # pt resta al suo posto fra le chiavi; sa (spianate.py) resta l'ultima
         d = R[k].d; n = PT.get(k)
