@@ -7,7 +7,7 @@
 // colore pieno; js/rilievo.js, quando i materiali veri sono accesi, legge da lì che superficie è.
 import * as THREE from 'three';
 
-export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10, foglie: 11, smalto: 12, legno: 13, metallo: 14, lastre: 15, cemento: 16 };
+export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10, foglie: 11, smalto: 12, legno: 13, metallo: 14, lastre: 15, cemento: 16, consumato: 17 };
 
 export function matMuri(uWin) {
   const M = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -26,9 +26,13 @@ export function matMuri(uWin) {
         for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y), c = i + g; vec2 r = g + 0.18 + 0.64 * vec2(th(c), th(c + 17.3)) - f; float d = dot(r, r); if (d < a) { b = a; a = d; id = c; } else if (d < b) b = d; }
         return vec3(sqrt(b) - sqrt(a), th(id + 3.1), th(id + 9.7)); }
       vec3 trama(vec3 c, out vec3 luce){
-        luce = vec3(0.0); float k = floor(vTr + 0.004); if (k > 11.5) return c; vec3 n = normalize(vTn); bool pari = abs(n.y) > 0.96;
+        luce = vec3(0.0); float k = floor(vTr + 0.004); if (k > 11.5 && k < 16.5) return c; vec3 n = normalize(vTn); bool pari = abs(n.y) > 0.96;
         vec2 h = pari ? vec2(1.0, 0.0) : normalize(vec2(-n.z, n.x)); vec2 p = pari ? vTp.xz : vec2(dot(vTp.xz, h), vTp.y);
         float sp = 0.93 + 0.14 * tn(p * 0.8);   // sporco largo
+        if (k > 16.5) {   // (gt82) intonaco e cemento consumati: macchie larghe, rappezzi bruni, colature dall'alto, grana
+          float a = tn(p * 0.55 + 4.0), b = tn(p * 1.9 + 11.0), s = tn(vec2(p.x * 5.5, p.y * 0.45)), r = smoothstep(0.52, 0.68, 0.6 * a + 0.4 * b), lo = 1.0 - smoothstep(0.15, 0.7, fwidth(p.x) * 14.0 + fwidth(p.y) * 14.0);
+          c *= 0.80 + 0.34 * a; c = mix(c, c * vec3(0.80, 0.70, 0.58), 0.75 * r); c *= 1.0 - 0.34 * smoothstep(0.55, 0.85, s); return c * mix(1.0, 0.86 + 0.28 * tn(p * 14.0), lo);
+        }
         if (k < 1.5) {   // mattoni 25 x 7 cm a corsi sfalsati
           vec2 r = p / vec2(0.26, 0.075), aa = fwidth(r); r.x += 0.5 * mod(floor(r.y), 2.0); vec2 id = floor(r), f = fract(r);
           float lo = 1.0 - smoothstep(0.3, 1.1, aa.y), m = max(1.0 - smoothstep(0.03, 0.05 + aa.x, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.09, 0.13 + aa.y, min(f.y, 1.0 - f.y)));
@@ -68,6 +72,6 @@ export function matMuri(uWin) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 trL = vec3(0.0); if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += trL;');
   };
-  M.customProgramCacheKey = () => 'muri8';
+  M.customProgramCacheKey = () => 'muri9';
   return M;
 }

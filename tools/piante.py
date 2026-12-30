@@ -50,6 +50,7 @@ from shapely.geometry import Point, Polygon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, 'tools', 'rilievo')); t0 = time.time()
 import campo as rilievo
+from vie_capo import PALAZZI
 from campo import D, PASSO, RIQ
 LONTANO, SOGLIA = rilievo.STRETTO, .35                   # spostamento massimo, scarto che non si tocca
 GIRO, AREA = 4, .35                                      # rotazione massima di un lato (gradi), quota massima di area che cambia
@@ -58,7 +59,7 @@ ATTACCO, ACCOSTO = .15, .45                              # vertice su un muro al
 FERMI = {'229074_16959', '229074_16960', '229074_16961', '229074_16943', '229074_16944', '229074_17781', '229074_17919', 'osm398156808', 'osm161391604', 'osm161391620'}
 ids = lambda f: set(re.findall(r"'((?:\d+_\d+|osm\d+)(?:_[kq]\d+)?)'\s*:", open(f).read()))
 CAPO = ids(os.path.join(ROOT, 'js', 'luoghi_capo.js')); SIMBOLI = set().union(*(ids(f) for f in glob.glob(os.path.join(ROOT, 'js', 'luoghi_*.js'))))
-FERMI |= SIMBOLI - CAPO | {e['tetto'] for c in json.load(open(os.path.join(D, 'piste.json')))['campi'] for e in c.get('eliporti') or [] if e.get('tetto')}
+FERMI |= PALAZZI | SIMBOLI - CAPO | {e['tetto'] for c in json.load(open(os.path.join(D, 'piste.json')))['campi'] for e in c.get('eliporti') or [] if e.get('tetto')}
 base = lambda i: re.sub(r'(_[kqp]\d+)+$', '', i)
 fermo = lambda b: b['id'].startswith('cx-') or b['k'] == 'centro' or not (b.get('fa') or {}).get('z') and (b['id'] in FERMI or base(b['id']) in FERMI)
 num = lambda v, n=2: int(round(v, n)) if round(v, n) == int(round(v, n)) else round(float(v), n)   # come lo scrive javascript

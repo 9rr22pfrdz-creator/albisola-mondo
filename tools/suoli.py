@@ -97,7 +97,7 @@ for r in R.values():
         for e in b['gar']:
             a, q = e, (e + 1) % n; GAR.append(((b['r'][a * 2] + b['r'][q * 2]) / 2, (b['r'][a * 2 + 1] + b['r'][q * 2 + 1]) / 2, math.hypot(b['r'][a * 2] - b['r'][q * 2], b['r'][a * 2 + 1] - b['r'][q * 2 + 1])))
     for w in r.wl:
-        if w[0] < 9 and len(w[2]) >= 4: MUR.append(LineString(list(zip(w[2][::2], w[2][1::2]))))
+        if (w[0] < 9 or w[0] > 13) and len(w[2]) >= 4: MUR.append(LineString(list(zip(w[2][::2], w[2][1::2]))))
 for g in json.load(open(os.path.join(D, 'garages.json'))):
     if len(g) > 4: GAR.append((g[0], g[1], 5.0))
 PALT, MURT = STRtree(PAL), STRtree(MUR); GARK = cKDTree([g[:2] for g in GAR])

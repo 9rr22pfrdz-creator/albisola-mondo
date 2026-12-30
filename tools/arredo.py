@@ -110,7 +110,7 @@ for r in RQ.values():
     AUTO += [(c[0], c[1], c[2]) for c in d['cars'] + ((d.get('su') or {}).get('cars') or [])]; ALB += [(t[0], t[1]) for t in d['trees']]; ZEB += [tuple(z) for z in d['zeb'] if tq(z[0], z[1]) == r.k]
     for w in d['wl']:
         if w[0] in (9, 10): continue
-        if len(w[2]) > 3 and len(w[2]) % 2 == 0 and w[0] < 9: MURI.append(LineString(list(zip(w[2][::2], w[2][1::2]))))
+        if len(w[2]) > 3 and len(w[2]) % 2 == 0 and (w[0] < 9 or w[0] > 13): MURI.append(LineString(list(zip(w[2][::2], w[2][1::2]))))
     for br in d['br']:
         p = br['p']
         if br.get('hw') == 'rail' or len(p) < 6: continue

@@ -83,7 +83,7 @@ def main():
                 if L > 0.3: nx, nz = -(bz - az) / L * w, (bx - ax) / L * w; SW.append(Polygon([(ax, az), (bx, bz), (bx + nx, bz + nz), (ax + nx, az + nz)])); SWW.append((w, ax, az, bx, bz, nx / w, nz / w, oltre is True))
         for b in d['b']:
             if len(b['r']) >= 6: BL.append(shapely.make_valid(Polygon(np.array(b['r']).reshape(-1, 2))))
-        MU += [LineString(np.array(w[2]).reshape(-1, 2)) for w in d['wl'] if w[0] < 9 and len(w[2]) > 3 and len(w[2]) % 2 == 0]
+        MU += [LineString(np.array(w[2]).reshape(-1, 2)) for w in d['wl'] if (w[0] < 9 or w[0] > 13) and len(w[2]) > 3 and len(w[2]) % 2 == 0]
         CA += [c[:3] for c in d['cars'] + (su.get('cars') or [])]
     RT, ST, BT, MT = STRtree(RP), STRtree(SW), STRtree(BL), STRtree(MU); CT = STRtree([LineString([(c[0] - math.sin(c[2]) * 1.6, c[1] - math.cos(c[2]) * 1.6), (c[0] + math.sin(c[2]) * 1.6, c[1] + math.cos(c[2]) * 1.6)]) for c in CA] or [Point(1e9, 1e9)])
     # ---- OpenStreetMap: specie certe, giardini, uliveti

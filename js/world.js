@@ -1068,7 +1068,7 @@ export class World {
   traMuri(d, c) {
     let S = d._muri; if (!S) {
       S = d._muri = []; const fila = (p, n, g, y) => { for (let i = 0; i + 2 * n <= p.length; i += n) S.push(y < 0 ? [p[i], p[i + 1], p[i + n], p[i + n + 1], g] : y === 2 ? [p[i], p[i + 1], p[i + n], p[i + n + 1], g, p[i + 2]] : [p[i], p[i + 2], p[i + n], p[i + n + 2], g, p[i + 1]]); };
-      for (const w of d.wl || []) if (w[0] < 7) fila(w[2], 2, w[0] === 2 || w[0] === 4 ? (w[3] || 0.3) / 2 : 0.1, -1); else if (w[0] === 9 || w[0] === 10) fila(w[2], 3, 0.1, 2);
+      for (const w of d.wl || []) if (w[0] < 7 || w[0] === 14 || w[0] === 15) fila(w[2], 2, w[0] === 2 || w[0] === 4 ? (w[3] || 0.3) / 2 : 0.1, -1); else if (w[0] === 9 || w[0] === 10) fila(w[2], 3, 0.1, 2);
       for (const b of d.br || []) for (const r of b.pa || []) fila(r, 3, 0.15, 1);
     }
     const [X, Z] = c, f = Math.sin(c[2]), k = Math.cos(c[2]); let y = null;
@@ -1765,8 +1765,9 @@ export class World {
     const post = (x, z, s, y0, y1, col) => prism(x - s, z, x + s, z, s, y0, y1, y0, y1, col, col, true, true);
     const siepe = (...a) => { TR.push(P.length / 3, TRAMA.foglie ?? TRAMA.prato); prism(...a, true, true); TR.push(P.length / 3, 0); };   // (gt62) le siepi hanno il fogliame, non più scatole lisce
     const shade = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
-    const STUCCO = [[0.82, 0.78, 0.70], [0.86, 0.80, 0.66], [0.76, 0.73, 0.68], [0.84, 0.74, 0.62], [0.70, 0.68, 0.64]];
-    const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19], pieces = [];
+    const STUCCO = [[0.42, 0.39, 0.34], [0.47, 0.41, 0.32], [0.36, 0.345, 0.315], [0.44, 0.36, 0.28], [0.32, 0.31, 0.29]];   // (gt82) intonaco e cemento segnati dal tempo: prima erano bianchi come gesso
+    const muro = (...a) => { TR.push(P.length / 3, TRAMA.consumato); prism(...a, true, true); TR.push(P.length / 3, 0); }, PIETRA = [0.36, 0.31, 0.25];
+    const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19], CEM = [0.30, 0.285, 0.25], LAM = [0.20, 0.21, 0.22], LAM2 = [0.27, 0.28, 0.29], pieces = [];
     for (const w of (d.wl || [])) {
       if (P.length - fatti > 12000) { fatti = P.length; yield; }   // (gt62) una tappa ogni qualche migliaio di facce
       if (w[0] >= 11 && w[0] <= 13) { buildAutostrada(this, t, w, { quad, prism, post }); continue; }   // bordi dell'autostrada dal vero (js/autostrada.js)
@@ -1826,9 +1827,14 @@ export class World {
             acc += L; continue;
           }
           const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz), v0 = P.length / 3;
-          if (k === 0) prism(ax, az, bx, bz, 0.15, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, true, true);
+          if (k === 0) muro(ax, az, bx, bz, 0.15, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap);
+          else if (k === 14) { muro(ax, az, bx, bz, 0.14, ga - 0.3, ga + h - 0.07, gb - 0.3, gb + h - 0.07, CEM, CEM); muro(ax, az, bx, bz, 0.19, ga + h - 0.07, ga + h, gb + h - 0.07, gb + h, CEM, CEM); }   // (gt82) muro alto di cemento consumato, con la copertina
+          else if (k === 15) {   // (gt82) cancello scorrevole a doghe fra due pilastri di pietra con la palla in cima
+            prism(ax, az, bx, bz, 0.025, ga + 0.08, ga + h, gb + 0.08, gb + h, LAM, LAM, true, true); for (let s = 0.12; s < L; s += 0.36) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.035, g + 0.08, g + h + 0.04, LAM2); }
+            for (const [x, z, g, si] of [[ax, az, ga, q === 0 && pi === 0], [bx, bz, gb, q + 2 === n && pi === np - 1]]) if (si) { TR.push(P.length / 3, TRAMA.pietra); post(x, z, 0.24, g - 0.3, g + h + 0.12, PIETRA); TR.push(P.length / 3, 0); post(x, z, 0.29, g + h + 0.12, g + h + 0.2, CEM); post(x, z, 0.12, g + h + 0.2, g + h + 0.42, CEM); }
+          }
           else if (k === 2) siepe(ax, az, bx, bz, wd / 2, ga - 0.2, ga + h, gb - 0.2, gb + h, hedge, htop);
-          else if (k === 4) { prism(ax, az, bx, bz, 0.16, ga - 0.3, ga + 0.8, gb - 0.3, gb + 0.8, stucco, cap, true, true); siepe(ax, az, bx, bz, wd / 2, ga + 0.8, ga + h, gb + 0.8, gb + h, hedge, htop); }
+          else if (k === 4) { muro(ax, az, bx, bz, 0.16, ga - 0.3, ga + 0.8, gb - 0.3, gb + 0.8, stucco, cap); siepe(ax, az, bx, bz, wd / 2, ga + 0.8, ga + h, gb + 0.8, gb + h, hedge, htop); }
           else if (k === 6) {   // sbarra abbassata: asta a strisce bianche e rosse su un colonnino con contrappeso
             if (q === 0 && pi === 0) { post(ax, az, 0.09, ga, ga + 1.1, [0.85, 0.86, 0.84]); prism(ax - (bx - ax) / L * 0.5, az - (bz - az) / L * 0.5, ax, az, 0.12, ga + 0.85, ga + 1.12, ga + 0.85, ga + 1.12, [0.8, 0.1, 0.1], [0.85, 0.12, 0.12], true, true); }
             for (let s0 = 0; s0 < L - 0.01; s0 += 0.5) {
@@ -1840,7 +1846,7 @@ export class World {
           }
           else {   // 1 recinzione (paletti + 3 correnti), 3 muretto con ringhiera
             const base = k === 3 ? h : 0, top = k === 3 ? h + 0.95 : h, col = k === 3 ? IRON : FENCE;
-            if (k === 3) prism(ax, az, bx, bz, 0.17, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, true, true);
+            if (k === 3) muro(ax, az, bx, bz, 0.17, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap);
             for (const f of (k === 3 ? [0.08, 0.92] : [0.12, 0.55, 0.97])) { const y = base + (top - base) * f; prism(ax, az, bx, bz, 0.025, ga + y - 0.03, ga + y + 0.03, gb + y - 0.03, gb + y + 0.03, col, col, false, false); }
             const step = k === 3 ? 0.13 * 8 : 2.0;   // ringhiera: montanti ogni metro (le sbarre fitte costerebbero troppi triangoli)
             for (let s = (step - (acc % step)) % step; s <= L; s += step) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; post(x, z, 0.03, this.groundAt(x, z) + base, this.groundAt(x, z) + top, col); }
@@ -1850,8 +1856,8 @@ export class World {
           // quelli segnati come bloccanti (sbarre, recinti di aree private) invece fermano come un muro
           // le sbarre bianche e rosse (tipo 6) no: si sfondano facilmente, come una recinzione leggera
           const mis = { h: k === 3 ? h + 0.95 : k === 6 ? 1.08 : h, ya: ga, yb: gb, hw: k === 2 || k === 4 ? wd / 2 : k === 1 ? 0.04 : 0.16 };   // misure vere (js/parkour.js, gt60)
-          if (w[4] && k !== 6) { t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), ...mis }); continue; }
-          const wb = { k, v0, v1: P.length / 3, h: k === 6 ? 1.1 : h, g: null, dead: false, col: k === 6 ? [0.82, 0.08, 0.08] : k === 2 ? hedge : k === 1 ? FENCE : stucco, col2: k === 6 ? [0.95, 0.95, 0.93] : k === 4 ? hedge : k === 3 ? IRON : null };
+          if ((w[4] || k === 14) && k !== 6) { t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), ...mis }); continue; }
+          const wb = { k, v0, v1: P.length / 3, h: k === 6 ? 1.1 : h, g: null, dead: false, col: k === 6 ? [0.82, 0.08, 0.08] : k === 2 ? hedge : k === 1 ? FENCE : k === 15 ? LAM : stucco, col2: k === 6 ? [0.95, 0.95, 0.93] : k === 4 ? hedge : k === 3 ? IRON : null };
           pieces.push(wb); t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), w: wb, ...mis });
         }
       }

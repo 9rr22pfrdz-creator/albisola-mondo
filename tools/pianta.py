@@ -166,6 +166,9 @@ def prepara(Q, case, vie):
             for p in pezzi(g):
                 for r in [p.exterior, *p.interiors]:
                     for l in tratti(LineString(r.coords).difference(casab).difference(regb)): cord.append((.16, orienta(l, g), k[2]))
+    # un cordolo chiuso ad anello (marciapiede tutt'attorno a un palazzo) si divide in due: il buffer da un lato solo, su un anello, riempie anche l'interno
+    meta = lambda l: [l] if l.coords[0] != l.coords[-1] else [LineString(l.coords[:len(l.coords) // 2 + 1]), LineString(l.coords[len(l.coords) // 2:])]
+    cord = [(w, q, h) for w, l, h in cord for q in meta(l)]
     ck = unary_union([l.buffer(w - .012, single_sided=True, join_style='mitre') for w, l, _ in cord]) if cord else Polygon(); OUT = []
     V = [(np.array(l.coords)) for l in vie]
     def verso(p):
@@ -260,6 +263,11 @@ def principale(togli=False):
         if tagli: pv['sw'] = tagli
         no['trees'] = [e[:2] for e in d.get('trees') or [] if dentro(e[0], e[1])]; no['props'] = [e[:2] for e in d.get('props') or [] if dentro(e[0], e[1])]; no['cars'] = [e[:2] for e in (d.get('cars') or []) + (su.get('cars') or []) if dentro(e[0], e[1])]
         no['wl'] = [i for i, e in enumerate(d.get('wl') or []) if nl(e[2])]
+        for i, e in enumerate(d.get('wl') or []):   # (gt82) muretti generici lungo le vie a sezioni dritte: si tolgono solo nel tratto accanto alla via
+            if i in no['wl'] or e[0] > 6 or len(e[2]) < 4: continue
+            l = LineString(list(zip(e[2][::2], e[2][1::2])))
+            if not l.intersects(Q.nomuri): continue
+            no['wl'].append(i); [pv['wl'].append([e[0], e[1], [round(v, 2) for p in q.coords for v in p], *e[3:]]) for q in tratti(l.difference(Q.nomuri)) if e[0] != 6 and q.length > 2]
         pv['no'] = {a: b for a, b in no.items() if b}; d['pv'] = {a: b for a, b in pv.items() if b}
         # superfici: sotto il rialzo asfalto fino a 40 cm dentro il bordo, poi pavimentazione (per chi legge il png: pedoni, mappe)
         a0, so = leggi(k); N = TPX * 4; f = lambda g: [np.round(((np.array(r.coords) - (ox, oz)) * N / T - .5) * 16).astype(np.int32) for p in pezzi(g) for r in [p.exterior, *p.interiors]]

@@ -19,7 +19,7 @@ import hashlib, math, os, sys
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
-COL = dict(b=0, u=1, g=2); MURI = {'muretto': 0, 'ringhiera': 1, 'siepe': 2, 'muretto+ringhiera': 3, 'muretto+siepe': 4, 'cemento': 5, 'cancello': 6}; FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); RAGGIO = 2.4
+COL = dict(b=0, u=1, g=2); MURI = {'muretto': 0, 'ringhiera': 1, 'siepe': 2, 'muretto+ringhiera': 3, 'muretto+siepe': 4, 'sbarra': 6, 'cemento': 14, 'cancello': 15}; FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); RAGGIO = 2.4
 CARCOL = [0xe8e8e8, 0x2a2c30, 0x9a9da1, 0xc4c8cc, 0x3a6aa0, 0xb02a2a, 0xf4f4ee, 0x6d7d55, 0xd8c49a, 0x4a86c0, 0xb4b4b4, 0x7a3a3a, 0xf0f0f0, 0xdedede, 0x8e9296, 0xf2f2f2, 0x4c4f54, 0x3a3d42]
 SIMB = {'freccia': ('FRE', 128, 256), 'freccia_destra': ('FRC', 192, 256), 'freccia_sinistra': ('FRC-', 192, 256), 'freccia_dritta_destra': ('FRM', 192, 256), 'freccia_dritta_sinistra': ('FRM-', 192, 256), 'pedone': ('PED', 160, 256), 'disabili': ('DIS', 224, 256)}
 def caso(*k): return int.from_bytes(hashlib.md5('|'.join(map(str, k)).encode()).digest()[:6], 'big') / 2 ** 48
@@ -140,4 +140,4 @@ def applica(Q, VIE, ALTRO, casa=None):
     Q.zeb = [z for z in Q.zeb if not via(*np.mean(z[:4], 0))] + Z; Q.sg = [s for s in Q.sg if not via(s[1], s[2])] + SG; Q.auto = [a for a in Q.auto if not via(a[0], a[1])] + A
     Q.muri = [(t, h, q) for t, h, l in Q.muri for q in linee(l.difference(quiete))] + [(MURI[t], h, LineString(l)) for t, h, l in ALTRO.get('muri', [])]; Q.file = [f for f in Q.file if not via(*np.mean(f[:4], 0))]
     Q.og = [o for o in Q.og if not (via(o[1], o[2]) and (o[0] == 'albero' or ALTRO.get('og_via', lambda o: False)(o)))] + [list(o) for o in ALTRO.get('oggetti', [])]
-    Q.rett.append(D); Q.dritte = D; Q.carr = C; return D, C, N
+    Q.rett.append(D); Q.dritte = D; Q.carr = C; Q.nomuri = unary_union([D.buffer(3.5), *(pol(c) for c in ALTRO.get('senza_muri', []))]); return D, C, N

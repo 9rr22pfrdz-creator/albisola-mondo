@@ -177,7 +177,7 @@ const TIPI = {
       else if (k == 13.0) c = rilPezzo(c, rk, 5, 0.9, 1.3, 0.75, 0.0, 0.5, 0.3);
       else if (k == 14.0) rilLiscio(rk, 0.4, 0.9, 0.8);
       else if (k == 15.0) c = rilPezzo(c, rk, 4, 0.5549, 1.0, 0.8, 0.0, 0.7, 0.8);
-      else if (k == 16.0) c = rilPezzo(c, rk, 2, 0.3333, 1.6, 0.8, 0.0, 0.0, 0.0);
+      else if (k == 16.0 || k == 17.0) c = rilPezzo(c, rk, 2, 0.3333, 1.6, 0.8, 0.0, 0.0, 0.0);
       diffuseColor.rgb = c; } }`]]); varia(sh); },
   // portici: pilastri e architravi scuri di pietra levigata a lastre, volte e pareti chiare d'intonaco, soffitti di cemento
   portico: semplice('#include <color_fragment>', 'vec3 c = diffuseColor.rgb; diffuseColor.rgb = rilPiano() ? rilPezzo(c, rk, 2, 0.3333, 1.4, 0.6, 0.0, 0.0, 0.0) : rilLum(c) < 0.28 ? rilPezzo(c, rk, 4, 0.5549, 1.0, 0.85, -0.45, 0.7, 0.5) : rilMuro(c, rk, 0.0, 0.0);'),
