@@ -12,6 +12,7 @@ Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono sol
 6. Controllo, **sempre prima delle viste**: `diag2.py esito10` (scarto dal GPS, salti), `diag3.py esito10 esito7 coppie_f` (agganci in disaccordo), `affida.py esito10 coppie_f esito7` (voto di ogni scatto).
    Poi il suolo: `suolo1.py esito10 suolo10` misura quanto combacia fra scatti vicini, `suolo2.py esito10 suolo10 esito11` corregge posto e direzione (`suolo2.py finta` lo prova su dati finti), `suolo1.py esito11 suolo11` rimisura.
 7. `tutti36.py` riquadri dall'alto 36 x 30 m (`uno36.py` per provarne uno), `affianca2.py` accanto all'ortofoto, `schede3.py` facciate raddrizzate.
+   `punto.py NOME X Z` mostra da piu lati una cosa che non e un palazzo (giostre, chioschi).
 8. Ricalco con `../rilievo/GUIDA_SUOLO.md` e `GUIDA_FACCIATE.md`; `sovrapponi.py --scarica COMMIT` disegna i ricalchi sopra le viste per il controllo.
 
 ## Che cosa si è imparato
@@ -53,3 +54,9 @@ Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono sol
 | Uno spiazzo bianco senza spiegazione in uno scatto di prova | Lo scatto era preso **dentro** la pianta di un palazzo: da dentro i muri non si vedono. Prima di cercare un difetto controllare che il punto non stia in una casa |
 
 Chi legge le facciate (prova su 13 lati): Opus e Sonnet contano uguale piani e colonne e consumano quasi gli stessi gettoni (circa 13 mila a lato); Opus sbaglia meno i serramenti e i lati di sbieco. Opus per i palazzi affacciati sulle vie, Sonnet per quelli arretrati.
+| Le facciate lette due volte (7,5 milioni di gettoni la prima, 3,6 la seconda): il formato non sapeva dire logge, piani a sbalzo, altre tinte, tetti | Ora il formato c'è tutto (`GUIDA_FACCIATE.md`): sulla mappa intera basta **una** lettura |
+| Tetti a padiglione dappertutto, quando metà dei condomini è piana con la gronda di soletta | Dall'ortofoto coi contorni e i numeri dei palazzi si classificano 180 tetti in venti immagini, senza agenti; campo `tetto` nella scheda |
+| Gli agenti dicevano «le piante non tornano»: confrontavano coi dati del deposito, non ancora corretti | Prima di posare i muri si lancia sempre `piante`, e le lunghezze si leggono da `case_zona.json` |
+| Tinte più spente che in fotografia | In `muri.py` si sbianca molto meno la tinta letta (le viste sono già col cielo coperto) |
+| Luoghi disegnati a mano senza foto: in gran parte inventati | Vince la scheda (`"luogo": 1`); a mano restano solo quelli più ricchi del formato, corretti sulle quote rilevate |
+| Come controllare centinaia di facciate | `tools/rilievo/ritratti.cjs` + `ritratti.py`: ogni lato fotografato nel gioco di fronte e in scala, da mettere accanto alla vista raddrizzata |

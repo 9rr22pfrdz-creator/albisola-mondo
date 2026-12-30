@@ -42,3 +42,16 @@ Sono le cose che piu' fanno riconoscere un palazzo: vanno scritte sempre, quando
 - Le quote sono in metri dal marciapiede, come per `fascia` e `luce`; s0 e s1 sono i metri della vista, come per le colonne.
 - `spalla` serve per i setti che sporgono dal muro; se il balcone e' incassato usare la loggia, non le spalle.
 - Con questi elementi le lesene larghe usate per fingere un'altra tinta vanno tolte.
+- **Loggia sullo spigolo**: farla arrivare allo spigolo (s0 = A oppure s1 = B). Se resta entro mezzo metro si apre da sola anche di fianco e il balcone gira l'angolo; niente setto finto di 20 cm.
+- **Corpo che sporge solo su una parte del lato** (bovindo, avancorpo, cassone della scala): `pannello` col rientro **negativo**, per esempio -1.0. Finestre e balconi che ci cadono sopra si spostano con lui.
+- **Condizionatori, parabole, divisori dentro una loggia**: si scrivono normalmente, finiscono da soli sul muro di fondo.
+- `"sbalzo": 0` = questo lato resta a filo; `"sbalzo_altri": 0` = i lati senza scheda restano a filo anche se quasi tutti gli altri sporgono.
+- Materiale 9 = **mosaico** (tessere verticali di due tinte).
+- Una **fascia** bassa usata da zoccolo si interrompe da sola davanti a porte e serrande.
+
+## Il tetto
+`"tetto": ["tipo", sporgenza, "tinta della gronda", "tinta della ringhiera"]`, su **un solo lato** per palazzo. L'ortofoto dice il tipo, la facciata dice la gronda.
+- `piano`: con sporgenza 0 finisce con un parapetto; con 0,6-1,4 finisce con una soletta sottile in fuori (la gronda bianca dei condomini).
+- `basse`: tegole con poca pendenza dietro la gronda, che dalla strada quasi non si vedono (quasi tutti i condomini col tetto rosso). `falde`: tetto a padiglione che si vede bene (ville, case vecchie).
+- `capanna`: si scrive sul lato che mostra il triangolo del timpano.
+- La ringhiera solo se in cima c'e' davvero un terrazzo con la ringhiera; se c'e' solo la gronda, tre voci.
