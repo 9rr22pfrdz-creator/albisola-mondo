@@ -16,6 +16,7 @@ def main():
         if v.get('tz'): t['tz'] = v['tz']
         if v.get('wl') is not None: t['wl'] = v['wl']
         if v.get('pvwl') is not None: t['pv']['wl'] = v['pvwl']
+        for a, b, c in v.get('auto', []): (t if a == 'd' else t[a])['cars'] = c   # b: quante erano
         I.T[tuple(map(int, k.split('_')))] = t
     pr = {}; S = collections.Counter()
     if '--togli' not in sys.argv:
@@ -24,11 +25,65 @@ def main():
     for k, t in D.items(): json.dump(t, open(f_(*k.split('_')), 'w'), separators=(',', ':'), ensure_ascii=False)
     json.dump(pr, open(PRIMA, 'w'), separators=(',', ':'))
 def zona(Z, D, pr, S):
-    M = [Q.Tratto(d) for d in json.load(open(T.TRATTI))]; quota = np.vectorize(lambda x, z: v if (v := I.alt(x, z)) is not None else np.nan, otypes=[float]); V = Q.Vie(Z, quota); F = [t.fronte() for t in M]; TM = STRtree(F)
+    M = [Q.Tratto(d) for d in json.load(open(T.TRATTI))]; V = Q.Vie(Z, None); A = Asfalto(Z, V); F = [t.fronte() for t in M]; TM = STRtree(F)
     for key, t in Q.riquadri(Z):
         q = [k for k in TM.query(box(t['ox'] - 2, t['oz'] - 2, t['ox'] + 202, t['oz'] + 202), predicate='intersects').tolist() if not F[k].is_empty]
-        if not q: continue
-        pr[key] = json.loads(json.dumps(dict(tz=t.get('tz'), wl=t.get('wl'), pvwl=(t.get('pv') or {}).get('wl')))); D[key] = t; C = recinti(t, q, F, M, S); riquadro(t, sorted(q, key=lambda k: -M[k].m), M, F, V, C, S)
+        if not q and not A.storte(t): continue
+        pr[key] = json.loads(json.dumps(dict(tz=t.get('tz'), wl=t.get('wl'), pvwl=(t.get('pv') or {}).get('wl')))); D[key] = t; auto(t, q, F, M, S, pr[key]); C = recinti(t, q, F, M, S); K = sorted(q, key=lambda k: -M[k].m); tz = json.dumps(t.get('tz')); riquadro(t, K, M, F, V, C, collections.Counter()); storte = A.storte(t)
+        if tz == 'null': t.pop('tz', 0)
+        else: t['tz'] = json.loads(tz)
+        riquadro(t, K, M, F, V, C, S, A, storte)
+class Asfalto:   # la strada comanda: dove i nodi non bastano (due vie affiancate a quote diverse, un muro che finisce in curva) la cella si taglia sul bordo dell'asfalto e l'asfalto sta al piano della via
+    def __init__(s, Z, V):
+        s.V = V; s.G = [l.buffer(w - .02, cap_style='flat') for l, w in zip(V.L, V.w)]; s.R = [l.buffer(w + .05) for l, w in zip(V.L, V.w)]; s.T = STRtree(s.R); FE = [p.buffer(4) for p in T.autostrada(Z)] + [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI]
+        for _, t in Q.riquadri(Z):
+            for b in t.get('br', []):
+                p = b.get('p') or []
+                if len(p) >= 6: FE.append(LineString(list(zip(p[::3], p[2::3]))).buffer(b.get('w', 6) / 2 + 3))
+        s.F = STRtree(FE)
+    def gruppi(s, cel):   # le vie nella cella, raccolte per quota: [quota, contorno]
+        L = []; K = [int(k) for k in s.T.query(cel, predicate='intersects')]; qui = cel.buffer(4); P = {k: s.V.L[k].intersection(qui) for k in K}; y_ = {k: float(np.interp(s.V.L[k].project(cel.centroid), *s.V.q[k])) for k in K}
+        for k in K:
+            w = s.V.w[k] + .05
+            for o in K:   # due vie a quote diverse che sulla carta si toccano: ognuna la sua meta'
+                if abs(y_[k] - y_[o]) > .9 and not P[k].is_empty and not P[o].is_empty: w = min(w, max(.8, s.V.w[k] - (s.V.w[k] + s.V.w[o] - P[k].distance(P[o])) / 2))
+            g = (s.R[k] if w > s.V.w[k] else s.V.L[k].buffer(w)).intersection(cel)
+            if g.area > .01: L.append((float(np.interp(s.V.L[k].project(g.centroid), *s.V.q[k])), g))
+        O = []
+        for y, g in sorted(L, key=lambda v: v[0]):
+            if O and y - O[-1][0] < .9: O[-1][1].append(g)
+            else: O.append([y, [g]])
+        return [(y, unary_union(g)) for y, g in O]
+    def piano(s, x, z, y): p = s.V.piano(x, z, 5., sopra=y - 1.1, sotto=y + 1.1); return p[0] if p else y
+    def storte(s, t):   # celle del riquadro dove l'asfalto si scosta dal piano della via
+        O = set(); q = box(t['ox'], t['oz'], t['ox'] + 200, t['oz'] + 200)
+        for k in s.T.query(q, predicate='intersects'):
+            l, w = s.V.L[k], s.V.w[k]
+            for d in np.arange(.4, l.length, .8):
+                a, b, c = l.interpolate(max(0, d - .3)), l.interpolate(min(l.length, d + .3)), l.interpolate(d); m = math.dist(a.coords[0], b.coords[0]) or 1; nx, nz = -(b.y - a.y) / m, (b.x - a.x) / m; y = float(np.interp(d, *s.V.q[k]))
+                for u in np.linspace(-w + .03, w - .03, 7):
+                    x, z = c.x + nx * u, c.y + nz * u; e, r = int((x - t['ox']) // 2.5), int((z - t['oz']) // 2.5)
+                    if not (0 <= e < 80 and 0 <= r < 80) or r * 80 + e in O: continue
+                    g = I.alt(x, z)
+                    if g is not None and abs(g - y) > .14 + Q.TRAV * abs(u) and abs(g - (s.V.piano(x, z, .01, sopra=g - 1, sotto=g + 1) or (99,))[0]) > .14 + Q.TRAV * abs(u) and not len(s.F.query(Point(x, z), predicate='intersects')): O.add(r * 80 + e)
+        return O
+def auto(t, q, F, M, S, pr):   # le auto ferme contro un muro: quelle rilevate si scostano verso la strada, le altre se non ci stanno si tolgono
+    Zo = STRtree([M[k].z for k in q]); pr['auto'] = []
+    for dove, C in (('d', t.get('cars')), ('su', (t.get('su') or {}).get('cars')), ('pv', (t.get('pv') or {}).get('cars'))):
+        if not C: continue
+        N = []; cambia = 0
+        for c in C:
+            def urta(x, z):
+                a, b = math.cos(c[2]), math.sin(c[2]); G = Polygon([(x + b * u + a * v, z + a * u - b * v) for u, v in ((2.1, .95), (2.1, -.95), (-2.1, -.95), (-2.1, .95))]); return next((q[i] for i in Zo.query(G, predicate='intersects') if not M[q[i]].z.buffer(.05).covers(G)), None)
+            k = urta(c[0], c[1])
+            if k is None: N.append(c); continue
+            cambia += 1; ok = None; a, b = math.cos(c[2]), math.sin(c[2])   # di fianco
+            for d in np.arange(.15, 1.5 if dove == 'pv' else .8, .15):
+                for v in (d, -d):
+                    if ok is None and urta(c[0] + a * v, c[1] - b * v) is None: ok = [round(c[0] + a * v, 2), round(c[1] - b * v, 2), *c[2:]]
+            if ok: N.append(ok); S['auto scostate'] += 1
+            else: S['auto tolte'] += 1
+        if cambia: pr['auto'].append([dove, len(C), C]); (t if dove == 'd' else t[dove])['cars'] = N
 def recinti(t, q, F, M, S):   # toglie i muretti doppi e dice che cosa va in cima al muro: [linea, tipo, altezza]
     B = unary_union([F[k].buffer(1.3, cap_style='flat') for k in q]); C = []; no = set(((t.get('pv') or {}).get('no') or {}).get('wl', []))
     for L, sal in ((t.get('wl') or [], no), ((t.get('pv') or {}).get('wl') or [], ())):
@@ -55,7 +110,7 @@ def recinti(t, q, F, M, S):   # toglie i muretti doppi e dice che cosa va in cim
             r = [r for r in rette(l.difference(B)) if r.length > .8]; S['muretti tolti, m'] += round(d.length); pezzi = [[*w[:2], [round(v, 2) for c in g.coords for v in c], *w[3:]] for g in r] or [[*w[:2], [], *w[3:]]]; L[n] = pezzi[0]; nuovi += pezzi[1:]
         L += nuovi
     return C
-def riquadro(t, K0, M, F, V, C, S):
+def riquadro(t, K0, M, F, V, C, S, A=None, storte=()):
     tz = t.setdefault('tz', dict(r=[], c={}, m=[], g=[])); h = t['h']; ox, oz = t['ox'], t['oz']; num = {}; FA = collections.defaultdict(list); casa = collections.defaultdict(list); TC = STRtree([c[0] for c in C])
     for k in K0:
         a, b, c, d = F[k].bounds; shapely.prepare(F[k])
@@ -68,6 +123,7 @@ def riquadro(t, K0, M, F, V, C, S):
         l = M[k].l; d = l.distance(P)
         if d < FASCIA - .3 or d > 8.5: return False
         s = l.project(P); a, b = l.interpolate(max(0, s - .3)), l.interpolate(min(l.length, s + .3)); return -(b.y - a.y) * (x - a.x) + (b.x - a.x) * (z - a.y) > 0
+    for cella in storte: casa[cella]
     for cella, K in casa.items():
         if str(cella) in tz['c']: continue
         r, e = divmod(cella, 80); x, z = ox + e * 2.5, oz + r * 2.5; cel = box(x, z, x + 2.5, z + 2.5); vert = [(e, r), (e + 1, r), (e, r + 1), (e + 1, r + 1)]; pezzi = []; resto = cel; XZ = [(ox + a * 2.5, oz + b * 2.5) for a, b in vert]; su = [{k for k in K if sopra(k, *p)} for p in XZ]
@@ -80,6 +136,12 @@ def riquadro(t, K0, M, F, V, C, S):
                     u, v = a + de, b + dr
                     if 0 <= u <= 80 and 0 <= v <= 80 and (de or dr) and math.hypot(de, dr) < m[0] and not any(sopra(k, ox + u * 2.5, oz + v * 2.5) for k in K): m = (math.hypot(de, dr), h[v * 81 + u])
             return m[1]
+        for y, g in A.gruppi(cel) if cella in storte else ():   # prima di tutto l'asfalto
+            g = g.intersection(resto); resto = resto.difference(g.buffer(1e-4))
+            if g.area < 2e-3: continue
+            H = []
+            for (px, pz), (a, b) in zip(XZ, vert): v = A.piano(px, pz, y) * 20; H.append(h[b * 81 + a] if abs(h[b * 81 + a] - v) < 3 else round(v))
+            pezzi.append((-2 - len(pezzi), H, g))
         for k in [*K, -1]:
             g = resto if k < 0 else resto.intersection(M[k].z); resto = resto if k < 0 else resto.difference(M[k].z)
             if g.geom_type == 'GeometryCollection': g = unary_union([v for v in g.geoms if v.geom_type.endswith('Polygon')])
@@ -91,7 +153,7 @@ def riquadro(t, K0, M, F, V, C, S):
                 elif su[q]: v = bassa(q); H.append(y if v is None else v)
                 else: H.append(y)
             pezzi.append((k, H, g))
-        if len(pezzi) < 2: continue
+        if len(pezzi) < 2 and not (pezzi and pezzi[0][0] < -1): continue
         out = []
         for k, H, g in pezzi:
             tri = []
@@ -100,15 +162,20 @@ def riquadro(t, K0, M, F, V, C, S):
                 for a in getattr(w, 'geoms', [w]):
                     if a.geom_type == 'Polygon' and a.area > 1e-3: tri += [round((v - o) * 100) for q in orecchie([v for p in Polygon(a.exterior).exterior.coords[:-1] for v in p]) for p in q for v, o in zip(p, (x, z))]
             if not tri: continue
+            if k < -1:   # l'asfalto: un contorno per pezzo, solo dentro la cella
+                for a in getattr(g, 'geoms', [g]):
+                    if a.geom_type != 'Polygon' or a.area < 1e-3: continue
+                    out.append([len(tz['r']), *H, None, a]); tz['r'].append([round(v, 3) for p in a.exterior.coords[:-1] for v in p])
+                n_ = [o for o in out if len(o) == 7]; [o.__setitem__(5, tri if m == 0 else []) or o.pop() for m, o in enumerate(n_)]; continue
             if k >= 0 and k not in num: num[k] = len(tz['r']); tz['r'].append([round(v, 2) for p in M[k].z.exterior.coords[:-1] for v in p])
             out.append([num.get(k, -1), *H, tri])
-        if len(out) < 2: continue
+        if len(out) < 2 and not (pezzi[0][0] < -1 and out): continue
         tz['c'][str(cella)] = out; S['celle'] += 1
         def quota(H, px, pz):
             u, v = (px - x) / 2.5, (pz - z) / 2.5; return (H[0] + (H[1] - H[0]) * u + (H[2] - H[0]) * v if u + v <= 1 else H[3] + (H[2] - H[3]) * (1 - u) + (H[1] - H[3]) * (1 - v)) / 20
         for a in range(len(pezzi)):   # facce: dove due pezzi si toccano
             for b in range(a + 1, len(pezzi)):
-                g = pezzi[a][2].buffer(.004).intersection(pezzi[b][2].boundary); d = LineString([(x + 2.5, z), (x, z + 2.5)])
+                g = pezzi[a][2].buffer(.006).intersection(pezzi[b][2].boundary); d = LineString([(x + 2.5, z), (x, z + 2.5)])
                 for s in rette(linemerge(g) if g.geom_type == 'MultiLineString' else g):
                     if cel.boundary.buffer(.01).covers(s): continue
                     p = [s.coords[0]]
@@ -117,8 +184,9 @@ def riquadro(t, K0, M, F, V, C, S):
                         if i_.geom_type == 'Point' and .02 < i_.distance(Point(c0)) and .02 < i_.distance(Point(c1)): p.append(i_.coords[0])
                         p.append(c1)
                     R = [[round(px, 2), round(pz, 2), round(quota(pezzi[a][1], px, pz), 2), round(quota(pezzi[b][1], px, pz), 2)] for px, pz in p]
-                    if max(v[2] - v[3] for v in R) > .12: FA[pezzi[a][0]].append(R)
-    for k, L in FA.items():   # si attaccano i pezzetti di celle vicine, poi si tolgono i punti inutili
+                    if max(v[2] - v[3] for v in R) > .12: FA[pezzi[a][0] if pezzi[a][0] > -2 else -2, pezzi[b][0] < -1].append(R)
+                    elif min(v[2] - v[3] for v in R) < -.12: FA[pezzi[b][0] if pezzi[b][0] > -2 else -2, pezzi[a][0] < -1].append([[*v[:2], v[3], v[2]] for v in R])
+    for (k, basso), L in FA.items():   # si attaccano i pezzetti di celle vicine, poi si tolgono i punti inutili
         while L:
             p = L.pop(); mosso = True
             while mosso:
@@ -138,7 +206,8 @@ def riquadro(t, K0, M, F, V, C, S):
             G = []
             for a, b in zip(o, o[1:]):   # materiale e cima dal recinto che c'era
                 m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); c = [C[i] for i in TC.query(m, predicate='dwithin', distance=1.6)] if C else []; ty = {v[1] for v in c}
-                st = 'cemento' if 14 in ty else 'pietra'; cima = ('ferro', 1.0) if ty & {1, 3} else ('cordolo', max(v[2] for v in c if v[1] == 0)) if 0 in ty and M[k].su else ('', 0)
+                st = 'cemento' if 14 in ty else 'pietra'; cima = ('ferro', 1.0) if ty & {1, 3} else ('cordolo', max(v[2] for v in c if v[1] == 0)) if 0 in ty and k >= 0 and M[k].su else ('', 0)
+                if (k < 0 or basso) and max(a[2] - a[3], b[2] - b[3]) < .6: st, cima = 'nudo', ('', 0)   # gradino basso accanto all'asfalto: solo il fianco
                 if G and G[-1][:2] == [st, cima]: G[-1][2].append(b)
                 else: G.append([st, cima, [a, b]])
             for st, (su_, hs), q in G: tz['m'].append([st, su_, round(hs, 2), [v for a in q for v in a]]); S['facce'] += len(q) - 1

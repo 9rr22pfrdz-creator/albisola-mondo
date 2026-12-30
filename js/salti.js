@@ -44,12 +44,12 @@ function rete(S, a, b, ya, yb, h) {   // paletti e fili: la rete dietro le auto
   S.coll.push({ seg: [...a, ...b], y: Math.min(ya, yb) - 0.4, h: h + 0.4, ya: ya + h, yb: yb + h, hw: 0.06 });
 }
 export function muriSalto(S) {
-  const sa = S.d.tz, l = S.lin, C = { pietra: [l(0x8c8372), TR.pietra], cemento: [l(0xa9a394), TR.consumato] };
+  const sa = S.d.tz, l = S.lin, C = { pietra: [l(0x8c8372), TR.pietra], cemento: [l(0xa9a394), TR.consumato], nudo: [l(0x9a958a), TR.cemento] };
   for (const [st, su, hs, p] of sa.m) {
     const [c, tr] = C[st];
     for (let q = 0; q + 7 < p.length; q += 4) {
       const [ax, az, at, ag, bx, bz, bt, bg] = p.slice(q, q + 8); if (Math.max(at - ag, bt - bg) < 0.12) continue; const F = asse(S, [ax, az], [bx, bz], [ax, az - 1e3]), k = su === 'cordolo' ? hs : 0.12, H = 0.17;
-      const Q = (s, t, y) => F.P(s, t, y); S.trama(tr);
+      const Q = (s, t, y) => F.P(s, t, y); S.trama(tr); if (st === 'nudo') { for (const t of [-0.01, 0.01]) S.quad(Q(0, t, ag - 0.2), Q(F.L, t, bg - 0.2), Q(F.L, t, bt), Q(0, t, at), c); S.trama(0); continue; }
       for (const t of [-H, H]) S.quad(Q(0, t, ag - 0.6), Q(F.L, t, bg - 0.6), Q(F.L, t, bt + k), Q(0, t, at + k), c); S.trama(TR.cemento);
       const T = sc(c, 1.18), h = H + 0.05; S.quad(Q(0, -h, at + k + 0.08), Q(F.L, -h, bt + k + 0.08), Q(F.L, h, bt + k + 0.08), Q(0, h, at + k + 0.08), T); for (const t of [-h, h]) S.quad(Q(0, t, at + k), Q(F.L, t, bt + k), Q(F.L, t, bt + k + 0.08), Q(0, t, at + k + 0.08), T); S.trama(0);
       S.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ag, bg) - 0.5, h: Math.max(at, bt) - Math.min(ag, bg) + 0.5 + k, ya: at + k, yb: bt + k, hw: H });

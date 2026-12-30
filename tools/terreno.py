@@ -6,7 +6,7 @@ tools/rilievo/incongruenze.py): si cerca la correzione piu' liscia che passa per
     python3 tools/terreno.py --rete     dopo corsie.py: le quote del traffico (data/net.json) seguono il terreno corretto
     python3 tools/terreno.py --prova DIR   non scrive niente: salva la correzione in DIR/quote.npy
 Va prima di salti.py; per annullare: ponti, muri, salti e poi questo."""
-import json, math, os, sys
+import json, math, os, re, sys
 import numpy as np, shapely
 from scipy import sparse, ndimage
 from scipy.sparse.linalg import cg
@@ -107,21 +107,38 @@ def campo(Z, parla=print):
     def visto(x, z):   # terreno corretto in punti qualunque, senza guardare oltre i muri
         P = np.column_stack([np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float))]); ix, c, s = pesi(P, X0, Z0, NX, NZ, ok, U); m = (P[:, 0] > X0 + 2 * G) & (P[:, 0] < X0 + (NX - 4) * G) & (P[:, 1] > Z0 + 2 * G) & (P[:, 1] < Z0 + (NZ - 4) * G); return np.where(m & s & np.isfinite(H.ravel()[ix[:, 5]]), base(P) + (c * r.ravel()[ix]).sum(1), np.nan)
     return X0, Z0, r, H, visto
+CLASSE = dict(primary=(9, 4.), secondary=(8, 3.5), tertiary=(7, 3.), unclassified=(5, 2.8), residential=(5, 2.8), service=(3, 1.8), track=(1, 1.5))
+def appoggia(Z, pr, D):
+    """I finti ponti: pezzi di impalcato a filo di terra che build_world.py metteva dove il terreno smussato cadeva sotto l'asfalto. Tenevano fermo il suolo alla quota sbagliata: qui tornano strade.
+    Restano solo quelli attaccati a un ponte vero."""
+    import vie_quote; finto = lambda b: (m := re.search(r'x(\d+)$', str(b['id']))) and int(m[1]) >= 600 and b['hw'] in CLASSE and len(b.get('p') or []) >= 6; asse = lambda b: LineString(list(zip(b['p'][::3], b['p'][2::3]))); R = list(vie_quote.riquadri(Z)); veri = [asse(b) for _, t in R for b in t.get('br', []) if len(b.get('p') or []) >= 6 and not finto(b)]; n = set()
+    for k, t in R:
+        F = [b for b in t.get('br', []) if finto(b) and all(asse(b).distance(v) > 1 for v in veri)]
+        if not F: continue
+        v = pr.setdefault(k, {}); v['br'] = t['br']; v['rd'] = len(t['rd']); t['br'] = [b for b in t['br'] if b not in F]; D[k] = t
+        for b in F:
+            l = asse(b); vic = [r for r in t['rd'][:v['rd']] if len(r[4]) >= 4 and min(Point(r[4][q], r[4][q + 1]).distance(Point(c)) for q in (0, len(r[4]) - 2) for c in (l.coords[0], l.coords[-1])) < .6]; r = max(vic, key=lambda r: r[1], default=None)
+            t['rd'].append([r[0] if r else '', *(r[1:3] if r else CLASSE[b['hw']]), 0, [w for m, w in enumerate(b['p']) if m % 3 != 1]]); n.add(b['id'])
+    print('finti ponti appoggiati a terra:', len(n))
 def rete():   # si puo' rilanciare: riconosce una quota a raso sia dal terreno di prima sia da quello nuovo
-    pr = json.load(open(PRIMA)); f = os.path.join(ROOT, 'data', 'net.json'); net = json.load(open(f)); n = 0; V = {}
+    pr = json.load(open(PRIMA)); f = os.path.join(ROOT, 'data', 'net.json'); net = json.load(open(f)); n = 0; V = {}; FI = []
     for k, v in pr.items():
         t = I.riq(*(-6799 + int(k.split('_')[0]) * 200, -2799 + int(k.split('_')[1]) * 200)); h = np.array(t['h'], float).reshape(81, 81) * .05; o = h.copy()
         for q, y in v.items():
-            if q[0] != 'w': o[int(q) // 81, int(q) % 81] = y * .05
+            if q[0].isdigit(): o[int(q) // 81, int(q) % 81] = y * .05
         V[k] = t, h, o
+        for b in v.get('br', []):
+            if all(b['id'] != c['id'] for c in t['br']): FI.append((LineString(list(zip(b['p'][::3], b['p'][2::3]))), b))
+    TF = STRtree([f[0] for f in FI])
     for e in net['edges']:
         for p in e:
             if not isinstance(p, list) or len(p) < 6 or len(p) % 3: continue
             for m in range(0, len(p) - 2, 3):
                 k = f'{int((p[m] + 6800) // 200)}_{int((p[m + 1] + 2800) // 200)}'
                 if not p[m + 2] or k not in V: continue
+                P = Point(p[m], p[m + 1]); finto = any(FI[u][0].distance(P) < FI[u][1]['w'] / 2 + 1 and abs(p[m + 2] - np.interp(FI[u][0].project(P), [FI[u][0].project(Point(a, b)) for a, b in FI[u][0].coords], FI[u][1]['p'][1::3])) < 1 for u in TF.query(P, predicate='dwithin', distance=6.))
                 t, h, o = V[k]; c = [[(p[m + 1] - t['oz']) / G], [(p[m] - t['ox']) / G]]; a, b = (float(ndimage.map_coordinates(q, c, order=1, mode='nearest')[0]) for q in (h, o))
-                if abs(a - b) > .1 and min(abs(p[m + 2] - a), abs(p[m + 2] - b)) < .6 and abs(p[m + 2] - a) > .05: p[m + 2] = round(a, 2); n += 1
+                if (finto or abs(a - b) > .1 and min(abs(p[m + 2] - a), abs(p[m + 2] - b)) < .6) and abs(p[m + 2] - a) > .05: p[m + 2] = round(a, 2); n += 1
             break
     json.dump(net, open(f, 'w'), separators=(',', ':'), ensure_ascii=False); print('rete: quote allineate', n)
 def main():
@@ -131,14 +148,16 @@ def main():
     for k, v in pr.items():
         t = D[k] = json.load(open(f_(*k.split('_'))))
         for q, y in v.items():
-            if q[0] == 'w': w = t['wl'][int(q[1:])]; w[next(m for m, p in enumerate(w) if isinstance(p, list))] = y
+            if q == 'br': t['br'] = y
+            elif q == 'rd': del t['rd'][y:]
+            elif q[0] == 'w': w = t['wl'][int(q[1:])]; w[next(m for m, p in enumerate(w) if isinstance(p, list))] = y
             else: t['h'][int(q)] = y
         i, j = map(int, k.split('_')); I.T[i, j] = t
     pr = {}
-    if '--prova' in sys.argv: X0, Z0, r, H, visto = campo(ZONE[0]); F, M = vie_quote.nodi(ZONE[0], X0, Z0, H + r, H, visto); r = np.where(np.isfinite(F), F - H, 0); json.dump(M, open(sys.argv[-1] + '/tratti.json', 'w')); np.savez(sys.argv[-1] + '/quote.npz', X0=X0, Z0=Z0, r=r, H=H); return
+    if '--prova' in sys.argv: appoggia(ZONE[0], pr, D); X0, Z0, r, H, visto = campo(ZONE[0]); F, M = vie_quote.nodi(ZONE[0], X0, Z0, H + r, H, visto); r = np.where(np.isfinite(F), F - H, 0); json.dump(M, open(sys.argv[-1] + '/tratti.json', 'w')); np.savez(sys.argv[-1] + '/quote.npz', X0=X0, Z0=Z0, r=r, H=H); return
     if '--togli' not in sys.argv:
         for Z in ZONE:
-            X0, Z0, r, H, visto = campo(Z); NZ, NX = r.shape; F, M = vie_quote.nodi(Z, X0, Z0, H + r, H, visto); r = np.where(np.isfinite(F), F - H, 0); r[abs(r) < .03] = 0; json.dump(M, open(TRATTI, 'w'), separators=(',', ':'))
+            appoggia(Z, pr, D); X0, Z0, r, H, visto = campo(Z); NZ, NX = r.shape; F, M = vie_quote.nodi(Z, X0, Z0, H + r, H, visto); r = np.where(np.isfinite(F), F - H, 0); r[abs(r) < .03] = 0; json.dump(M, open(TRATTI, 'w'), separators=(',', ':'))
             for i in range(int((X0 + 6800) // 200), int((X0 + NX * G + 6800) // 200) + 1):
                 for j in range(int((Z0 + 2800) // 200), int((Z0 + NZ * G + 2800) // 200) + 1):
                     t = I.riq(-6799 + i * 200, -2799 + j * 200)

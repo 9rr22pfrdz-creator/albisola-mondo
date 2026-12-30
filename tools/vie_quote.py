@@ -8,6 +8,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union, substring
 import terreno as T; I = T.I
+PROFILI = os.path.join(T.ROOT, 'data-src', 'vie_profili.json')   # rifatto a ogni giro di terreno.py
 TRAV, MIN, VIA, FASCIA = .06, .8, 28., 4.3   # pendenza di traverso massima; salto minimo di un muro; fin dove da una via si taglia; larghezza della zona di sopra
 def riquadri(Z):
     for i in range(int((Z[0] + 6800) // 200), int((Z[2] + 6800) // 200) + 1):
@@ -29,17 +30,21 @@ def lastre(Z):   # marciapiedi, isole, aiuole e asfalto posati: poligoni
                 except shapely.errors.GEOSException: pass
     return [g for p in P for g in getattr(p, 'geoms', [p]) if g.geom_type == 'Polygon' and g.area > .05]
 class Vie:
-    def __init__(s, Z, quota):   # quota(x, z): terreno di partenza (vettori)
-        s.L, s.w, s.q, s.n = [], [], [], []
-        for _, t in riquadri(Z):
-            for r in t.get('rd', []):
+    def __init__(s, Z, quota):   # quota(x, z): terreno di partenza (vettori), o i profili gia' calcolati da terreno.py (PROFILI)
+        s.L, s.w, s.q, s.n, s.k = [], [], [], [], []; pro = json.load(open(PROFILI)) if quota is None else None
+        for k_, t in riquadri(Z):
+            for n_, r in enumerate(t.get('rd', [])):
                 if len(r[4]) < 4 or 'utostrad' in r[0]: continue
                 l = LineString(list(zip(r[4][::2], r[4][1::2])))
                 if l.length < 1: continue
+                if pro is not None:
+                    y = pro.get(f'{k_} {n_}')
+                    if y: s.L.append(l); s.w.append(r[2]); s.q.append((np.linspace(0, l.length, len(y)), np.array(y))); s.n.append(r[0]); s.k.append(f'{k_} {n_}')
+                    continue
                 k = max(2, round(l.length) + 1); d = np.linspace(0, l.length, k); p = shapely.get_coordinates(shapely.line_interpolate_point(l, d)); y = quota(p[:, 0], p[:, 1])
                 if not np.isfinite(y).all(): continue
                 m = min(12, k - 1); e = np.concatenate([2 * y[0] - y[m:0:-1], y, 2 * y[-1] - y[-2:-m - 2:-1]]); y = ndimage.gaussian_filter1d(e, 3.5)[m:m + k]
-                s.L.append(l); s.w.append(r[2]); s.q.append((d, y)); s.n.append(r[0])
+                s.L.append(l); s.w.append(r[2]); s.q.append((d, y)); s.n.append(r[0]); s.k.append(f'{k_} {n_}')
         s.T = STRtree(s.L)
     def piano(s, x, z, R=9., sopra=None, sotto=None):   # (quota della via piu' vicina, quanto se ne sta fuori) o None
         p = Point(x, z); C = []
@@ -112,7 +117,7 @@ class Tratto:
     def fronte(s): o = s.l.buffer(FASCIA, cap_style='flat').boundary; return s.z.boundary.difference(o.buffer(.35))   # il lato verso il basso: non il retro, non le testate
 def nodi(Z, X0, Z0, H1, H0, visto, parla=print):
     """Quote finali dei nodi: H1 terreno con le misure della carta, H0 quello di partenza. Prima le vie (profilo dell'asse, poca pendenza di traverso), poi le fasce sopra i muri (quota della cima) e i piedi."""
-    q = lambda A: (lambda x, z: ndimage.map_coordinates(A, [(np.asarray(z, float) - Z0) / T.G, (np.asarray(x, float) - X0) / T.G], order=1, mode='nearest')); V = Vie(Z, visto); NZ, NX = H1.shape; H = H1.copy(); FE = [p.buffer(4) for p in T.autostrada(Z)] + [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI]
+    q = lambda A: (lambda x, z: ndimage.map_coordinates(A, [(np.asarray(z, float) - Z0) / T.G, (np.asarray(x, float) - X0) / T.G], order=1, mode='nearest')); V = Vie(Z, visto); json.dump({k: [round(float(v), 2) for v in q[1]] for k, q in zip(V.k, V.q)}, open(PROFILI, 'w'), separators=(',', ':')); NZ, NX = H1.shape; H = H1.copy(); FE = [p.buffer(4) for p in T.autostrada(Z)] + [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI]
     for _, t in riquadri(Z):
         for b in t.get('br', []):
             p = b.get('p') or []
@@ -175,7 +180,10 @@ def storte(Z, N=30):   # il suolo del gioco sulle vie contro il profilo dell'ass
             a, b = l.interpolate(s - .5), l.interpolate(s + .5); nx, nz = -(b.y - a.y), b.x - a.x; c = l.interpolate(s); y = np.interp(s, *q); m = 0
             for t in np.arange(-w, w + .01, w / 3):
                 g = I.alt(c.x + nx * t, c.y + nz * t)
-                if g is not None: m = max(m, abs(g - y) - TRAV * abs(t))
+                if g is None: continue
+                e = abs(g - y) - TRAV * abs(t)
+                if e > .15 and abs(t) > w - 1.2 and (o := V.piano(c.x + nx * t, c.y + nz * t, .01, sopra=g - .6, sotto=g + .6)) and abs(o[0] - y) > .9: continue   # e' l'asfalto dell'altra via, piu' alta o piu' bassa
+                m = max(m, e)
             tot += 1; P.append((m, c.x, c.y, n))
     m = np.array([p[0] for p in P]); print('stazioni', tot, '| storte oltre 15 cm', int((m > .15).sum()), '30 cm', int((m > .3).sum()), '60 cm', int((m > .6).sum()), '1 m', int((m > 1).sum()))
     P.sort(key=lambda p: -p[0]); F = []

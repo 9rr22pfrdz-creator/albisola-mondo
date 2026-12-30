@@ -12,7 +12,8 @@ export function innesta(d) {
   if (no.sw) s.sw = senza(s.sw, no.sw); if (v.sw) s.sw = (s.sw || []).concat(v.sw); if (no.sg) s.sg = senza(s.sg, no.sg); if (v.sg) s.sg = (s.sg || []).concat(v.sg);
   if (no.sdec) s.dec = senza(s.dec, no.sdec); v.nd = no.dec ? new Set(no.dec) : null;
   d.zeb = senza(d.zeb, no.zeb).concat(v.z || []); d.trees = via(d.trees, no.trees, 0.02).concat(v.tr || []);
-  if (no.wl) d.wl = senza(d.wl, no.wl); if (v.wl) d.wl = (d.wl || []).concat(v.wl);
+  if (no.wl) d.wl = senza(d.wl, no.wl); if (v.wl) d.wl = (d.wl || []).concat(v.wl); if (d.tz && d.wl) d.wl = d.wl.filter((w) => !Array.isArray(w[2]) || w[2].length);   // (gt88) muretti passati a tools/muraglie.py
+ 
   d.props = via(d.props, no.props, 0.02).concat(v.pr || []); if (no.cars) { d.cars = via(d.cars, no.cars, 0.02); if (s.cars) s.cars = via(s.cars, no.cars, 0.02); } if (v.cars) s.cars = (s.cars || []).concat(v.cars);
 }
 // le righe di prima portano il numero d'ordine: si tolgono prima che js/suoli.js le rinumeri
@@ -56,12 +57,13 @@ export function* piantaA(t, pv, quota, P, A) {
   t.pvGrid = { G, T };
 }
 // (gt87) bocche dei sottopassi pedonali: dove il terreno sale di colpo sopra l'arco i pezzi di marciapiede posati sul salto chiuderebbero il passaggio. Li toglie da P e A
-export function libera(t, P, A) {
-  const T = (t.tunnels || []).filter((u) => u.ped); if (!T.length) return; let n = 0;
+export function libera(t, P, A, muri = false) {
+  const T = (t.tunnels || []).filter((u) => u.ped); if (!T.length && !muri) return; let n = 0;
+  const ripido = (i) => { if (!muri) return false; const y0 = P[i + 1], y1 = P[i + 4], y2 = P[i + 7], d = Math.max(y0, y1, y2) - Math.min(y0, y1, y2), m = A[i] === 15; if (d < (m ? 1.2 : 0.5)) return false; const ax = P[i + 3] - P[i], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], bz = P[i + 8] - P[i + 2], ay = y1 - y0, by = y2 - y0, nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; return m || Math.abs(ny) < 0.6 * Math.hypot(nx, ny, nz); };   // (gt88) strisce di marciapiede a cavallo di un muro di sostegno
   const punto = (x0, z0, su, giu) => {
     for (const { p, w } of T) for (let k = 0; k + 3 < p.length; k += 3) { const dx = p[k + 3] - p[k], dz = p[k + 5] - p[k + 2], L = Math.hypot(dx, dz) || 1, x = x0 - p[k], z = z0 - p[k + 2], s = (x * dx + z * dz) / L; if (s < -1.5 || s > L + 1.5 || Math.abs(x * dz - z * dx) / L > w / 2 + 1.3) continue; const y = p[k + 1] + (p[k + 4] - p[k + 1]) * Math.min(1, Math.max(0, s / L)); if (su > y + 0.4 && giu < y + 2.6) return true; } return false; };
   const chiude = (i) => { const su = Math.max(P[i + 1], P[i + 4], P[i + 7]), giu = Math.min(P[i + 1], P[i + 4], P[i + 7]); if (su - giu < 0.5) return false; for (const q of [0, 3, 6]) if (punto(P[i + q], P[i + q + 2], su, giu)) return true; return punto((P[i] + P[i + 3] + P[i + 6]) / 3, (P[i + 2] + P[i + 5] + P[i + 8]) / 3, su, giu); };   // solo i pezzi ripidi
-  for (let i = 0; i < P.length; i += 9) { if (chiude(i)) continue; if (n !== i) for (let q = 0; q < 9; q++) { P[n + q] = P[i + q]; A[n + q] = A[i + q]; } n += 9; } P.length = A.length = n;
+  for (let i = 0; i < P.length; i += 9) { if (ripido(i) || T.length && chiude(i)) continue; if (n !== i) for (let q = 0; q < 9; q++) { P[n + q] = P[i + q]; A[n + q] = A[i + q]; } n += 9; } P.length = A.length = n;
 }
 // quanto la pianta rialza il punto (0 fuori)
 export function alzata(t, x, z) {
