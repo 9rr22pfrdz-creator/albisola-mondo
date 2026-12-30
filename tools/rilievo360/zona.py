@@ -6,19 +6,19 @@ GIRO = {'20261227_1[0-2]': -16., '20261227_1[5-6]': -4., '20261229': 4.}   # gra
 PASSI = [('elenco', 'elenco.py'), ('scatti', None), ('tinta', 'tinta.py'), ('punti', 'sfm1.py'), ('coppie', 'sfm2.py'), ('calcolo1', 'sfm3.py'), ('c1', 'esito esito1'), ('terra1', 'sfm1b.py'), ('coppie_b', 'sfm2b.py'), ('calcolo2', 'sfm4.py'), ('c2', 'esito esito4'), ('terra2', 'sfm1c.py'), ('coppie_c', 'sfm2c.py'), ('calcolo3', 'sfm7.py'), ('coppie_d', 'sfm2d.py'),
          ('grafo1', 'sfm9.py prova', 'coppie_d'), ('rifatte1', 'sfm2e.py'), ('grafo2', 'sfm9.py prova', 'coppie_e'), ('rifatte2', 'sfm2f.py'), ('calcolo4', 'sfm10.py'), ('diag2', 'diag2.py esito10'), ('diag3', 'diag3.py esito10 esito7 coppie_f'), ('affida', 'affida.py esito10 coppie_f esito7'),
          ('suolo_a', 'suolo1.py esito10 suolo10', 'affida'), ('suolo_b', 'suolo2.py esito10 suolo10 esito11'), ('suolo_c', 'suolo1.py esito11 suolo11'), ('suolo_d', 'suolo2.py esito11 suolo11 esito12'), ('suolo_e', 'suolo1.py esito12 suolo12'), ('lati', 'schede3.py elenco')]
-def scatti():   # tira fuori solo gli scatti che mancano; gli occhi stanno tutti insieme in occhi/
-    import re, glob
-    P = {v['n']: v['f'] for v in json.load(open('pose.json'))}; os.makedirs(QUI + '/occhi', exist_ok=True); C = []
+def scatti(DD=('.',)):   # tira fuori solo gli scatti che mancano, una lettura sola di ogni video per tutte le zone insieme; gli occhi stanno in occhi/
+    P = {v['n']: v['f'] for v in json.load(open(QUI + '/pose.json'))}; C = []
     for n, f in P.items():
-        L = [k for k in open('l_%s.txt' % n).read().split() if not all(os.path.exists('%s/occhi/%s_%d_%s.jpg' % (QUI, n, o, k)) for o in (0, 1))]
-        if L: open('m_%s.txt' % n, 'w').write(' '.join(L)); C.append([QUI + '/tira', os.environ['VIDEO360'] + '/' + f, 'occhi/' + n, 'm_%s.txt' % n])
-    for i in range(0, len(C), 2):   # due video alla volta
-        for p in [subprocess.Popen(c, stdout=sys.stdout, stderr=subprocess.STDOUT) for c in C[i:i + 2]]:
-            if p.wait(): raise SystemExit('scatti: errore')
+        L = sorted({int(k) for D in DD for k in open('%s/l_%s.txt' % (D, n)).read().split()}); L = [k for k in L if not all(os.path.exists('%s/occhi/%s_%d_%d.jpg' % (QUI, n, o, k)) for o in (0, 1))]
+        if L: open('%s/m_%s.txt' % (QUI, n), 'w').write(' '.join(map(str, L))); C.append((os.path.getsize(os.environ['VIDEO360'] + '/' + f), [QUI + '/tira', os.environ['VIDEO360'] + '/' + f, QUI + '/occhi/' + n, '%s/m_%s.txt' % (QUI, n)]))
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as p: assert not any(p.map(lambda c: subprocess.call(c[1]), sorted(C, reverse=True))), 'scatti: errore'
+def prepara(D):
+    for f in ('occhi', 't', 'pose.json', 'net.json', 'incl.json'):
+        if not os.path.lexists(D + '/' + f): os.symlink('%s/%s' % (QUI, f), D + '/' + f)
+    subprocess.check_call([PY, QUI + '/elenco.py'], cwd=D)
 def zona(D):
     os.chdir(D); os.makedirs('fatti', exist_ok=True); os.makedirs('sfm', exist_ok=True); t0 = time.time()
-    for f in ('occhi', 't', 'pose.json', 'net.json', 'incl.json'):
-        if not os.path.lexists(f): os.symlink('%s/%s' % (QUI, f), f)
     for nome, com, *mod in PASSI:
         if os.path.exists('fatti/' + nome): continue
         a = time.time(); print(time.strftime('%H:%M:%S'), os.path.basename(D), nome, flush=True)
@@ -40,4 +40,5 @@ def zona(D):
 if __name__ == '__main__':
     if sys.argv[1] == '--scatti': scatti()
     else:
-        for D in sys.argv[1:]: zona(os.path.abspath(D))
+        DD = [os.path.abspath(D) for D in sys.argv[1:]]; [prepara(D) for D in DD]; print('scatti', time.strftime('%H:%M:%S'), flush=True); scatti(DD)
+        for D in DD: zona(D)
