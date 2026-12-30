@@ -12,7 +12,7 @@ from shapely.ops import unary_union
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'rilievo')]
 import vie_dritte
 from vie_dritte import Via, pezzi, linee
-ZONA = tuple(float(v) for v in os.environ.get('GT_ZONA', '-420,240,340,1000').split(','))   # GT_ZONA=x0,z0,x1,z1 per lavorare altrove; TMP = os.environ.get('GT_TMP') or '/tmp'
+ZONA = tuple(float(v) for v in os.environ.get('GT_ZONA', '-420,240,340,1000').split(',')); TMP = os.environ.get('GT_TMP') or '/tmp'   # GT_ZONA=x0,z0,x1,z1 per lavorare altrove
 def base():   # piante originali dei palazzi, aree di strada della carta e ricalco di prima; in cache
     f = os.path.join(TMP, 'vie_base_%d_%s.pkl' % (os.getuid(), '_'.join('%d' % v for v in ZONA)))
     if os.path.exists(f): return pickle.load(open(f, 'rb'))

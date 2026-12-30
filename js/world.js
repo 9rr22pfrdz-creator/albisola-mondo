@@ -485,7 +485,7 @@ function viaDi(u, tubo) {
     const a = Math.max(0, k - 1), b = Math.min(n - 2, k); let x = (X[a + 1] - X[a]) / L[a] + (X[b + 1] - X[b]) / L[b], z = (Z[a + 1] - Z[a]) / L[a] + (Z[b + 1] - Z[b]) / L[b]; const l = Math.hypot(x, z) || 1; TX.push(x / l); TZ.push(z / l);
     const ga = (Y[a + 1] - Y[a]) / L[a], gb = (Y[b + 1] - Y[b]) / L[b]; M.push(a === b ? ga : (ga * L[b] + gb * L[a]) / (L[a] + L[b]));   // pendenza nel vertice: parabola per i tre punti
   }
-  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, proibito: !tubo && /^(rail|motorway|trunk)/.test(u.hw || ''), r: { d: 0, y: 0, w: 0, e: 0 } };
+  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), mr: u.mr || null, E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, proibito: !tubo && /^(rail|motorway|trunk)/.test(u.hw || ''), r: { d: 0, y: 0, w: 0, e: 0 } };
 }
 // quota dell'impalcato v in (x, z) → v.r: distanza dall'asse, quota, peso (1 dentro, sfuma a 0 oltre i capi); false se non ci si sta sopra
 function sullaVia(v, K, x, z) {
@@ -499,6 +499,7 @@ function sullaVia(v, K, x, z) {
       const f = a / (a + b || 1), g = 1 - f, l = L[k];
       y = Y[k] * g * g * (1 + 2 * f) + Y[k + 1] * f * f * (3 - 2 * f) + l * f * g * (M[k] * g - M[k + 1] * f);
     }
+    if (v.mr) { const c = ax * uz - az * ux, o = c > 0 ? c - v.mr[0] : -c - v.mr[1]; if (o > 0) y += v.mr[2] * Math.min(1, o / 0.08); }   // (gt85) marciapiedi rialzati sul ponte
     R.d = d; R.y = y + SOPRA; R.w = w; R.e = e;
   }
   return R.d < 1e8;
@@ -726,12 +727,12 @@ export class World {
     if (t.piani) yield* solaiGrid(t, G, R, N, cs);
     // passerelle dove vanno i passanti (br.cm): l'impalcato è pavimento, sfumato sui bordi come nella mappa
     for (const br of t.bridges) {
-      if (!br.cm) continue; yield; const p = br.p, hw = br.w / 2 + 0.3;
+      if (!br.cm && !br.mr) continue; yield; const p = br.p, hw = br.w / 2 + 0.3, mr = br.mr;
       for (let k = 0; k + 5 < p.length; k += 3) {
         const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, m = hw + 1.2;
         const i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - m - t.ox) / cs)), i1 = Math.min(N - 1, Math.floor((Math.max(ax, ax + dx) + m - t.ox) / cs)), j0 = Math.max(0, Math.floor((Math.min(az, az + dz) - m - t.oz) / cs)), j1 = Math.min(N - 1, Math.floor((Math.max(az, az + dz) + m - t.oz) / cs));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-          const x = t.ox + (i + 0.5) * cs - ax, z = t.oz + (j + 0.5) * cs - az, u = Math.max(0, Math.min(1, (x * dx + z * dz) / L2)), v = 255 * Math.min(1, 0.5 + (hw - Math.hypot(x - dx * u, z - dz * u)) / 2.4);
+          const x = t.ox + (i + 0.5) * cs - ax, z = t.oz + (j + 0.5) * cs - az, u = Math.max(0, Math.min(1, (x * dx + z * dz) / L2)), d = Math.hypot(x - dx * u, z - dz * u), v = 255 * Math.min(1, 0.5 + (mr ? Math.min(hw - 0.3 - d, d - Math.min(mr[0], mr[1])) : hw - d) / 2.4);
           if (v > G[j * N + i]) G[j * N + i] = v;
         }
       }
@@ -1683,6 +1684,7 @@ export class World {
   *buildBridges(t, d, group) {
     const P = [];
     for (const br of d.br) {
+      if (br.mano) continue;   // (gt85) lo disegna js/ponti.js
       yield; const p = br.p; const hw = br.w / 2 + (br.hw === 'rail' ? 0.6 : 0.8);
       for (let k = 0; k + 5 < p.length; k += 3) {
         const ax = p[k], ay = p[k + 1], az = p[k + 2], bx = p[k + 3], by = p[k + 4], bz = p[k + 5];
@@ -1740,13 +1742,14 @@ export class World {
         t.coll.push({ c: [cx, cz, s * 1.2], y1: top });
       }
     }
-    if (!P.length) return;
+    if (P.length) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#8f8c86', side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; group.add(m);
+    }
     yield; // asfalto sull'impalcato: stessa texture del terreno, coordinate dal mondo (nessuno stacco salendo sul ponte)
     const A = [], AU = [];
     for (const br of d.br) {
-      if (br.hw === 'rail') continue;
+      if (br.hw === 'rail' || br.mano && br.cm) continue;
       const p = br.p, hw = br.w / 2;
       for (let k = 0; k + 5 < p.length; k += 3) {
         const ax = p[k], ay = p[k + 1] + 0.03, az = p[k + 2], bx = p[k + 3], by = p[k + 4] + 0.03, bz = p[k + 5]; const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < .05) continue; const nx = -dz / L * hw, nz = dx / L * hw;
