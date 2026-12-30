@@ -125,10 +125,10 @@ def applica(Q, VIE, ALTRO, casa=None):
     for z in ALTRO.get('strisce', []): Z.append(z)
     for a, b, w in ALTRO.get('denti', []): dentello(a, b, w, R)
     for s in ALTRO.get('segni', []): SG.append(list(s))
-    mar = {k: v for k, v in P.items() if k[0] == 'M'}
+    mar = {k: unary_union(v) for k, v in P.items() if k[0] == 'M'}
     for z in sci:
         for k, g in mar.items():
-            y = unary_union(g).intersection(z)
+            y = g.intersection(z)
             if y.area > .1: P.setdefault(('R', k[1], 0), []).append(y.buffer(.03))
     # via il vecchio dal dominio
     from shapely.prepared import prep
