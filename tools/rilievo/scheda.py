@@ -11,13 +11,13 @@ import muri
 CASE = json.load(open(os.path.join(os.path.dirname(Q), 'rilievo360', 'case_zona.json')))
 def auto(p):   # altezze di partenza, se la scheda non le dice: le viste sono spesso dilatate, la carta no (misurato su 118 palazzi: gronda = 0,955 volte l'altezza del gioco, piani da 3,15 m)
     c = {**p['lati'][0], **p.get('comune', {})}; r, y0, y1 = CASE[p['id']]; g = c.get('gronda') or round(.955 * (y1 - y0), 1); n = c.get('piani') or 1
-    return {'gronda': g, 'terra': g if n < 2 else round(min(5.5, max(2.6, g - 3.15 * (n - 1))), 1)}
+    return {**({} if c.get('gronda') else {'auto': 1}), 'gronda': g, 'terra': g if n < 2 else round(min(5.5, max(2.6, g - 3.15 * (n - 1))), 1)}
 def altre():   # palazzi fuori dalla prima zona: contorno e quote direttamente dai riquadri
     for i in range(24, 40):
         for j in range(4, 20):
             p = os.path.join(os.path.dirname(Q), '..', 'data', 't', f'{i}_{j}.json')
             if os.path.exists(p):
-                for b in json.load(open(p))['b']: CASE.setdefault(b['id'], [b['r'], b['y0'], b['y1']])
+                for b in json.load(open(p))['b']: CASE.setdefault(b['id'], [b['r'], b['y0'], b.get('fa', {}).get('o', {}).get('y1', b['y1'])])
 if any(not a.startswith('-') and a.rsplit('_', 1)[0] not in CASE for a in sys.argv[1:-1]): altre()
 bgr = lambda c: (c & 255, (c >> 8) & 255, (c >> 16) & 255)
 def disegna(nome, cart):

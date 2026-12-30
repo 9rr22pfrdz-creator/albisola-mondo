@@ -39,6 +39,7 @@ i metri letti dove comincia e dove finisce la facciata: qui si riporta tutto all
                                        meta' casa, pergolato): s0, s1 sul lato; da quanti a quanti metri dentro dal filo della facciata; quota della loro gronda dalla stessa base di "gronda"; tetto: piano, falde,
                                        capanna (timpano verso il lato), pergola (solo pali e travi) o vetro (veranda); tinta del muro (dei pali), tinta della gronda; aperture sul fronte: centro, larghezza,
                                        davanzale (0 = porta) e altezza dal piano del corpo, tinta del serramento
+  "zero": 1,                           terra, gronda e sopra contate dalla base del palazzo nel gioco (fogli di tools/rilievo360/schede_casa.py) e non dal suolo davanti al lato; "auto": 1 = altezze prese dalla carta
   "luogo": 1,                          solo se deve vincere su un luogo simbolo (js/luoghi*.js), che altrimenti comanda
   "certo": 0.9, "nota": "" }
 Lettere: . muro | f F finestra e portafinestra con tapparella | p P con persiane | v V di solo vetro | b bagno | s scale, continua | l veranda | g lamelle |
@@ -306,9 +307,12 @@ def portico(b, l):   # la pianta del piano terra dietro ai pilastri: ci si cammi
     from shapely.geometry import Polygon; from shapely.ops import unary_union; via, pil, h = [], [], 0
     for q, v in P.items():
         (ax, az), (bx, bz) = R[q], R[(q + 1) % n]; L = ((bx - ax) ** 2 + (bz - az) ** 2) ** .5; u = ((bx - ax) / L, (bz - az) / L); o = (u[1], -u[0]) if ar > 0 else (-u[1], u[0]); K = lambda s, t: (ax + u[0] * s + o[0] * t, az + u[1] * s + o[1] * t)
-        x = next(x for x in v['x'] if x[0] == 'pannello' and x[1] < 50 and len(x) > 7); d = x[7] / 100; c = x[8] if len(x) > 8 else [-1, -1]; h = x[2] / 100; e = [.4 if k >= 0 else 0 for k in c]; via.append(Polygon([K(-e[0], .4), K(L + e[1], .4), K(L + e[1], -d), K(-e[0], -d)]))
+        x = next((x for x in v['x'] if x[0] == 'pannello' and x[1] < 50 and len(x) > 7 and x[7] > 60), None)
+        if not x: continue   # pilastri senza rientro: resta un muro pieno
+        d = x[7] / 100; c = x[8] if len(x) > 8 else [-1, -1]; h = x[2] / 100; e = [.4 if k >= 0 else 0 for k in c]; s0, s1 = -e[0] if x[3] < 60 else x[3] / 100, L + e[1] if x[4] > L * 100 - 60 else x[4] / 100; via.append(Polygon([K(s0, .4), K(s1, .4), K(s1, -d), K(s0, -d)]))
         for y in v['x']:
             if y[0] == 'pilastri': s, w = y[2] / 100, y[3] / 200; pil.append([round(k, 2) for t in ((-w, 0), (w, 0), (w, -2 * w), (-w, -2 * w)) for k in K(s + t[0], t[1])])
+    if not via: return None
     g = Polygon(R).buffer(0).difference(unary_union(via)); g = max(getattr(g, 'geoms', [g]), key=lambda k: k.area)
     return {'r': [round(k, 2) for p in list(g.exterior.coords)[:-1] for k in p], 'h': round(h, 2), 'p': pil}
 
@@ -366,9 +370,14 @@ def palazzo(b, d, S, luoghi):
     def muro(s):
         m, g = s.get('muro') or ['crema', 0], s.get('base'); c = tinta(s, m[0], intonaco); c = intonaco(0xf0e2bc) if c < 0 else c; g = [tinta(s, g[0], intonaco), g[1]] if g else [scala(c, 0.94), 0]; return [c, m[1], g[0] if g[0] >= 0 else scala(c, 0.94), g[1], min(3, max(0, s.get('sporco', 1)))]
     cor, fas = lambda s: max(0, tinta(s, s.get('cornici'), intonaco)), lambda s: 0 if not s.get('fasce') else 0xdcd4c2 if s['fasce'] in (1, '1') else max(0, tinta(s, s['fasce'], intonaco))
-    sot = lambda s: max(0, tinta(s, s.get('sotto'), intonaco)); M, K, F, V = muro(s0), cor(s0), fas(s0), sot(s0); l = {}
+    sot = lambda s: max(0, tinta(s, s.get('sotto'), intonaco)); M, K, F, V = muro(s0), cor(s0), fas(s0), sot(s0); l = {}; T0 = s0['terra']; r = b['r']; n = len(r) // 2; q = s0['q'][0] if isinstance(s0['q'], list) else s0['q']
+    if any(s.get('auto') or s.get('zero') for s in S) and q < n and not b.get('pz'):   # altezze prese dalla carta o lette sul foglio del palazzo (zero): contano dalla base del palazzo, qui servono dal suolo del lato di riferimento (vie in salita)
+        z = (q + 1) % n; d0 = max(0, (terreno(d, r[q * 2], r[q * 2 + 1]) + terreno(d, r[z * 2], r[z * 2 + 1])) / 2 - b['y0'])
+        S = [dict(s, gronda=round(max(2.2, (s.get('gronda') or s['terra'] + 3.15 * (piani - 1)) - d0), 2), **({'sopra': [[*e[:4], e[4] - d0, *e[5:]] for e in s['sopra']]} if s.get('sopra') else {})) if s.get('auto') or s.get('zero') else s for s in S]; s_ = S[0]
+        if s0.get('zero') and not s0.get('auto'): T0 = round(max(2.2, s0['terra'] - d0), 2)
+        elif s0.get('auto'): g_ = s_['gronda']; T0 = round(max(2.2, g_) if piani < 2 else min(5.5, max(2.4, g_ - 3.15 * (piani - 1))), 2)
     for s in S:
-        for q, o in lati(s, b, s0['terra']).items():
+        for q, o in lati(s, b, T0).items():
             if q in l: avviso(s, 'lato', q, 'già scritto da un\'altra scheda'); continue
             if muro(s) != M: o['m'] = muro(s)
             if cor(s) != K: o['k'] = cor(s)
@@ -377,7 +386,7 @@ def palazzo(b, d, S, luoghi):
             l[q] = o
     if not l: return False
     r, n, q = b['r'], len(b['r']) // 2, next(iter(l)); rif, z = q, (q + 1) % n; suolo = max(b['y0'], (terreno(d, r[q * 2], r[q * 2 + 1]) + terreno(d, r[z * 2], r[z * 2 + 1])) / 2) if not b.get('pz') else b['y0']
-    o = {k: b.get(k) for k in ('c', 'g', 's', 'u', 'sd', 'gm')}; terra = s0['terra']; fh = (b['y1'] - suolo - terra) / (piani - 1) if piani > 1 else 3
+    o = {k: b.get(k) for k in ('c', 'g', 's', 'u', 'sd', 'gm')}; terra = T0; fh = (b['y1'] - suolo - terra) / (piani - 1) if piani > 1 else 3
     gr = sorted(s['gronda'] for s in S if s.get('gronda')); gr = gr[len(gr) // 2] if gr else 0; gr = gr if gr and (piani < 2 or 2.65 <= (gr - terra) / (piani - 1) <= 4.3) else 0
     par = 0.7 if gr and any((s['tetto'] if isinstance(s['tetto'], list) else [s['tetto']])[0] == 'piano' and not (isinstance(s['tetto'], list) and len(s['tetto']) > 1 and s['tetto'][1]) for s in [next((s for s in S if s.get('tetto')), {'tetto': ['']})]) else 0; gr -= par   # tetto piano col parapetto: la cima misurata è la sua, il solaio sta sotto
     if gr and abs(suolo + gr - b['y1']) > (.02 if par else .25) or not gr and not 2.7 <= fh <= 3.6:
