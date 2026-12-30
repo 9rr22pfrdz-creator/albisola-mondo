@@ -210,6 +210,8 @@ def principale(togli=False):
         for r in d['rd']: vie.append(LineString(list(zip(r[4][::2], r[4][1::2]))))
     S, alti, OUT, cord, quota, H = prepara(Q, case, vie); sal = alti.buffer(-.04); ps = prep(sal); Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in ([l] if not ps.intersects(l) or l.intersection(sal).length > .75 * l.length else tratti(l.difference(sal)))]; reg = Q.reg; r1 = reg.buffer(.4); tot = dict(); rp = prep(reg); ins = lambda L: [e for d in DD.values() for e in d.get(L) or [] if rp.contains(Point(e[0], e[1]))]
     PR, TR = arreda(Q, K, SP, ALTI, ins('props'), ins('trees'), vie, alti, unary_union([g for k, g in S if k[0] == 'A']).difference(unary_union(case)), [c for d in DD.values() for c in d.get('ca') or []])
+    # dove c'è una riga o un'auto in sosta si passa: lì sotto è asfalto anche se il fondo di prima era prato
+    asf = unary_union([l for _, _, _, l in Q.righe] + [LineString([(x - 1.7 * math.sin(a), z - 1.7 * math.cos(a)), (x + 1.7 * math.sin(a), z + 1.7 * math.cos(a))]).buffer(.9) for x, z, a, *_ in Q.auto]).buffer(2).buffer(-1.6).difference(unary_union([alti, *case]))
     for k in sorted(tocca):
         d = DD[k]; d.pop('pv', None); ox, oz = d['ox'], d['oz']; B = box(ox, oz, ox + T, oz + T); su = d.get('su') or {}; pv = dict(a=[], k=[], dec=[], sg=[], z=[], tr=[], pr=[], cars=[], wl=[]); qui = lambda x, z: ox <= x < ox + T and oz <= z < oz + T
         for m, an, h, g in OUT:
@@ -261,7 +263,7 @@ def principale(togli=False):
         a0, so = leggi(k); N = TPX * 4; f = lambda g: [np.round(((np.array(r.coords) - (ox, oz)) * N / T - .5) * 16).astype(np.int32) for p in pezzi(g) for r in [p.exterior, *p.interiors]]
         def m_(g): a = np.zeros((N, N), np.uint8); L = f(g); L and cv2.fillPoly(a, L, 1, cv2.LINE_8, 4); return a.astype(bool)
         gr = m_(reg.intersection(B)); al = m_(alti.buffer(-.4).union(unary_union([g for q, g in S if q[0] == 'F']))); up = lambda c: cv2.resize(a0[..., c], (N, N), interpolation=cv2.INTER_LINEAR) >= 128; A, P = up(0), up(1); cor = d['su'] and False
-        A1 = np.where(gr, (A | P) & ~al, A); P1 = np.where(gr, al, P); new = a0.copy()
+        A1 = np.where(gr, (A | P | m_(asf.intersection(B))) & ~al, A); P1 = np.where(gr, al, P); new = a0.copy()
         for c, m in ((0, A1), (1, P1)):
             u = m.astype(np.uint8); dd = np.where(m, cv2.distanceTransform(u, cv2.DIST_L2, 5) - .5, .5 - cv2.distanceTransform(1 - u, cv2.DIST_L2, 5)) * T / N; v = np.clip(128 + dd.reshape(TPX, 4, TPX, 4).mean((1, 3)) * 127 / SDR, 0, 255).round().astype(np.uint8)
             z = cv2.dilate(gr.astype(np.uint8), np.ones((13, 13), np.uint8)).reshape(TPX, 4, TPX, 4).max((1, 3)) > 0; new[..., c] = np.where(z, v, a0[..., c])

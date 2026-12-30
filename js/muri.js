@@ -218,11 +218,12 @@ export function fraLesene(plan, M) {
 }
 const ferro = (c) => { if (c < 0) return 0; const a = cl(c); let k = 0, m = 9; FERRO.forEach((b, i) => { const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (d < m) { m = d; k = i; } }); return k; };
 const t555 = (c) => cl(c).reduce((n, v, i) => n + Math.round(Math.sqrt(v) * 31) * 32 ** i, 0);
+const FINI = 45, _o = new THREE.Vector3(), _c = new THREE.Vector3();   // metri dal bordo del gruppo di palazzi entro cui si disegnano i rilievi fini
 const PANNA = 0xd8d3c8, NIENTE = { c: -50, w: 0, t: '', h: 0, h2: 0, k: -1, y: 0, cel: 0 };
 
 // la mesh di un riquadro
 export class Muri {
-  constructor() { this.p = []; this.n = []; this.a = []; this.c = []; this.i = []; this.lati = 0; }
+  constructor() { this.p = []; this.n = []; this.a = []; this.c = []; this.i = []; this.fini = []; this.lati = 0; }   // fini: i triangoli che si vedono solo da vicino (fianchi dei rilievi, telai, montanti)
   v(F, s, t, y, n, c, w, T) { this.p.push(F.xa + F.ux * s + F.ox * t, F.Yf + y, F.za + F.uz * s + F.oz * t); this.n.push(...n); this.a.push(s * 100, y * 100, c * 100, w * 100, ...T.B, ...T.C, ...T.D); this.c.push(...T.k); }
   // un pezzo di muro da s0 a s1 e da y0 a y1, coi vertici in più degli altri pezzi sul bordo in comune (niente fessure). T: { B, C, D: attributi, k: quattro tinte }
   pezzo(F, s0, s1, y0, y1, sotto, sopra, c, w, T, t = 0) {
@@ -232,11 +233,13 @@ export class Muri {
   }
   // lesene e marcapiani: davanti, sopra, sotto, fianchi
   listello(F, s0, s1, y0, y1, d, col, T0, vetro = 0) {
-    const T = { B: T0.B, C: [vetro, 0, 0, 0], D: [0, 0, T0.D[2], 1], k: [...cl(col), ...T0.k.slice(3)] }, u = [F.ux, 0, F.uz]; this.pezzo(F, s0, s1, y0, y1, [], [], 0, 0, T, d);
+    const T = { B: T0.B, C: [vetro, 0, 0, 0], D: [0, 0, T0.D[2], 1], k: [...cl(col), ...T0.k.slice(3)] }, u = [F.ux, 0, F.uz], I = this.i; if (Math.min(s1 - s0, y1 - y0) < 0.13) this.i = this.fini; this.pezzo(F, s0, s1, y0, y1, [], [], 0, 0, T, d); this.i = d > 0.3 ? I : this.fini;   // spalle e verande sporgono davvero: i fianchi restano sempre
+   
     for (const [n, L] of [[[0, 1, 0], [[s0, 0, y1], [s1, 0, y1], [s1, d, y1], [s0, d, y1]]], [[0, -1, 0], [[s0, 0, y0], [s1, 0, y0], [s1, d, y0], [s0, d, y0]]], [[-u[0], 0, -u[2]], [[s0, 0, y0], [s0, d, y0], [s0, d, y1], [s0, 0, y1]]], [u, [[s1, 0, y0], [s1, d, y0], [s1, d, y1], [s1, 0, y1]]]]) {
       const o = this.p.length / 3, q = o * 3, p = this.p; for (const [s, t, y] of L) this.v(F, s, t, y, n, 0, 0, T); const a = [p[q + 3] - p[q], p[q + 4] - p[q + 1], p[q + 5] - p[q + 2]], b = [p[q + 6] - p[q], p[q + 7] - p[q + 1], p[q + 8] - p[q + 2]];
       if ((a[1] * b[2] - a[2] * b[1]) * n[0] + (a[2] * b[0] - a[0] * b[2]) * n[1] + (a[0] * b[1] - a[1] * b[0]) * n[2] > 0) this.i.push(o, o + 1, o + 2, o, o + 2, o + 3); else this.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
     }
+    this.i = I;
   }
   // F: { xa, za, ux, uz, ox, oz, L, q, swap, ybot, yt, y1, sd, gd }
   lato(M, F) {
@@ -303,8 +306,9 @@ export class Muri {
     for (let i = 0, o = 0; i < v; i++) { for (let e = 0; e < 3; e++) N[i * 4 + e] = Math.round(this.n[i * 3 + e] * 127); for (let k = 0; k < 4; k++) for (let e = 0; e < 4; e++) A[k][i * 4 + e] = Math.round(this.a[o++]); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', stretto(N)); ['mA', 'mB', 'mC', 'mD'].forEach((n, k) => g.setAttribute(n, new THREE.BufferAttribute(A[k], 4)));
     ['cwall', 'cgf', 'csh', 'csign'].forEach((n, k) => { const c = new Uint8Array(v * 4); for (let i = 0; i < v; i++) for (let e = 0; e < 3; e++) c[i * 4 + e] = Math.min(255, Math.round(this.c[i * 12 + k * 3 + e] * 255)); g.setAttribute(n, stretto(c)); });
-    g.setIndex(new THREE.BufferAttribute(v < 65536 ? new Uint16Array(this.i) : new Uint32Array(this.i), 1)); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.name = 'muri'; m.castShadow = m.receiveShadow = true; return m;
+    const n0 = this.i.length, tutti = n0 + this.fini.length, ind = new (v < 65536 ? Uint16Array : Uint32Array)(tutti); ind.set(this.i); ind.set(this.fini, n0); g.setIndex(new THREE.BufferAttribute(ind, 1)); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat), S = g.boundingSphere; m.name = 'muri'; m.castShadow = m.receiveShadow = true;
+    m.onBeforeShadow = () => g.setDrawRange(0, n0); m.onBeforeRender = (r, s, c) => g.setDrawRange(0, _o.setFromMatrixPosition(c.matrixWorld).distanceTo(_c.copy(S.center).applyMatrix4(m.matrixWorld)) < S.radius + FINI ? tutti : n0); return m;   // rilievi di pochi centimetri: niente ombra, e da lontano niente fianchi
   }
 }
 

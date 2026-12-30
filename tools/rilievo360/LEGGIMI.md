@@ -68,3 +68,5 @@ Chi legge le facciate (prova su 13 lati): Opus e Sonnet contano uguale piani e c
 | Tetti rossi che nel gioco erano grigi | L'ortofoto sbaglia fra rosso e grigio: tinta del manto nella scheda (quinta voce di `tetto`) |
 | Vetrine che sparivano a caso | Un ciclo su numeri non interi si fermava per arrotondamento: contare sempre con un margine |
 | Agenti che chiedono il permesso a ogni foto sul Mac | Le letture dalla cartella di lavoro non chiedono niente in modalità automatica; con «accetta modifiche» chiedono tutte |
+| Righe di parcheggio e auto sul prato | Il fondo di prima era erba: `tools/pianta.py` mette asfalto sotto ogni riga e ogni auto ricalcata. Prima di pubblicare guardare la zona anche **dall'alto**, a riquadri da 60 m: ad altezza d'uomo non si vedono |
+| Zona copiata più pesante della vecchia (il doppio delle auto in sosta, arredo vero) | Le auto coperte dai palazzi non si disegnano più, una per una (`quante` in `js/sosta.js`), e i rilievi di pochi centimetri dei muri solo da vicino. Misurare col taglio di `js/vista.js` acceso (`VISTA.disegna()`), non con `renderer.render`: i numeri senza taglio sono il doppio del vero |
