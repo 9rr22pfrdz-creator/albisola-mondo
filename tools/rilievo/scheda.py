@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Controllo e disegno di una scheda di facciata, da confrontare con la vista raddrizzata.
 Uso: scheda.py ID_LATO [ID_LATO ...] CARTELLA     legge CARTELLA/f_ID_LATO.json, dice che cosa non torna e disegna CARTELLA/ID_LATO.png (stessi metri e stesso verso della vista).
+     scheda.py --casa FILE.json CARTELLA    FILE = [{"id":…, "comune":{piani, terra, gronda, muro, scuri…}, "tetto":[…], "lati":[{"q":[2], "col":…}, …]}, …]: apre in schede per lato, le controlla e
+                                            disegna un foglio solo per palazzo, CARTELLA/ID.png. Quello che sta in un lato vince su «comune»; «copia»: q di un lato gia' scritto da cui prendere il resto.
      scheda.py --unisci CARTELLA USCITA.json      tutte le schede in un elenco solo, per tools/muri.py"""
 import glob, json, os, sys
 import cv2, numpy as np
@@ -59,6 +61,25 @@ def disegna(nome, cart):
     cv2.imwrite(f'{cart}/{nome}.png', I); print(nome, 'disegnata', f"{L:.1f} x {H:.1f} m, {s['piani']} piani da {fh:.2f}")
 if __name__ == '__main__':
     A = sys.argv[1:]
-    if A[0] == '--unisci': S = [json.load(open(f)) for f in sorted(glob.glob(A[1] + '/f_*.json'))]; V = [s for s in S if s.get('certo') and 'piani' in s]; json.dump(V, open(A[2], 'w'), ensure_ascii=False, separators=(',', ':')); print(len(V), 'schede su', len(S))
+    if A[0] == '--casa':
+        P = json.load(open(A[1])); C = A[2]; os.makedirs(C, exist_ok=True); P = P if isinstance(P, list) else [P]
+        if any(p['id'] not in CASE for p in P): altre()
+        for p in P:
+            [os.remove(f) for f in glob.glob(f"{C}/f_{p['id']}_[0-9]*.json")]; F = {}; I = []
+            if p['id'] not in CASE: print('SCONOSCIUTO', p['id']); continue
+            for k, l in enumerate(p['lati']):
+                q = l['q'] if isinstance(l['q'], list) else [l['q']]; s = {**p.get('comune', {}), **(F.get(l.get('copia'), {})), **l, 'id': p['id'], 'q': q}; s.pop('copia', None); s.setdefault('certo', .8); F[q[0]] = {a: v for a, v in s.items() if a != 'tetto'}
+                if k == 0 and p.get('tetto'): s['tetto'] = p['tetto']
+                n = f"{p['id']}_{q[0]}"; json.dump(s, open(f'{C}/f_{n}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+                try: disegna(n, C)
+                except Exception as e: print('ERRORE', n, type(e).__name__, e); continue
+                if os.path.exists(f'{C}/{n}.png'): i = cv2.imread(f'{C}/{n}.png'); os.remove(f'{C}/{n}.png'); i = cv2.copyMakeBorder(i, 22, 0, 4, 8, cv2.BORDER_CONSTANT, value=(255, 255, 255)); cv2.putText(i, 'lato %s' % q, (8, 16), 0, .5, (0, 0, 200), 1); I.append(i)
+            R = []; r = []; w = 0
+            for i in I:
+                if r and w + i.shape[1] > 1900: R.append(r); r = []; w = 0
+                r.append(i); w += i.shape[1]
+            if r: R.append(r)
+            if R: O = [np.hstack([cv2.copyMakeBorder(i, max(j.shape[0] for j in r) - i.shape[0], 0, 0, 0, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for i in r]) for r in R]; W = max(o.shape[1] for o in O); o = np.vstack([cv2.copyMakeBorder(o, 0, 0, 0, W - o.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for o in O]); k = min(1, 1500 / max(o.shape)); cv2.imwrite(f"{C}/{p['id']}.png", cv2.resize(o, None, fx=k, fy=k, interpolation=cv2.INTER_AREA))
+    elif A[0] == '--unisci': S = [json.load(open(f)) for f in sorted(glob.glob(A[1] + '/f_*.json'))]; V = [s for s in S if s.get('certo') and 'piani' in s]; json.dump(V, open(A[2], 'w'), ensure_ascii=False, separators=(',', ':')); print(len(V), 'schede su', len(S))
     else:
         for n in A[:-1]: disegna(n, A[-1])
