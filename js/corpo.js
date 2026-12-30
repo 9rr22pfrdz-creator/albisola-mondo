@@ -6,8 +6,8 @@
 // se è cambiato di forma si rifà tutto il corpo, a tappe. L'immagine è la stessa: ogni vertice porta con sé dov'era nel suo pezzo (attributo suo),
 // perché polvere, crepe e prismi dei fanali si disegnano su quello (js/models.js).
 import * as THREE from 'three';
-import { FACCE } from './models.js?v=gt83';
-import { quota, speso } from './lavori.js?v=gt83';
+import { FACCE } from './models.js?v=gt84';
+import { quota, speso } from './lavori.js?v=gt84';
 
 const FERMO = 36, QUIETO = 40, TAPPA = 2500;   // fotogrammi senza muoversi prima di rientrare, e senza cambiamenti prima di rifare il corpo
 const VIVI = new Set();   // riferimenti deboli: un'auto buttata via se ne va da sola

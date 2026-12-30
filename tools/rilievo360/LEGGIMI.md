@@ -109,3 +109,16 @@ Divisa in 7 settori, un agente ciascuno (circa 200 mila gettoni e 35-40 minuti l
 | Fasce grigie di traverso che sembrano un errore | Guardare la foto prima di togliere: in piazza Papa Giulio sono lastre vere nel porfido |
 
 Traffico, in tutta la zona: da 156 punti di contatto (gt82) a 22, quasi tutti di pochi centimetri. Con le strade a sezioni il centraggio automatico basta quasi ovunque: a mano sono serviti circa 20 tratti.
+
+### Correzioni dopo la prova (gt84)
+La gt83 è stata approvata come metodo da ripetere sul resto della mappa. Errori rimasti e regole per non rifarli:
+
+| Problema | Soluzione |
+|---|---|
+| Due auto in doppia fila in mezzo alla strada | Erano davvero così il giorno delle foto. Le soste irregolari non si copiano: si scrive solo la sosta che ha un posto disegnato o un cordolo. Nel caso trovato la fila l'aveva aggiunta un secondo file sopra la via di un altro: una fila sta nel file che possiede la via |
+| Uno stallo isolato in testa a una fila doppia | Le due file di un'isola di parcheggio cominciano e finiscono insieme, anche se quel giorno c'era un'auto in più |
+| Auto ferme nelle corsie fuori dalle zone rilevate | `tools/soste.py`, dopo `corsie.py`: 9 in tutta la mappa, quasi tutte in autostrada (auto in marcia riprese dall'alto) |
+| Controllo prima di pubblicare | `tools/rilievo/controlla_sosta.py`: guarda ogni auto rispetto ai posti e alle altre auto. Le segnalazioni nei cortili e nei piazzali senza righe si guardano dall'alto: di solito sono auto accostate a un muro |
+| Edificio piccolo e particolare reso come una scatola | Il formato delle schede non sa dire gronde di tre metri, saette, vani rientrati, terrazzini. Questi si fanno a mano subito, misurandoli |
+
+**Edificio a mano, misurato:** si scrive un modello a fil di ferro con poche misure (muri, gronda, colmo, sporto, archi), lo si proietta su 6-8 scatti attorno e si correggono le misure finché le linee cadono sugli spigoli in tutte le foto. Le foto danno le proporzioni, la carta dà il posto; se la pianta della carta è più grande dei muri di solito comprende terrazzini e rampe. I particolari si leggono dalle viste raddrizzate. Poi: funzione in `js/luoghi_*.js`, via le sue schede da `facciate.json`, `stile` può correggere la pianta (`b.r`), rampe e gradini si calpestano con `S.mondo.addRamp`.

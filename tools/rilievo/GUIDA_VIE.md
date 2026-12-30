@@ -30,6 +30,7 @@ Fra due misure diverse di 10-15 cm si sceglie **un** numero e lo si tiene per tu
 - Sinistra e destra di chi va dal primo all'ultimo punto dell'asse.
 - I fronti (`fs`, `fd`) cominciano allo spigolo del palazzo, non in mezzo all'incrocio; i cordoli (`cs`, `cd`) e l'asse vanno qualche metro dentro l'incrocio: le carreggiate si uniscono da sole e gli angoli si arrotondano (raggio 2,4 m).
 - `prof` della sosta si misura dal cordolo. Spina: circa 4,1-4,6; linea: 1,9-2,1; pettine: 4,7-5; moto: 1,9-2,1. `ang` 55 di partenza; 60-75 quando i posti sono quasi dritti. `verso=-1` se le auto entrano dal verso opposto a quello dell'asse.
+- Mai auto in doppia fila o fuori dai posti, anche se nella foto ci sono: quel giorno era così, la via no. Le due file di un'isola di parcheggio cominciano e finiscono insieme. Una fila si scrive solo nel file che possiede la via. Alla fine `python3 tools/rilievo/controlla_sosta.py`.
 - Auto davvero a cavallo del marciapiede: si fa il cordolo dov'è e la sosta con meno `prof`, non il marciapiede storto.
 - Slarghi e parcheggi: una via `solo=1` per ogni fila di posti, più `dominio` e `carreggiata` in `ALTRO` per il piano d'asfalto.
 - Il dominio cancella il ricalco vecchio: quello che resta fuori resta storto. Le vie confinanti devono toccarsi, i cortili e le aiuole lungo la strada vanno presi dentro o messi in `pulisci`.

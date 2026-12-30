@@ -54,7 +54,6 @@ VIE = [
  dict(n='me_fila_p', asse=[(-131.0, 800), (-131.4, 830)], fs=[(-.6, 2.0), (27.6, 2.05)], fd=[(0, 4.6), (27, 4.6)], cs=[(-.6, 0), (30, 0)], cd=[(0, 4.66), (27, 4.66)], ms=R, md=R,
   sosta=[('s', 'pettine', 3.8, 6.2, 'g', dict(prof=4.6, occ=.7)), ('s', 'pettine', 7.5, 9.9, 'g', dict(prof=4.6, occ=.7)), ('s', 'pettine', 10, 21.5, 'u', dict(prof=4.6, passo=2.3)), ('s', 'moto', 21.8, 26.8, 'b', dict(prof=1.95))]),
  # le due auto lungo il passaggio pedonale davanti alla pizzeria (la riga e' gia' in 'mille') e le strisce in fondo a corso Mazzini
- dict(n='me_fila_n', solo=1, asse=[(-179.9, 761.5), (-113.03, 734.76)], cs=[(0, 0), (20, 0)], cd=[(0, 7.3), (20, 7.3)], sosta=[('d', 'linea', 3, 13.4, 'b', dict(prof=2.1, senza='tutto', occ=1.1))]),
  # orlo della piazza: da' il materiale al marciapiede fra il portico e il corso Ferrari
  dict(n='me_piazza', asse=[(.6, 763.4), (-6.9, 775.2), (-12.4, 788.2), (-18.5, 795.4)], fs=[(0, .5), (36, .5)], fd=[(1, 6.3), (9, 8.5), (29, 8.5), (30, 6), (36, 6)], cs=[(0, .6), (36, .6)], cd=[(0, .6), (36, .6)], ms=4, md=4),
  dict(n='me_corso_f', solo=1, asse=[(-13.4, 719.7), (-1.2, 750.2)], cs=[(0, 4.0), (32.8, 4.0)], cd=[(0, 4.0), (32.8, 4.0)], strisce=[(29.9, 3.2)]),

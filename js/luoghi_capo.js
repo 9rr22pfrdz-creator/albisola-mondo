@@ -2,10 +2,10 @@
 // Dante, chiesa con la cupola verde, supermercato, cabina, sottopasso, lungomare, via Colombo. Piante e posti dal rilievo, misure e
 // colori guardando dal vero; pannelli, ceramiche, statue e scritte sono originali e generici. Mattoni, pietre, coppi e vetri: js/trame.js.
 // s = metri lungo il muro (da sinistra per chi lo guarda, dove si può), t = verso fuori, y = quota.
-import { lunaPark, VUOTI_LUNA } from './giostre.js?v=gt83';
+import { lunaPark, VUOTI_LUNA } from './giostre.js?v=gt84';
 import * as THREE from 'three';
-import { asse } from './luoghi_centro.js?v=gt83';
-import { TR } from './trame.js?v=gt83';
+import { asse } from './luoghi_centro.js?v=gt84';
+import { TR } from './trame.js?v=gt84';
 
 const PI = Math.PI, sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const caso = (a, b = 0, c = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
@@ -343,13 +343,92 @@ function lungomare(S) {
 }
 // tetto a padiglione su pianta rettangolare in un asse: gronda da s0 a s1 e da t0 a t1, colmo lungo s
 function padiglione(F, s0, s1, t0, t1, y0, y1, c, cg, rientro) { const { S } = F, m = (t0 + t1) / 2, r = rientro ?? Math.min((t1 - t0) / 2, (s1 - s0) / 2 - 0.01), a = [s0, t0], b = [s1, t0], d = [s1, t1], e = [s0, t1], P = (q, y) => F.P(q[0], q[1], y), A = [s0 + r, m], B = [s1 - r, m]; S.trama(TR.coppi); S.quad(P(e, y0), P(d, y0), P(B, y1), P(A, y1), c); S.quad(P(b, y0), P(a, y0), P(A, y1), P(B, y1), c); S.tri(P(a, y0), P(e, y0), P(A, y1), c); S.tri(P(d, y0), P(b, y0), P(B, y1), c); S.trama(0); F.box(s0, s1, t0, t1, y0 - 0.3, y0, cg, { s: 1, d: 1 }); }
-function padiglioneMare(b, S) {
-  const l = S.lin, F = lato(S, b, 1), L = F.L, g = 4.62, R = l(0xe79a90), G = l(0xf0d07c), M = l(0x5b4638), V = l(0x2a2724), H = 9.9;
-  for (const q of [0, 1, 2, 3]) { const f = lato(S, b, q), m = f.L / 2, w = q % 2 ? 2.7 : 2.2; f.pan(0, f.L, g - 1, H, 0, G); f.box(0, f.L, 0, 0.06, g - 1, g + 0.65, R); f.box(0, f.L, 0, 0.09, 8.0, 8.5, R, { s: 1 }); f.box(m - w / 2 - 0.85, m + w / 2 + 0.85, 0, 0.1, g - 1, H, R); f.box(m - w / 2 - 0.9, m + w / 2 + 0.9, 0.1, 0.16, 8.05, 8.4, sc(R, 0.93), { s: 1 }); f.arco(m, w, g + 0.12, H - 0.3, 0.12, V, 0.22, sc(R, 0.88), 0.1, 10); S.trama(TR.vetro + 0.35); f.pan(m - w / 2 + 0.08, m + w / 2 - 0.08, g + 0.15, 7.75, 0.135, l(0x39444a)); S.trama(0); f.box(m - w / 2, m + w / 2, 0.12, 0.2, 7.75, 7.9, M, { s: 1 }); f.box(m - 0.04, m + 0.04, 0.12, 0.19, g + 0.12, 7.75, M); for (const s of [0.05, f.L - 0.05]) f.box(s - 0.06, s + 0.06, 0, 0.12, g, H - 0.6, M); }
-  // tettone a falde rosse molto sporgente, saette di legno
-  padiglione(F, -2.4, L + 1.9, -8.7, 3.2, 9.45, 13.4, l(0xb9553a), M, 4.6); for (const s of [0.1, 3.0, 6.75, L - 0.1]) { F.estr([[s - 0.09, 8.1], [s + 0.09, 8.1], [s + 0.09, 8.35], [s - 0.09, 8.35]], 0.05, 0.1, M); for (const e of [-0.09, 0.09]) S.quad(F.P(s + e, 0.05, 8), F.P(s + e, 0.05, 8.3), F.P(s + e, 2.2, 9.2), F.P(s + e, 2.45, 9.2), M); S.quad(F.P(s - 0.09, 0.05, 8), F.P(s + 0.09, 0.05, 8), F.P(s + 0.09, 2.45, 9.2), F.P(s - 0.09, 2.45, 9.2), sc(M, 0.7)); }
-  // ballatoio rosa con la ringhiera nera a losanghe
-  F.box(-0.4, L + 0.4, 0, 1.55, g - 1, g + 0.12, sc(R, 1.02)); urto(S, F, -0.4, L + 0.4, 1.4, 1.55, g - 1, g + 1.1); const N = 14, FE = l(0x23292a), k = (L + 0.8) / N; for (const y of [0.18, 1.05]) F.box(-0.4, L + 0.4, 1.46, 1.5, g + y, g + y + 0.05, FE, { s: 1, d: 1 }); for (let i = 0; i <= N; i++) { const s = -0.4 + i * k; F.box(s - 0.02, s + 0.02, 1.46, 1.5, g + 0.12, g + 1.1, FE, { d: 1 }); if (i < N) for (const [a, d] of [[0, 1], [1, 0]]) F.poli([[s + a * k - 0.012, g + 0.22], [s + a * k + 0.012, g + 0.22], [s + d * k + 0.012, g + 1.05], [s + d * k - 0.012, g + 1.05]], 1.48, FE); }
+// casetta in mezzo al parcheggio, misurata su otto scatti (gt84): muri gialli bordati di rosa, archi rientrati col davanzale basso su cui ci si siede, tetto a
+// capanna che sporge più di tre metri retto da saette di legno, terrazzino a ponente coi gradini e rampa lungo il lato mare. La pianta della carta tiene
+// insieme muri e terrazzino. Asse sul muro nord: s da ponente a levante, t verso monte (negativo: dentro e verso mare), quote dal piazzale.
+const CAS = { P: 5.9, colmo: 8.4, gronda: 4.9, falda: 6.3, capo: 0.9, sp: 0.3, terr: 1.8, lung: 1.7, h: 0.9 };
+const casAsse = (S, r) => asse(S, [r[0], r[1]], [r[6], r[7]], [r[0] + (r[0] - r[2]), r[1] + (r[1] - r[3])]);
+function casettaPianta(b) {   // agli ingombri i muri veri, e sopra il tetto vero
+  if (b.r0) return; const r = b.r0 = b.r, F = casAsse({}, r), g = b.y0, P = (s, t, y) => F.P(s, t, g + y), q = (s, t) => { const p = F.P(s, t, 0); return [p[0], p[2]]; }, m = -CAS.P / 2, a = -CAS.capo, e = F.L + CAS.capo;
+  b.r = [...q(0, 0), ...q(0, -CAS.P), ...q(F.L, -CAS.P), ...q(F.L, 0)]; b.y1 = g + 6.4;
+  const V = (s, t, y) => [...P(s, t, y), s, t]; b.rv = [1, -1].flatMap((k) => { const A = V(a, m, CAS.colmo), B = V(e, m, CAS.colmo), C = V(e, m + k * CAS.falda, CAS.gronda), D = V(a, m + k * CAS.falda, CAS.gronda); return [...A, ...B, ...C, ...A, ...C, ...D]; });
+}
+function casettaMare(b, S) {
+  const l = S.lin, r = b.r0, g = b.y0, F = casAsse(S, r), L = F.L, { P: W, colmo: K, gronda: E, falda: B, capo: O, sp: Q, terr: TE, lung: TL, h: H } = CAS, m = -W / 2, pend = (K - E) / B, su = (t) => g + K - Math.abs(t - m) * pend, sotto = (t) => su(t) - Q;
+  const G = sc(l(0xecd193), 1.5), R = sc(l(0xdc9096), 1.35), R2 = sc(R, 0.86), LE = l(0x3b2d25), TA = l(0x2f2620), ME = l(0xa3a5a6), PI_ = l(0x9b9a94), NE = l(0x23282a), VE = l(0x232c33), SO = l(0x55524e);
+  const c = (s, t) => { const p = F.P(s, t, 0); return [p[0], p[2]]; }, fuori = (s, t) => c(s, t);
+  const Nd = asse(S, c(0, 0), c(L, 0), fuori(0, 9)), Sd = asse(S, c(0, -W), c(L, -W), fuori(0, -99)), O_ = asse(S, c(0, 0), c(0, -W), fuori(-9, 0)), Es = asse(S, c(L, 0), c(L, -W), fuori(L + 9, 0));   // i quattro muri visti da fuori
+  const N = 12, SPA = 0.55;
+  // muro col vano vero: vani = { s, w, y0, y1, d } (arco in cima, d = quanto rientra), cima = quota di sopra lungo s
+  const muro = (f, len, v, cima, cr = R2) => {
+    const { s, w, y0, y1, d } = v, q = f.curva(s, w, g + y0, g + y1, N), a = s - w / 2, e = s + w / 2, col = (s0, s1, y) => S.quad(f.P(s0, 0, y), f.P(s1, 0, y), f.P(s1, 0, cima(s1)), f.P(s0, 0, cima(s0)), G);
+    col(0, a, g - 1); col(e, len, g - 1); f.pan(a, e, g - 1, g + y0, 0, R);
+    for (let k = 1; k + 2 < q.length; k++) S.quad(f.P(q[k][0], 0, q[k][1]), f.P(q[k + 1][0], 0, q[k + 1][1]), f.P(q[k + 1][0], 0, cima(q[k + 1][0])), f.P(q[k][0], 0, cima(q[k][0])), G);
+    for (let k = 0; k + 1 < q.length; k++) S.quad(f.P(q[k][0], 0, q[k][1]), f.P(q[k + 1][0], 0, q[k + 1][1]), f.P(q[k + 1][0], -d, q[k + 1][1]), f.P(q[k][0], -d, q[k][1]), cr);   // mazzetta
+  };
+  // cornice rosa in rilievo attorno al vano, piedritti fino a terra
+  const cornice = (f, s, w, y0, y1, k = SPA, sp = 0.07) => { const i = f.curva(s, w, g + y0, g + y1, N), e = f.curva(s, w + k * 2, g + y0, g + y1 + k, N); for (let q = 0; q + 1 < i.length; q++) { S.quad(f.P(i[q][0], sp, i[q][1]), f.P(i[q + 1][0], sp, i[q + 1][1]), f.P(e[q + 1][0], sp, e[q + 1][1]), f.P(e[q][0], sp, e[q][1]), R); S.quad(f.P(e[q][0], 0, e[q][1]), f.P(e[q + 1][0], 0, e[q + 1][1]), f.P(e[q + 1][0], sp, e[q + 1][1]), f.P(e[q][0], sp, e[q][1]), R); S.quad(f.P(i[q][0], 0, i[q][1]), f.P(i[q + 1][0], 0, i[q + 1][1]), f.P(i[q + 1][0], sp, i[q + 1][1]), f.P(i[q][0], sp, i[q][1]), R2); } };
+  const vetro = (f, s, w, y0, y1, t, k = 0.3) => { S.trama(TR.vetro + k); f.pan(s - w / 2, s + w / 2, g + y0, g + y1, t, VE); S.trama(0); };
+  // un lato lungo: arco grande rientrato, davanzale basso di pietra, vetrata con le tende o porta a vetri, lunetta scura
+  const lungo = (f, y0, porta) => {
+    const s = L / 2, w = 2.15, d = 0.5, y1 = 5.1, i = -d, yv = 3.65; muro(f, L, { s, w, y0, y1, d }, () => sotto(0));
+    cornice(f, s, w, y0, y1); f.box(s - w / 2 - SPA, s + w / 2 + SPA, 0, 0.07, g - 1, g + y0, R);
+    f.poli(f.curva(s, w, g + yv, g + y1, N), i + 0.01, l(0x1d2022)); S.trama(TR.vetro + 0.86); f.poli(f.curva(s, w - 0.3, g + yv + 0.2, g + y1 - 0.15, N), i + 0.03, VE); S.trama(0); for (const e of [-0.36, 0.36]) f.box(s + e - 0.025, s + e + 0.025, i, i + 0.06, g + yv + 0.1, g + y1 - 0.25, NE);
+    vetro(f, s, w, y0, yv, i, 0.35); for (const e of [-w / 2 + 0.04, porta ? 0 : -w / 6, porta ? 0 : w / 6, w / 2 - 0.04]) f.box(s + e - 0.035, s + e + 0.035, i, i + 0.07, g + y0, g + yv, NE); f.box(s - w / 2, s + w / 2, i, i + 0.08, g + yv - 0.05, g + yv + 0.06, NE, { s: 1 }); f.box(s - w / 2, s + w / 2, i, i + 0.07, g + y0, g + y0 + 0.09, NE);
+    if (porta) { f.box(s - w / 2, s + w / 2, i, i + 0.07, g + y0 + 0.95, g + y0 + 1.03, NE); for (const e of [-0.14, 0.14]) f.box(s + e - 0.02, s + e + 0.02, i + 0.07, i + 0.12, g + y0 + 0.8, g + y0 + 1.25, ME); }
+    else { const T = l(0xc9cbc4); for (const [a, e] of [[-0.32, 0.12], [0.2, 0.62], [0.68, 1.0]]) for (let x = a, k = 0; x < e - 0.01; x += 0.09, k++) f.pan(s + x, s + Math.min(e, x + 0.09), g + y0 + 0.12, g + yv - 0.06, i + 0.02 + (k % 2) * 0.012, sc(T, k % 2 ? 0.82 : 1)); f.box(s - w / 2 - 0.12, s + w / 2 + 0.12, -d, 0.13, g + y0 - 0.07, g + y0 + 0.005, SO, { s: 1 }); }   // il davanzale su cui ci si siede
+    // fascia a mezza altezza e sotto il tetto, zoccolo
+    for (const [a, e] of [[0, s - w / 2 - SPA], [s + w / 2 + SPA, L]]) { f.box(a, e, 0, 0.05, g + 3.95, g + 4.2, R, { s: 1 }); f.box(a, e, 0, 0.05, g - 1, g + 0.85, R); } f.box(0, L, 0, 0.04, sotto(0) - 0.3, sotto(0), R, { s: 1 });
+    // saette di legno
+    for (const q of [0.15, 3.3, L - 3.3, L - 0.15]) { const h = 0.09, a = [0.02, g + 4.2], z = [1.8, sotto(1.8)], k = 0.24; for (const e of [-h, h]) S.quad(f.P(q + e, a[0], a[1]), f.P(q + e, z[0], z[1] - k * 0.5), f.P(q + e, z[0], z[1] + 0.05), f.P(q + e, a[0], a[1] + k), LE); S.quad(f.P(q - h, a[0], a[1]), f.P(q + h, a[0], a[1]), f.P(q + h, z[0], z[1] - k * 0.5), f.P(q - h, z[0], z[1] - k * 0.5), sc(LE, 0.8)); S.quad(f.P(q - h, a[0], a[1] + k), f.P(q + h, a[0], a[1] + k), f.P(q + h, z[0], z[1] + 0.05), f.P(q - h, z[0], z[1] + 0.05), sc(LE, 1.15)); }
+  };
+  lungo(Nd, 0.95, 0); lungo(Sd, 0.52, 1);
+  // un frontone: porta al centro sotto la fascia, lunetta sopra, bordo rosa che segue le falde
+  const corto = (f, y0, levante) => {
+    const s = W / 2, w = 1.0, cima = (q) => sotto(-q), rr = 0.5; f.pan(0, s - w / 2, g - 1, g + 3.95, 0, G); f.pan(s + w / 2, W, g - 1, g + 3.95, 0, G); f.pan(s - w / 2, s + w / 2, g - 1, g + y0, 0, R); f.pan(s - w / 2, s + w / 2, g + 3.55, g + 3.95, 0, R);
+    for (const [a, e] of [[0, s], [s, W]]) { S.quad(f.P(a, 0, g + 3.95), f.P(e, 0, g + 3.95), f.P(e, 0, cima(e)), f.P(a, 0, cima(a)), G); S.quad(f.P(a, 0.05, cima(a) - 0.42), f.P(e, 0.05, cima(e) - 0.42), f.P(e, 0.05, cima(e)), f.P(a, 0.05, cima(a)), R); S.quad(f.P(a, 0, cima(a) - 0.42), f.P(e, 0, cima(e) - 0.42), f.P(e, 0.05, cima(e) - 0.42), f.P(a, 0.05, cima(a) - 0.42), R2); }
+    for (const e of [-w / 2, w / 2]) S.quad(f.P(s + e, 0, g + y0), f.P(s + e, -0.3, g + y0), f.P(s + e, -0.3, g + 3.55), f.P(s + e, 0, g + 3.55), R2); S.quad(f.P(s - w / 2, 0, g + 3.55), f.P(s + w / 2, 0, g + 3.55), f.P(s + w / 2, -0.3, g + 3.55), f.P(s - w / 2, -0.3, g + 3.55), R2);
+    vetro(f, s, w, y0, 3.55, -0.3, levante ? 0.9 : 0.4); const T = levante ? l(0xd8d8d2) : NE; for (const e of [-w / 2 + 0.05, w / 2 - 0.05]) f.box(s + e - 0.05, s + e + 0.05, -0.3, -0.23, g + y0, g + 3.55, T); for (const y of [y0, y0 + 0.95, 3.45]) f.box(s - w / 2, s + w / 2, -0.3, -0.23, g + y, g + y + 0.1, T, { s: 1 }); if (levante) f.box(s - 0.03, s + 0.03, -0.3, -0.23, g + y0, g + 3.5, T);
+    for (const e of [-1, 1]) { const a = s + e * (w / 2), z = a + e * 0.42; f.box(Math.min(a, z), Math.max(a, z), 0, 0.07, g + (levante ? -1 : 0.6), g + 3.95, R); } f.box(s - w / 2, s + w / 2, 0, 0.07, g + 3.55, g + 3.95, R, { s: 1 });
+    f.box(0, W, 0, 0.055, g + 3.95, g + 4.22, R, { s: 1 }); f.box(0, W, 0, 0.05, g - 1, g + 0.85, R);
+    const L0 = f.curva(s, rr * 2, g + 4.22, g + 4.22 + rr, 10), L1 = f.curva(s, rr * 2 + 0.62, g + 4.22, g + 4.22 + rr + 0.31, 10); f.poli(L0, 0.015, l(0x1b1e20)); S.trama(TR.vetro + 0.8); f.poli(f.curva(s, 0.84, g + 4.27, g + 4.66, 10), 0.02, VE); S.trama(0); f.box(s - 0.02, s + 0.02, 0.015, 0.05, g + 4.22, g + 4.7, NE);
+    for (let q = 1; q + 2 < L0.length; q++) { S.quad(f.P(L0[q][0], 0.07, L0[q][1]), f.P(L0[q + 1][0], 0.07, L0[q + 1][1]), f.P(L1[q + 1][0], 0.07, L1[q + 1][1]), f.P(L1[q][0], 0.07, L1[q][1]), R); S.quad(f.P(L1[q][0], 0, L1[q][1]), f.P(L1[q + 1][0], 0, L1[q + 1][1]), f.P(L1[q + 1][0], 0.07, L1[q + 1][1]), f.P(L1[q][0], 0.07, L1[q][1]), R); S.quad(f.P(L0[q][0], 0.015, L0[q][1]), f.P(L0[q + 1][0], 0.015, L0[q + 1][1]), f.P(L0[q + 1][0], 0.07, L0[q + 1][1]), f.P(L0[q][0], 0.07, L0[q][1]), R2); }
+    // faretto, targhetta della via e, a ponente, il pannello di ceramica (disegno a tasselli, generico)
+    f.box(s - 0.02, s + 0.02, 0.01, 0.03, g + 5.06, g + 6.1, NE); f.box(s - 0.16, s + 0.16, 0.06, 0.32, g + 6.05, g + 6.26, NE, { s: 1 }); f.pan(s - 0.13, s + 0.13, g + 6.08, g + 6.23, 0.325, l(0xd9dcd8)); const st = levante ? s - 1.75 : s - 2.2; f.box(st - 0.2, st + 0.2, 0, 0.03, g + 3.2, g + 3.42, l(0xf0efe8));
+    if (!levante) { const a = s + 1.15, z = s + 2.5, y2 = 2.6, y3 = 3.36, C = [0x3f6fa8, 0xd9b23c, 0x4d8a57, 0xc9573f, 0xe8dcc0]; f.box(a, z, 0, 0.05, g + y2, g + y3, l(0xe9e6da)); for (let i = 0; i < 12; i++) for (const y of [y2 + 0.05, y3 - 0.05]) f.pan(a + 0.03 + i * 0.108, a + 0.13 + i * 0.108, g + y - 0.045, g + y + 0.045, 0.055, l(C[Math.floor(caso(i, y) * 5)])); for (let i = 0; i < 6; i++) for (const x of [a + 0.06, z - 0.06]) f.pan(x - 0.05, x + 0.05, g + y2 + 0.11 + i * 0.09, g + y2 + 0.19 + i * 0.09, 0.055, l(C[Math.floor(caso(x, i) * 5)])); for (let i = 0; i < 5; i++) f.pan(a + 0.2, z - 0.2 - caso(i) * 0.25, g + y3 - 0.21 - i * 0.09, g + y3 - 0.18 - i * 0.09, 0.055, l(0x7d8798)); }
+    else { for (const y of [y0 + 0.08, y0 + 0.98]) f.box(s - w / 2, s + w / 2, 0.1, 0.13, g + y, g + y + 0.04, NE, { s: 1, d: 1 }); for (let i = 0; i <= 8; i++) f.box(s - w / 2 + i * w / 8 - 0.01, s - w / 2 + i * w / 8 + 0.01, 0.1, 0.13, g + y0 + 0.08, g + y0 + 1, NE, { d: 1 }); }
+  };
+  corto(O_, H, 0); corto(Es, 0.85, 1);
+  // tetto: manto di coppi, fascia di lamiera grigia tutt'attorno, sotto il tavolato scuro con gli arcarecci
+  const a = -O, e = L + O, Z = c; for (const k of [1, -1]) {
+    const t1 = m + k * B, n = 6; S.trama(TR.coppi); S.quad(F.P(a, m, su(m)), F.P(e, m, su(m)), F.P(e, t1, su(t1)), F.P(a, t1, su(t1)), l(0xb9694c)); S.trama(TR.doghe); S.quad(F.P(a, m, sotto(m)), F.P(e, m, sotto(m)), F.P(e, t1, sotto(t1)), F.P(a, t1, sotto(t1)), TA); S.trama(0);
+    S.quad(F.P(a, t1, sotto(t1)), F.P(e, t1, sotto(t1)), F.P(e, t1, su(t1) + 0.03), F.P(a, t1, su(t1) + 0.03), ME); for (const s of [a, e]) S.quad(F.P(s, m, sotto(m)), F.P(s, t1, sotto(t1)), F.P(s, t1, su(t1) + 0.03), F.P(s, m, su(m) + 0.03), ME);
+    F.box(a, e, Math.min(t1, t1 + k * 0.13), Math.max(t1, t1 + k * 0.13), su(t1) - 0.14, su(t1) - 0.02, sc(ME, 0.92), { s: 1, d: 1 });   // canale di gronda
+    for (let i = 0; i < 9; i++) { const t = m + k * (0.35 + i * (B - 0.6) / 8), y = sotto(t), dentro = Math.abs(t - m) < W / 2 - 0.05, h = 0.17; for (const [p, q] of dentro ? [[a + 0.04, 0.02], [L - 0.02, e - 0.04]] : [[a + 0.04, e - 0.04]]) F.box(p, q, t - 0.055, t + 0.055, y - h, y + 0.03, LE, { s: 1, d: 1 }); }
+  }
+  F.box(a, e, m - 0.12, m + 0.12, su(m) - 0.03, su(m) + 0.07, l(0xa85a41), { d: 1 });   // colmo
+  // pluviali: dalla gronda al muro e giù
+  const tubo = (p, q, k = 0.045) => { const v = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], o = Math.abs(v[1]) > 2 ? [[k, 0, 0], [0, 0, k]] : [[k, 0, 0], [0, k, 0]], A = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [0, 1, 2].map((x) => o[0][x] * i + o[1][x] * j)); for (let i = 0; i < 4; i++) { const u = A[i], w = A[(i + 1) % 4], f = (z, d) => [z[0] + d[0], z[1] + d[1], z[2] + d[2]]; S.quad(f(p, u), f(p, w), f(q, w), f(q, u), ME); } };
+  for (const [f, s] of [[Nd, 0.32], [Sd, L - 0.3]]) { tubo(f.P(s, B - W / 2, g + E - 0.15), f.P(s, 0.1, g + 4.05)); tubo(f.P(s, 0.1, g + 4.1), f.P(s, 0.1, g - 0.2)); }
+  // cose appese e appoggiate: condizionatore, distributore, faretti e cassetta del defibrillatore
+  Nd.box(1.15, 2.05, 0.08, 0.42, g + 4.45, g + 5.05, l(0xd6d6d0), { s: 1 }); Nd.pan(1.22, 1.75, g + 4.5, g + 5.0, 0.425, l(0x4a4d4f)); Nd.box(2.05, 2.8, 0.12, 0.82, g - 0.1, g + 1.85, l(0x26282b)); Nd.pan(2.09, 2.76, g + 0.05, g + 1.8, 0.83, l(0xe8ecee)); Nd.pan(2.09, 2.76, g + 0.05, g + 0.45, 0.835, l(0x2b6fb8)); Nd.pan(2.09, 2.76, g + 1.5, g + 1.8, 0.835, l(0x2b6fb8)); Nd.pan(2.2, 2.42, g + 0.7, g + 1.35, 0.835, l(0x4b93cf)); urto(S, Nd, 2.05, 2.8, 0, 0.82, g - 0.5, g + 1.85);
+  for (const s of [L / 2 + 0.55, L / 2 + 1.9]) { Sd.box(s - 0.13, s + 0.13, 1.5, 1.72, sotto(1.6) - 0.34, sotto(1.6) - 0.12, l(0x9ea1a2), { s: 1, d: 1 }); } Sd.box(L / 2 - 2.1, L / 2 - 1.86, 0, 0.12, g + 2.0, g + 2.32, l(0x3f9a5c), { s: 1 });
+  // terrazzino e rampa: muro rosa, piano di pietra grigia, copertina, ringhiera scura a croci col cerchio
+  const q0 = -W - TL, ra0 = 0.6, ra1 = L + 0.25, piano = (s) => g + 0.06 + (H - 0.06) * Math.min(1, Math.max(0, (ra1 - s) / (ra1 - ra0))), GR = 1.5, y9 = g + H;
+  S.trama(TR.lastre); S.quad(F.P(-TE, -GR, y9), F.P(0, -GR, y9), F.P(0, q0, y9), F.P(-TE, q0, y9), PI_); S.quad(F.P(0, -W, y9), F.P(ra0, -W, y9), F.P(ra0, q0, y9), F.P(0, q0, y9), PI_); S.quad(F.P(ra0, -W, y9), F.P(ra1, -W, piano(ra1)), F.P(ra1, q0, piano(ra1)), F.P(ra0, q0, y9), PI_); S.trama(0);
+  F.box(-TE, -TE + 0.12, q0, 0.02, g - 1, y9 + 0.02, R, { d: 1 }); S.quad(F.P(-TE, q0, g - 1), F.P(ra1, q0, g - 1), F.P(ra1, q0, piano(ra1) + 0.02), F.P(ra0, q0, y9 + 0.02), R); S.tri(F.P(-TE, q0, g - 1), F.P(ra0, q0, y9 + 0.02), F.P(-TE, q0, y9 + 0.02), R);
+  for (let i = 0; i < 5; i++) { const t0 = 0.05 - i * GR / 5, y = g + H * (i + 1) / 6; F.box(-TE + 0.12, 0, t0 - GR / 5 - (i > 3 ? 0.05 : 0), t0, g - 0.6, y, sc(PI_, i % 2 ? 0.96 : 1.04)); } F.pan(-TE + 0.12, 0, g + H * 5 / 6, y9, -GR, sc(PI_, 0.9));
+  { const O1 = l(0xb0936a), O2 = l(0x786a60); S.trama(TR.lastre); for (let i = 0; i < 27; i++) { const s0 = -TE + i * 0.52, s1 = s0 + 0.52, P = (s, t) => { const q = F.P(s, t, 0); return [q[0], S.ground(q[0], q[2]) + 0.03, q[2]]; }; S.quad(P(s0, q0 - 1.25), P(s1, q0 - 1.25), P(s1, q0), P(s0, q0), i % 2 ? O1 : O2); } S.trama(0); }   // passatoia a fasce ocra e brune ai piedi della rampa
+  // ringhiera: montanti, correnti, croce e cerchio in ogni campo; p = [s, t] dei vertici, y(s) il piano
+  const ferro = (f, len, y, passo) => { const n = Math.max(1, Math.round(len / passo)), k = len / n, b = 0.014, asta = (s0, y0, s1, y1) => { const x = s1 - s0, h = y1 - y0, d = Math.hypot(x, h), u = -h / d * b, v = x / d * b; S.quad(f.P(s0 + u, 0, y0 + v), f.P(s1 + u, 0, y1 + v), f.P(s1 - u, 0, y1 - v), f.P(s0 - u, 0, y0 - v), NE); };
+    S.trama(TR.metallo); for (let i = 0; i <= n; i++) { const s = i * k; f.box(s - 0.022, s + 0.022, -0.022, 0.022, y(s) - 0.02, y(s) + 1.02, NE, { d: 1 }); if (i === n) break; const z = s + k, h = (s + z) / 2, c0 = y(h) + 0.53; for (const j of [0.08, 0.98]) { S.quad(f.P(s, -0.02, y(s) + j - 0.02), f.P(z, -0.02, y(z) + j - 0.02), f.P(z, -0.02, y(z) + j + 0.025), f.P(s, -0.02, y(s) + j + 0.025), NE); S.quad(f.P(s, 0.02, y(s) + j - 0.02), f.P(z, 0.02, y(z) + j - 0.02), f.P(z, 0.02, y(z) + j + 0.025), f.P(s, 0.02, y(s) + j + 0.025), NE); S.quad(f.P(s, -0.02, y(s) + j + 0.025), f.P(z, -0.02, y(z) + j + 0.025), f.P(z, 0.02, y(z) + j + 0.025), f.P(s, 0.02, y(s) + j + 0.025), NE); }
+      const rc = 0.14; for (const [xa, ya] of [[s, y(s) + 0.1], [s, y(s) + 0.96], [z, y(z) + 0.1], [z, y(z) + 0.96]]) { const x = h - xa, v = c0 - ya, d = Math.hypot(x, v), t = (d - rc) / d; asta(xa, ya, xa + x * t, ya + v * t); } for (let j = 0; j < 10; j++) { const A = j * PI / 5, C = (j + 1) * PI / 5; asta(h + Math.cos(A) * rc, c0 + Math.sin(A) * rc, h + Math.cos(C) * rc, c0 + Math.sin(C) * rc); } } S.trama(0); };
+  const fO = asse(S, c(-TE + 0.06, -GR), c(-TE + 0.06, q0 + 0.06), c(-9, -GR)), fS = asse(S, c(-TE + 0.06, q0 + 0.06), c(ra1 - 0.1, q0 + 0.06), c(0, -99)), fG = asse(S, c(-TE + 0.06, 0.05), c(-TE + 0.06, -GR), c(-9, 0)), xs = (s) => s - TE + 0.06;
+  ferro(fO, fO.L, () => y9, 0.92); ferro(fS, fS.L, (s) => piano(xs(s)), 0.92); { const n = (s) => g + 0.1 + (H - 0.1) * s / GR; ferro(fG, GR, n, GR); }
+  urto(S, F, -TE, -TE + 0.12, q0, 0, g - 1, y9 + 1); for (let i = 0; i < 4; i++) { const s0 = -TE + (ra1 + TE) * i / 4, s1 = -TE + (ra1 + TE) * (i + 1) / 4; urto(S, F, s0, s1, q0, q0 + 0.12, g - 1, piano(s0) + 1); }
+  // ci si sale: i gradini a ponente, la rampa a levante e il piano fra i due (le quote restano al mondo, una volta sola)
+  const M = S.mondo; if (M && !M.casetta) { M.casetta = 1; const dir = (s0, t0, s1, t1) => { const p = c(s0, t0), q = c(s1, t1); return [p, Math.atan2(q[0] - p[0], q[1] - p[1]), Math.hypot(q[0] - p[0], q[1] - p[1])]; }, ra = (s0, t0, s1, t1, larga, y, h) => { const [p, a, l] = dir(s0, t0, s1, t1); M.addRamp({ x: p[0], z: p[1], a, L: l, W: larga, y, H: h }); };
+    ra(-TE / 2, 0.1, -TE / 2, -GR, TE, g, H); ra(-TE / 2, -GR + 0.02, -TE / 2, q0, TE, y9, 0.001); ra(0, q0 + TL / 2, ra0, q0 + TL / 2, TL, y9, 0.001); ra(ra1, q0 + TL / 2, ra0 - 0.02, q0 + TL / 2, TL, g + 0.06, H - 0.06); }
 }
 // stabilimenti balneari: corpi bassi bianchi sotto il piano della passeggiata, terrazza con parapetto e tende a punta
 const bagni = (tende) => (b, S) => { const l = S.lin, p = punti(b), W = l(0xeeece6), y1 = b.y1; giro(S, p, b.y0 - 1, y1 - 0.2, W); soletta(S, allarga(p, 0.12), y1 - 0.2, y1, l(0xdfdcd2), l(0xc9c0ae)); for (let q = 0; q < p.length; q++) { const F = lato(S, b, q); if (F.L < 1) continue; F.box(0, F.L, -0.1, -0.06, y1 + 0.95, y1 + 1, W, { s: 1, d: 1 }); F.box(0, F.L, -0.1, -0.06, y1 + 0.5, y1 + 0.54, W, { s: 1, d: 1 }); const n = Math.max(1, Math.round(F.L / 1.5)); for (let i = 0; i <= n; i++) F.box(F.L * i / n - 0.02, F.L * i / n + 0.02, -0.1, -0.06, y1, y1 + 1, W, { d: 1 }); const m = Math.floor(F.L / 1.9); if (y1 - b.y0 > 2.4) for (let i = 0; i < m; i++) F.pan(F.L * (i + 0.5) / m - 0.38, F.L * (i + 0.5) / m + 0.38, b.y0 - 0.5, b.y0 + 1.85, 0.03, l(i % 2 ? 0x4f8fb0 : 0xe6b14a)); } for (const [x, z] of tende) { const e = [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6]]; for (let i = 0; i < 4; i++) { const a = e[i], c = e[(i + 1) % 4]; S.tri([x + a[0], y1 + 2.2, z + a[1]], [x + c[0], y1 + 2.2, z + c[1]], [x, y1 + 3.3, z], l(0xf4f3ee)); S.post(x + a[0], z + a[1], 0.03, y1, y1 + 2.2, W); } } };
@@ -528,7 +607,7 @@ export const CAPO = {
   '229074_16978': { senza: 4, stile: { c: 0xc9a27e, g: 0x9a9284, y1: 19.6 }, fai: dante }, '229074_16979': { senza: 4, stile: { c: 0xc9b28a, y1: 20.75 }, fai: dante2 },
   '229074_17781': { senza: 'tetto', fai: cupola }, '229074_17919': { senza: 3.4, fai: campanile },
   '229074_16961': { senza: 'tutto', stile: (b) => { zero(b, 9); b.y1 = 12.1; }, fai: casaBifore },
-  '229074_16838': { senza: 'tutto', stile: { y1: 9.9 }, fai: padiglioneMare }, '229074_18582': { senza: 3.4, stile: { c: 0xf4d28a, g: 0xe6cf9c, y1: 19.6 }, fai: gialloFasce },
+  '229074_16838': { senza: 'tutto', stile: casettaPianta, fai: casettaMare }, '229074_18582': { senza: 3.4, stile: { c: 0xf4d28a, g: 0xe6cf9c, y1: 19.6 }, fai: gialloFasce },
   // dal vero gli stabilimenti stanno sotto la passeggiata: nei dati avevano l'altezza di un palazzo
   'osm161391604': { senza: 'tutto', stile: { y1: 4.7 }, fai: bagni([[-65.5, 913], [-61.8, 916.8], [-52, 912.6]]) }, 'osm161391618': { senza: 'tutto', stile: { y1: 4.3 }, fai: bagni([]) }, 'osm161391620': { senza: 'tutto', stile: { y1: 4.6 }, fai: bagni([[-40.4, 913]]) },
   // un corpo disegna tutt'e due; il piano terra coi negozi resta quello dei dati

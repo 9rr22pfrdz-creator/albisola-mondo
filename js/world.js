@@ -1,35 +1,35 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt83';
-import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt83';
-import { buildScale } from './scale.js?v=gt83';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt84';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt84';
+import { buildScale } from './scale.js?v=gt84';
 import * as THREE from 'three';
-import { solidaA } from './solida.js?v=gt83';
-import { gemella, viaGemella } from './uniti.js?v=gt83';
-import { Sosta } from './sosta.js?v=gt83';
-import { propGeos, umbrellaGeos } from './models.js?v=gt83';
-import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt83';
-import { VEHICLES, RARE, vehHi, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt83';
-import { autoDi } from './auto.js?v=gt83';
-import { tintaIstanza } from './tinte.js?v=gt83';
-import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt83';
-import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt83';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt83';
-import { garageRoom } from './workshop.js?v=gt83';
-import { pendenza } from './ombre.js?v=gt83';
-import { campione } from './provini.js?v=gt83';
-import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt83';
-import { Lontano } from './lontano.js?v=gt83';
-import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt83';
-import { buildCaselli } from './caselli.js?v=gt83';
-import { matMuri, TR as TRAMA } from './trame.js?v=gt83';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt83';
-import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt83';
-import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt83';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt83';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt83';
+import { solidaA } from './solida.js?v=gt84';
+import { gemella, viaGemella } from './uniti.js?v=gt84';
+import { Sosta } from './sosta.js?v=gt84';
+import { propGeos, umbrellaGeos } from './models.js?v=gt84';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt84';
+import { VEHICLES, RARE, vehHi, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt84';
+import { autoDi } from './auto.js?v=gt84';
+import { tintaIstanza } from './tinte.js?v=gt84';
+import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt84';
+import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt84';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt84';
+import { garageRoom } from './workshop.js?v=gt84';
+import { pendenza } from './ombre.js?v=gt84';
+import { campione } from './provini.js?v=gt84';
+import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt84';
+import { Lontano } from './lontano.js?v=gt84';
+import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt84';
+import { buildCaselli } from './caselli.js?v=gt84';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt84';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt84';
+import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt84';
+import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt84';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt84';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt84';
 
-const V = 'gt83';
+const V = 'gt84';
 const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -1192,7 +1192,7 @@ export class World {
     let bi = -1;
     for (const b of d.b) {
       if (++bi % 6 === 5) yield; const gb = garB.get(bi), bdoors = DB && DB.get(b.id);
-      const r = b.r, n = r.length / 2, senza = senzaDi(b); if (n < 3) continue;
+      const senza = senzaDi(b), r = b.r, n = r.length / 2; if (n < 3) continue;
       let area = 0; for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; area += r[a] * r[c + 1] - r[c] * r[a + 1]; }
       const sgn = area > 0 ? 1 : -1;
       const cw = cl(b.c), cg = cl(b.g), cs = cl(b.s); const flat = b.rk === 0;
@@ -1890,7 +1890,7 @@ export class World {
     yield; this.buildFuel(t, d, quad, prism, post, group);
     yield; buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
     buildScale((this.opts.scale || {})[t.k], { quad, post, ground: (x, z) => this.groundAt(x, z) });   // scalinate all'aperto
-    const verde = yield* buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl, trama: (k) => TR.push(P.length / 3, k), gruppo: group, mat: this.M.vcolDS });   // luoghi simbolo
+    const verde = yield* buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl, trama: (k) => TR.push(P.length / 3, k), gruppo: group, mat: this.M.vcolDS, mondo: this });   // luoghi simbolo
     yield; piantaVerde(this, t, verde, group); yield;
     TR.push(P.length / 3, 0);
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
