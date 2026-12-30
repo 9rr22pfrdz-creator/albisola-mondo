@@ -50,7 +50,7 @@ VIE = [
   cs=[(0, 2.1), (17, 2.1), (17.6, 3.0), (27, 1.9), (36, 1.9), (39, 1.65), (47, 2.0), (68, 1.7), (90.4, 1.6), (95.5, 1.7), (112, 1.8), (121, 2.2)], cd=[(0, 3.0), (7, 3.2), (15, 4.0), (21, 3.8), (31, 2.15), (39, 2.15), (47, 3.0), (75, 2.4), (91, 2.9), (111.6, 1.8), (121, 2.4)], ms=R, md=AS,
   strisce=[(5.2, 3.0, dict(scivoli=0))], stop=[(86.4, .5, 1)], frecce=[('freccia', 82, .5, 1)], righe=[(.5, 88.6, 88.9, 'b', 280, 0)]),
  # via Papa Paolo Sesto, imbocco: marciapiede rosso di 3 m contro la villa, auto a sud lungo la scarpata. Prosegue in vie_nB.py da x = -165
- dict(n='na_sesto', asse=SESTO, fs=[(5.6, 6.1), (23.8, 6.1)], fd=[(9.4, 7.2), (23.8, 6.6)], cs=[(0, 3.1), (23.8, 3.05)], cd=[(0, 5.6), (23.8, 5.6)], ms=R, md=AS,
+ dict(n='na_sesto', asse=SESTO, fs=[(5.6, 6.1), (23.8, 6.1)], fd=[(9.4, 7.2), (23.8, 6.6)], cs=[(0, 3.1), (23.8, 3.05)], cd=[(0, 5.6), (23.8, 5.6)], ms=4, md=AS,
   sosta=[('d', 'linea', 15.2, 23.8, 'b', B)], righe=[lin(-2.75, 12.8, 23.8), lin(0, 3.4, 8.9)], strisce=[(10.8, 3.0, dict(o0=2.85, o1=3.4))]),
  # via alla Massa fra il triangolo e via dell'Arte Figulina: qui solo le righe; l'asfalto e' il poligono NODO, le auto lungo il cordolo di levante sono in nc_massa_s di vie_nC.py
  dict(n='na_massa', solo=1, asse=MASSA, cs=[(0, 4.7), (31, 4.7)], cd=NUDO, righe=[dash(0, 1, 20), lin(0, 20, 27)], frecce=[('freccia', 9, 1.6, -1), ('freccia', 12.4, -1.4, 1)]),
@@ -82,7 +82,7 @@ def ALTRO(V):
      aiuole=[('prato', 14, pt(c, (3, 3.95), (20, 5.95), (36, 7.25), (44, 8.15), (47.4, 9.2), (47.4, 10.0), (36, 9.35), (3, 7.35))), ('prato', 14, TRI), ('prato', 12, VERDE), ('prato', 8, pt(x, (15, 5.85), (23.8, 5.85), (23.8, 6.65), (15, 6.95)))],
      # triangolo di pietra rosa fra chi esce verso nord e chi esce verso sud, isola col pannello luminoso, spartitraffico fra le due canne sotto la ferrovia, cordolo della piazzola
      isole=[(4, 12, pt(c, (75.4, 6.4), (81.4, 7.2), (76.6, 14.2))), (CC, 14, pt(c, (57.4, 4.0), (61.8, 3.9), (62.6, 5.2), (60.6, 7.2), (57.6, 6.2))), (CC, 15, pt(c, (257.4, -.6), (257.4, .6), (302.2, .6), (302.2, -.6))), (CC, 12, [tuple(z) for z in LineString([(-212.4, 97.0), (-200.95, 104.75), (-197.5, 109.1)]).buffer(.16, cap_style='flat').exterior.coords[:-1]])],
-     zebrature=[('g', 40, pt(c, (48.6, 2.9), (57, 2.9), (57, 6.6), (60.6, 7.6)), (c.p(50, 3), c.p(51, 4.2))), ('g', 40, pt(c, (62.9, 3.1), (68.4, 3.4), (70.6, 8), (68.8, 15.4), (65, 12.2), (61.4, 7.7), (63, 5.4)), (c.p(64, 3), c.p(65.3, 7))),
+     zebrature=[('b', 40, pt(c, (48.6, 2.9), (57, 2.9), (57, 6.6), (60.6, 7.6)), (c.p(50, 3), c.p(51, 4.2))), ('b', 40, pt(c, (62.9, 3.1), (68.4, 3.4), (70.6, 8), (68.8, 15.4), (65, 12.2), (61.4, 7.7), (63, 5.4)), (c.p(64, 3), c.p(65.3, 7))),
                 ('b', 50, pt(c, (221.4, -.05), (229, -1.9), (243, -2.4), (257, -2.2), (257, 2.2), (243, 2.2), (229, .5)), (c.p(240, 0), c.p(241.2, 1))), ('b', 40, pt(c, (257.6, .8), (302, .8), (302, 1.75), (285, 2.1), (257.6, 2.2)), (c.p(260, 0), c.p(261.2, 1))), ('b', 40, pt(c, (257.6, -.8), (302, -.8), (302, -1.75), (285, -2.1), (257.6, -2.2)), (c.p(260, 0), c.p(261.2, -1))),
                 ('b', 40, ANGOLO, (x.p(9, 3), x.p(10.4, 5))), ('b', 35, pt(c, (95, -3.8), (98.2, -3.8), (97.4, -5.5), (95, -5.5)), (c.p(95, -4), c.p(96, -5))), ('b', 35, pt(c, (106.4, -5.5), (107.2, -3.8), (111.4, -3.8), (109.6, -5.5)), (c.p(107, -4), c.p(108, -5.2))), ('b', 35, pt(c, (150.4, -5.6), (151, -3.9), (153.2, -3.9), (153.2, -5.6)), (c.p(151, -4), c.p(152, -5.2)))],
      righe=[*doppia((4, -1.5), (30, -1.5), (62, -.4), (100, -.4)), *tratt((100, -.4), (145, -.4)), *doppia((145, -.4), (153.6, -.4)), *doppia((158, -.4), (178, -.4)), *tratt((178, -.4), (200, -.4)), *doppia((200, -.4), (221.4, -.1)),
@@ -95,9 +95,9 @@ def ALTRO(V):
            ('cancello', 1.8, pt(x, (12, -6.15), (15, -6.15))), ('muretto', 1.5, pt(x, (15, -6.15), (16.2, -6.15))), ('cancello', 1.8, pt(x, (16.2, -6.15), (20.6, -6.15))), (mr, 1.6, pt(x, (20.6, -6.15), (23.8, -6.15))), ('ringhiera', 1.1, pt(x, (11, 7.15), (23.8, 6.75), (24, 5.6))),
            # corso, lato di ponente
            ('muretto+siepe', 1.8, pt(c, (106.4, 8.05), (110.4, 8.05))), ('cancello', 1.8, pt(c, (110.4, 8.05), (113.4, 8.05))), ('muretto+siepe', 1.8, pt(c, (113.4, 8.05), (122, 8.05))), (mr, 1.7, pt(c, (151.6, 8.05), (168.8, 8.05))), ('cancello', 1.7, pt(c, (207, 8.2), (211, 8.2))),
-           ('ringhiera', .8, pt(c, (82.6, 19), (84.6, 13.8), (88, 9.5), (89.4, 11.6))), ('cemento', 1.6, [(-289.5, 79), (-287.1, 85.3), (-265.9, 121.2)]),
+           ('ringhiera', .8, pt(c, (82.6, 19), (84.6, 13.8), (88, 9.5), (89.4, 11.6))), ('pietra', 1.6, [(-289.5, 79), (-287.1, 85.3), (-265.9, 121.2)]),
            # via San Pietro: a sud muro di pietra continuo, a nord recinti bassi, poi intonaco
-           ('cemento', 2.1, fronte(p, 'd', 7, 104.5)), ('muretto+siepe', 1.9, fronte(p, 's', 29.6, 38.4)), (mr, 1.5, fronte(p, 's', 40.4, 47)), ('cemento', 1.8, fronte(p, 's', 49.6, 81.6)), ('cemento', 2.0, fronte(p, 's', 87.4, 90.4)), (mr, 1.7, [*pt(k, (84.4, -3.4), (87.4, -3.2)), *fronte(p, 's', 95.6, 107.6)]), ('cancello', 1.7, fronte(p, 's', 107.6, 110)), (mr, 1.6, fronte(p, 's', 110, 113.8)),   # da qui i muri e lo STOP sono in vie_nB.py
+           ('pietra', 2.1, fronte(p, 'd', 7, 104.5)), ('muretto+siepe', 1.9, fronte(p, 's', 29.6, 38.4)), (mr, 1.5, fronte(p, 's', 40.4, 47)), ('cemento', 1.8, fronte(p, 's', 49.6, 81.6)), ('cemento', 2.0, fronte(p, 's', 87.4, 90.4)), (mr, 1.7, [*pt(k, (84.4, -3.4), (87.4, -3.2)), *fronte(p, 's', 95.6, 107.6)]), ('cancello', 1.7, fronte(p, 's', 107.6, 110)), (mr, 1.6, fronte(p, 's', 110, 113.8)),   # da qui i muri e lo STOP sono in vie_nB.py
            # via alle Cantine
            ('cemento', 1.8, fronte(k, 'd', 26.9, 52)), ('cemento', 1.7, [*fronte(k, 'd', 52, 87.2), *pt(p, (90.4, -1.6))]), (mr, 1.5, fronte(k, 's', 47, 64.3)),
            # via dell'Arte Figulina
@@ -109,7 +109,7 @@ def ALTRO(V):
               og('cassonetti', c.p(96.4, -4.9), vc), og('cassonetti', c.p(148.6, -5.0), vc), og('cassonetti', f.p(1.6, 2.6), 1.0), *[og('archetto', k.p(s, -3.2), 0) for s in (13, 17.2, 21.4)], *[og('paletto', c.p(s, -5.95)) for s in (108.2, 110, 117.6, 119.2)], *[og('paletto', f.p(s, 3.05)) for s in (111.6, 113)]])
 
 CORTILE = dict(bandiere=128 | 64)   # corsia di parcheggio: ci si guida, ma il traffico non ci passa
-NODI = {3229: ('na_corso', 37.5, -1.3), 3241: ('na_corso', 67.7, -.4), 3134: ('na_corso', 92.8, -.4), 3135: ('na_corso', 101.7, -.4), 3136: ('na_corso', 125.4, -.4), 3137: ('na_corso', 147, -.4), 3138: ('na_corso', 149.4, -.4), 2940: ('na_corso', 217, -.4), 2941: ('na_corso', 223, -.3),
+NODI = {3180: ('na_corso', 3.8, -1.5), 3229: ('na_corso', 37.5, -1.3), 3241: ('na_corso', 67.7, -.4), 3134: ('na_corso', 92.8, -.4), 3135: ('na_corso', 101.7, -.4), 3136: ('na_corso', 125.4, -.4), 3137: ('na_corso', 147, -.4), 3138: ('na_corso', 149.4, -.4), 2940: ('na_corso', 217, -.4), 2941: ('na_corso', 223, -.3),
         3132: ('na_corso', 249.8, 3.9), 3130: ('na_corso', 260, 3.9), 3112: ('na_corso', 251.9, -4.0), 3111: ('na_corso', 261, -4.0), 3491: ('na_cant', 37, -.8), 3273: ('na_fig', 33, -2.1)}
 TRATTI = {
  4073: ('Corso Giuseppe Mazzini', [('na_corso', 28, -1.4), ('na_corso', 14, -.3)]), 3985: ('Via alla Massa', [('na_massa', 9, 0), ('na_massa', 15, 0)]),

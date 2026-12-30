@@ -43,13 +43,13 @@ SIN = [*G1, *G2, *VILLA[0][1:], *VILLA[1], *fitti(LEV), *fitti(SUD)[1:]]
 DES = [*W94, *W147, *ARG1, *fitti(ARG2), SPA[0], *fitti(W_S)]
 # ---- traversa da Largo Gavotti
 GV = [(-322.4, 9.5), (-322.8, -4.8), (-322.4, -18.0), (-322.6, -26.0), (-324.6, -35.0)]
-GVO = [(-325.1, 4.8), (-325.4, -4.8), (-324.6, -18.5), (-325.1, -22.0)]; GVE = [(-320.3, 3.5), (-320.3, -13.0), (-320.0, -18.0), (-319.9, -24.0)]
+GVO = [(-323.0, 9.5), (-325.1, 4.8), (-325.4, -4.8), (-324.6, -18.5), (-325.1, -22.0)]; GVE = [(-320.3, 3.5), (-320.6, -12.9), (-320.2, -18.0), (-319.9, -24.0)]
 # ---- via Alessandria: l'asse e' la riga di mezzo vera (a sud di z -300 sta fino a 1,8 m a ponente della rete)
 AL = smussa([(-173.7, -496), (-151.4, -382.2), (-140.7, -327), (-138.2, -308), (-140.0, -288), (-145.6, -268.4), (-155, -246.2), (-183.85, -199.3)], 1, 7, 2); LA = sasso(AL, AL[-1])[0]
 M1 = [(-172.7, -515), (-160.3, -458.6), (-155.8, -436.6)]; M2 = [(-149.7, -411.2), (-148.2, -401.6), (-142.7, -374.1)]   # muri a levante
 L_A = [(0, 5.1), *filo(AL, -1, M1[1:]), (64.6, 6.1), (64.7, 7.0), (69.3, 7.0), (69.4, 5.0), (80.2, 5.0), (80.3, 7.0), (87.4, 7.0), *filo(AL, -1, M2[1:2]), (125.6, 6.9), (125.7, 9.6), (131.6, 9.6), (131.7, 7.3), (164.6, 7.3), (165.4, 5.0), (199.6, 5.0), (199.7, 8.8), (204.6, 8.8), (204.7, 6.2), (232, 6.2), (246, 5.7), (250.8, 5.9)]
 K_A = [(0, 5.2), (21, 5.55), (22, 4.55), (64, 4.55), (64.7, 7.04), (69.3, 7.04), (69.4, 4.6), (80.2, 4.6), (80.3, 7.04), (87.4, 7.04), (87.5, 4.6), (125.6, 4.6), (125.7, 9.64), (131.6, 9.64), (131.7, 4.9), (164.6, 4.9), (165.4, 5.04), (199.6, 5.04), (199.7, 8.84), (204.6, 8.84), (204.7, 6.24), (232, 6.24), (246, 5.74), (250.8, 5.94), (252, 5.94)]
-S_FINE = [(261.4, 5.7), (282.2, 5.7), (283.2, 4.8), (LA, 4.8)]
+S_FINE = [(261.4, 5.8), (282.2, 5.7), (283.2, 4.8), (LA, 4.8)]
 
 VIE = [
  # stimata (nessuno scatto): dal bivio lungo i capannoni e il muro della villa, senso unico, niente marciapiedi; da z 100 le foto: muro contro muro, riga bianca lungo il parapetto del torrente
@@ -58,9 +58,9 @@ VIE = [
   cd=[*filo(DR, 1, DES, ap), (dz(321.2), 5.14), (dz(322.2), KE), (dz(370), KE), (dz(404.6), 2.3), (dz(408), 2.3)], ms=AS, md=AS,
   sosta=[('d', 'linea', dz(86.4), dz(93.2), 'b', dict(prof=2.1, senza='tutto'))]),
  # stimata: fra il muro della villa e la casa 17172
- dict(n='nf_gav', asse=GV, fs=filo(GV, -1, GVO), cs=[(0, 2.5), *filo(GV, -1, GVO, ap)], fd=filo(GV, 1, GVE), cd=[(0, 2.3), *filo(GV, 1, GVE, ap)], ms=AS, md=AS),
+ dict(n='nf_gav', asse=GV, fs=filo(GV, -1, GVO), cs=filo(GV, -1, GVO, ap), fd=filo(GV, 1, GVE), cd=[(0, 2.3), *filo(GV, 1, GVE, ap)], ms=AS, md=AS),
  # via Alessandria: due sensi, riga di mezzo; a levante muri con le inferriate, a ponente posti in linea e a spina con gli alberi e il marciapiede rosso
- dict(n='nf_aless', asse=AL, fs=[*L_A, *S_FINE], cs=[*K_A, (253, 12), (260.4, 12), (261.4, 5.74), (282.2, 5.74), (283.2, 4.84), (LA, 4.84)],
+ dict(n='nf_aless', asse=AL, fs=[*L_A, *S_FINE], cs=[*K_A, (252.6, 12), (257.6, 12), (258.6, 10.5), (260.1, 8.0), (261.4, 5.9), (282.2, 5.74), (283.2, 4.84), (LA, 4.84)],
   fd=[(0, 6.0), (34, 6.0), (34.1, 5.2), (50.4, 5.2), (50.5, 8.2), (75.4, 8.2), (75.5, 12), (78.9, 12), (79, 8.2), (101.2, 8.2), (101.5, 12.5), (112.6, 12.5), (113, 10.2), (161.6, 10.2), (162.4, 5.0), (206, 4.6), (206.6, 4.0), (225.6, 3.8), (226.2, 12.2), (249.6, 12.2), (261.8, 12.2), (262.4, 5.6), (264, 5.75), (283, 6.05), (LA, 6.1)],
   cd=[(0, 4.7), (34, 4.7), (34.8, 5.24), (50.2, 5.24), (51, 6.8), (75, 6.8), (75.6, 12.04), (78.8, 12.04), (79.4, 6.8), (101, 6.8), (101.7, 12.54), (112.4, 12.54), (113.2, 8.8), (161.4, 8.8), (162.4, 5.04), (206, 4.64), (206.6, 4.04), (225.6, 3.84), (226.2, 12.24), (234.4, 12.24), (235, 10.4), (249.4, 10.4), (250, 12.24), (261.8, 12.24), (262.4, 5.64), (264, 5.79), (283, 6.09), (LA, 6.14)],
   ms=[(0, 80.2, AS), (80.2, 400, AS)], md=[(0, 50.4, CEM), (50.4, 400, R17)],
@@ -69,16 +69,18 @@ VIE = [
   righe=[lin(0, 0, 36), lin(0, 36, 48, D3), lin(-.15, 48, 62), lin(-.15, 62, 76, D3), lin(-.25, 76, 126), lin(-.25, 126, 134, D3), lin(-.25, 134, 160), lin(0, 160, 248, D3), lin(0, 263, LA),
          lin(-4.0, .3, 37), lin(-4.0, 37, 42, D1), lin(-4.1, 42, 64), lin(-4.1, 69.6, 80), lin(-4.1, 80, 88, D1), lin(-4.2, 88, 125.6), lin(-4.2, 125.6, 132, D1), lin(-4.4, 132, 199.4), lin(-4.4, 199.4, 205, D1), lin(-4.4, 263, LA), lin(4.0, .3, 34)],
   strisce=[(252, 3.8, dict(o0=4.9, o1=10.2, scivoli=0))], sporgenze=[('d', 59.2, 2.0, 5.0, 'terra'), ('d', 82.4, 1.8, 5.0, 'terra'), ('d', 129, 2.4, 6.4, 'terra'), ('d', 141.6, 2.4, 6.4, 'terra'), ('d', 153.4, 2.4, 6.4, 'terra')]),
- # piazzale davanti al 17500: tre file a pettine contro i palazzi e contro il muro del 17509
+ # piazzale davanti al 17500: tre file a pettine contro i palazzi e contro il muro del 17509. Nelle foto le auto ci sono e le righe no (controlla_sosta.py le segnala perche' stanno contro un muro e non contro un cordolo)
  dict(n='nf_pz_n', solo=1, asse=[(-149.2, -317.1), (-163.2, -328.8)], cs=[(0, 0), (18, 0)], cd=[(0, 0), (18, 0)], sosta=[('s', 'pettine', .2, 14.7, 'b', dict(prof=4.7, senza='tutto'))]),
- dict(n='nf_pz_s', solo=1, asse=[(-148.1, -316.2), (-156.1, -306.65)], cs=[(0, 0), (13, 0)], cd=[(0, 0), (13, 0)], sosta=[('d', 'pettine', .2, 12.3, 'b', dict(prof=4.7, senza='tutto'))]),
- dict(n='nf_pz_m', solo=1, asse=[(-156.0, -299.5), (-147.6, -294.7)], cs=[(0, 0), (10, 0)], cd=[(0, 0), (10, 0)], sosta=[('d', 'pettine', 1, 8.4, 'b', dict(prof=4.7, senza='tutto'))]),
+ dict(n='nf_pz_s', solo=1, asse=[(-148.1, -316.2), (-156.1, -306.65)], cs=[(0, 0), (13, 0)], cd=[(0, 0), (13, 0)], sosta=[('d', 'pettine', .2, 12.3, 'b', dict(prof=4.7, senza='tutto', occ=.98))]),
+ dict(n='nf_pz_m', solo=1, asse=[(-156.0, -299.5), (-147.6, -294.7)], cs=[(0, 0), (10, 0)], cd=[(0, 0), (10, 0)], sosta=[('d', 'pettine', 1, 8.4, 'b', dict(prof=4.7, senza='tutto', occ=1))]),
 ]
 
 # traffico: a sud di z -300 la riga di mezzo vera sta 1-1,8 m a ponente della rete (il nodo 3170, in fondo, e' del settore nC: andrebbe a (-183,8; -199,3))
 _s = lambda z: float(np.interp(z, [p[1] for p in AL], [sasso(AL, p)[0] for p in AL]))
 NODI = {3235: ('nf_aless', _s(-268.4), 0), 3250: ('nf_aless', _s(-243.3), 0)}
-TRATTI = {4011: ('Via Alessandria', [('nf_aless', _s(z), 0) for z in (-360, -340, -325, -312, -300, -288, -278)]), 4012: ('Via Alessandria', [('nf_aless', _s(-256), 0)]), 4013: ('Via Alessandria', [('nf_aless', _s(-230), 0), ('nf_aless', _s(-208), 0)])}
+# via Della Rovere: fra z 220 e z 340 la rete passava 2-8 m a levante della strada vera, dentro i muri; il numero e' lo scarto fra l'asse e il mezzo della carreggiata
+TRATTI = {3777: ('Via Francesco Maria Della Rovere', [('nf_rovere', dz(z), o) for z, o in ((96, .5), (106, .1), (140, 0), (180, 0), (199, -.2), (215, 0), (240, 0), (260, 0), (276, .4), (293, .3), (304, .6), (314, .7), (323, .2), (336, 0), (352, 0), (372, -.2), (388, -.4))]),
+          4011: ('Via Alessandria', [('nf_aless', _s(z), 0) for z in (-360, -340, -325, -312, -300, -288, -278)]), 4012: ('Via Alessandria', [('nf_aless', _s(-256), 0)]), 4013: ('Via Alessandria', [('nf_aless', _s(-230), 0), ('nf_aless', _s(-208), 0)])}
 
 def ALTRO(V):
     r, g, a = (V['nf_' + k] for k in ('rovere', 'gav', 'aless'))
@@ -97,18 +99,18 @@ def ALTRO(V):
     siep = lambda z0, z1, d: [HE(z, d) for z in np.linspace(z0, z1, 2 + int((z1 - z0) / 5))]
     return dict(
      dominio=[BIVIO, CORTE, PIAZ, siep(300, 404, -.1) + siep(300, 404, 1.9)[::-1]], carreggiata=[BIVIO, CORTE, PIAZ],
-     aiuole=[('prato', 3, verde('s', 142, 224, 0, .35)), ('prato', 3, verde('s', 240, 255.4, 0, .35)), ('prato', 3, verde('d', 160, 257, 0, .3)), ('terra', 4, siep(302, 327.4, 0) + siep(302, 327.4, 1.8)[::-1]), ('terra', 4, siep(338, 370.6, 0) + siep(338, 370.6, 1.8)[::-1]), ('terra', 4, siep(382, 403, 0) + siep(382, 403, 1.8)[::-1]),
+     aiuole=[('prato', 3, verde('s', 142, 224, 0, .35)), ('prato', 3, verde('s', 240, 255.4, 0, .35)), ('prato', 3, verde('d', 160, 257, 0, .3)), ('terra', 4, siep(302, 336, 0) + siep(302, 336, 1.8)[::-1]), ('terra', 4, siep(343, 365.4, 0) + siep(343, 365.4, 1.8)[::-1]), ('terra', 4, siep(374.6, 403, 0) + siep(374.6, 403, 1.8)[::-1]),
              ('terra', 4, fascia(a, 87.8, 125.3, -4.75, -6.75)), ('terra', 4, fascia(a, 132, 164.4, -5.05, -7.2)), ('prato', 14, fascia(a, .4, 33.7, 4.9, 5.8)), ('terra', 12, fascia(a, 97.6, 101.0, 7.5, 11.0)), ('terra', 12, fascia(a, 69.7, 72.8, -4.7, -6.9))],
      filo_strada=[(CEM, pt(a, (64.8, -4.8), (69.2, -4.8), (69.2, -7), (64.8, -7))), (CEM, pt(a, (80.4, -4.8), (87.3, -4.8), (87.3, -7), (80.4, -7))), (CEM, pt(a, (125.8, -5), (131.5, -5), (131.5, -9.6), (125.8, -9.6)))],
-     righe=[riga('d', 106, 292, .5), riga('s', 150, 254, .5), ('b', 12, 0, bordo(r, dz(340), dz(402), KE - .5, 1.85)), ('b', 40, 0, bordo(a, 303.4, 309.2, 3.9)), ('b', 12, 0, pt(a, (228.4, 4.6), (228.2, 8.4)))],
+     righe=[riga('d', 106, 292, .5), riga('s', 150, 254, .5), ('b', 12, 0, bordo(r, dz(340), dz(402), KE - .5, 1.85)), ('b', 12, 0, pt(a, (228.4, 4.6), (228.2, 8.4)))],
      strisce=[(*pt(a, (102, 6.6), (112.4, 6.6), (112.4, 8.6), (102, 8.6)), 10)],
      segni=[['STOP', -152.4, -272.9, math.pi / 2 - .45, 2.1, 1.7], ['STOP', -146.6, -300.6, math.pi / 2, 2.1, 1.7]],
-     muri=[('muretto', 2.6, VILLA[0] + [(-373.9, 54.7)]), ('cancello', 2.6, [(-373.9, 54.7), (-375.9, 58.8)]), ('muretto', 2.6, [(-375.9, 58.8), *VILLA[1]]), ('muretto', 2.2, [(-396.5, 97.7), (-388.9, 101.5)]), ('ringhiera', 2.0, [(-325.1, 4.8), (-325.4, -4.8), (-324.7, -17.0)]),
+     muri=[('muretto', 2.6, VILLA[0] + [(-373.9, 54.7)]), ('cancello', 2.6, [(-373.9, 54.7), (-375.9, 58.8)]), ('muretto', 2.6, [(-375.9, 58.8), *VILLA[1]]), ('muretto', 2.2, [(-396.5, 97.7), (-388.9, 101.5)]), ('ringhiera', 2.0, [(-321.9, 11.9), (-325.1, 4.8), (-325.4, -4.8), (-324.7, -17.0)]),
            ('muretto+ringhiera', 1.8, [(-388.0, 110.4), (-398.7, 104.0), (-401.9, 114.0)]), ('muretto+siepe', 2.4, [(-401.9, 114.0), (-408.3, 133.6)]), ('cancello', 2.2, [(-408.3, 133.6), (-409.5, 137.4)]), ('muretto', 3.0, [(-409.5, 137.4), LEV[1]]), ('muretto', 2.6, LEV[2:5]), ('muretto', 2.6, LEV[5:7]),
            ('cancello', 2.3, LEV[6:8]), ('ringhiera', 1.9, LEV[7:9]), ('cemento', .6, LEV[8:10]),
            ('muretto', 1.2, ARG1 + ARG2[:3] + [(-466.2, 257.8)]), ('muretto', 1.2, [(-467.6, 260.0), ARG2[-1]]), ('cemento', 3.6, SPA),
            ('muretto', 2.4, SUD[:6] + [(-497.2, 351.0)]), ('muretto+ringhiera', 1.8, [(-497.2, 351.0), SUD[6]]), ('cancello', 1.8, SUD[6:8]), ('muretto', 2.0, SUD[7:]),
-           ('siepe', 3.0, siep(302, 327.4, .9)), ('cancello', 2.2, siep(328, 337.4, .7)), ('siepe', 3.0, siep(338, 370.6, .9)), ('cancello', 2.2, siep(371.2, 381.4, .7)), ('siepe', 3.0, siep(382, 403, .9)),
+           ('siepe', 3.0, siep(302, 336, .9)), ('cancello', 2.2, siep(336.6, 342.4, .7)), ('siepe', 3.0, siep(343, 365.4, .9)), ('cancello', 2.2, siep(366, 374, .7)), ('siepe', 3.0, siep(374.6, 403, .9)),
            # via Alessandria, levante
            ('muretto+ringhiera', 2.0, bordo(a, .2, 36.8, -5.15, -5.95)), ('cancello', 2.0, bordo(a, 36.8, 41.4, -5.95)), ('muretto+ringhiera', 2.0, bordo(a, 41.4, 64.6, -5.95, -6.15) + pt(a, (64.6, -14))), ('ringhiera', .8, bordo(a, 72.8, 80, -5.0)), ('siepe', 1.3, bordo(a, 69.8, 72.6, -5.9)),
            ('cancello', 1.9, pt(a, (80.6, -7.2), (87.2, -7.2))), ('muretto+ringhiera', 1.7, bordo(a, 87.4, 125.6, -6.95)), ('cancello', 2.2, pt(a, (125.9, -9.7), (131.4, -9.7))), ('muretto+ringhiera', 1.7, bordo(a, 131.8, 164.6, -7.4)), ('cancello', 1.8, pt(a, (199.8, -8.9), (204.5, -8.9))),
@@ -117,8 +119,8 @@ def ALTRO(V):
            ('siepe', .7, bordo(a, .8, 33.4, 5.35)), ('siepe', 1.1, bordo(a, 98, 100.6, 9.2)), ('siepe', 1.5, bordo(a, 60.6, 75, 8.4)), ('muretto+ringhiera', 1.5, bordo(a, 50.6, 60, 8.3)), ('muretto', 1.2, bordo(a, 84, 98.6, 8.35)), ('muretto+siepe', 1.7, bordo(a, 114, 143, 10.4)), ('muretto+ringhiera', 1.6, bordo(a, 143, 161, 10.4)),
            ('ringhiera', .8, bordo(a, 207, 225.8, 4.15, 3.95)), ('muretto+ringhiera', 1.8, bordo(a, 262.6, 271.6, 5.8, 5.95))],
      oggetti=[ogg('lampione', a, s, -o) for s, o in ((48, 5.2), (93, 5.6), (136, 6), (180, 5.6), (214, 6.6), (253.4, 6.6))] + [ogg('paletto', a, s, -6.2) for s in np.arange(134, 163, 4.6)] + [ogg('archetto', a, s, 5.75) for s in np.arange(273, 298, 2.1)]
-             + [ogg('armadietto', a, s, -6.2) for s in (89.2, 90.6)] + [ogg('cassonetti', a, 205.4, 6.2), ogg('lampione', r, dz(264), 2.6), ogg('lampione', r, dz(352), 4.9), ogg('lampione', r, dz(396), 3.6), ogg('cassonetti', r, dz(139.4), -2.2)]
+             + [ogg('armadietto', a, s, -6.2) for s in (89.2, 90.6)] + [ogg('cassonetti', a, 205.4, 6.2), ogg('lampione', r, dz(145), -3.5), ogg('lampione', r, dz(262), 3.5), ogg('lampione', r, dz(355), 4.9), ogg('palo', r, dz(385), -4.6), ogg('cassonetti', r, dz(139.4), -2.2)]
              + [alb(a.p(s, o), sp, h) for s, o, sp, h in ((59.2, 5.8, 'latifoglia', 6.5), (82.4, 5.8, 'latifoglia', 5), (96.6, 7.5, 'latifoglia', 7), (129, 7.3, 'latifoglia', 7.5), (141.6, 7.3, 'latifoglia', 7.5), (153.4, 7.3, 'latifoglia', 7.5), (209.4, 6.6, 'cedro', 9))] + [alb(a.p(*p), 'pino', 12) for p in pini]
              + [alb(a.p(s, -9.6), 'olivo', 4.5) for s in np.arange(91, 124, 5.2)] + [alb(a.p(s, -9.4), 'cipresso', 5) for s in np.arange(133.4, 164.6, 3.1)]
-             + [alb(p, 'cipresso', h) for p, h in (((-397.6, 106.2), 9), ((-398.4, 108.8), 10), ((-399.2, 111.4), 9))] + [alb((-416.8, 166.0), 'pino', 10)] + [alb(HE(z, 1.0), 'cipresso', 4.6) for z in [*np.arange(303, 327, 4.6), *np.arange(339.4, 370, 4.6), *np.arange(383.4, 402, 4.6)]],
+             + [alb(p, 'cipresso', h) for p, h in (((-397.6, 106.2), 9), ((-398.4, 108.8), 10), ((-399.2, 111.4), 9))] + [alb((-416.8, 166.0), 'pino', 10)] + [alb(HE(z, 1.0), 'cipresso', 4.6) for z in [*np.arange(303, 335.6, 4.6), *np.arange(344.6, 365, 4.6), *np.arange(376.4, 402, 4.6)]],
      pulisci=[fascia(a, 87.4, 125.4, -6.9, -8), fascia(a, 131.8, 164.6, -7.3, -9)])

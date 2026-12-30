@@ -1,7 +1,7 @@
 // Luoghi di Albisola Capo a levante disegnati a mano dai video (gt85): la sfera azzurra della rotonda, il pilone con l'edicola fra i due corsi, la scalinata in fondo a via al Mare.
 // Quote sopra il terreno (S.ground); misure lette dalle foto, le più piccole a occhio.
-import { asse } from './luoghi_centro.js?v=gt84';
-import { TR } from './trame.js?v=gt84';
+import { asse } from './luoghi_centro.js?v=gt85';
+import { TR } from './trame.js?v=gt85';
 
 const PI = Math.PI;
 // anello o cono attorno a (x, z): raggi e quote in basso e in alto

@@ -167,7 +167,7 @@ def ALTRO(V):
       ('muretto', .6, lungo(cn, (13.4, 5.5), (30, 5.6))), ('ringhiera', 1.8, lungo(cn, (31, 5.7), (38.6, 5.7))), ('muretto+ringhiera', 1.5, lungo(cn, (41, 7.4), (62, 7.4))), ('siepe', 2.0, lungo(cn, (63.4, 5.3), (87, 5.6))),
       # via Balbi, campo a est
       ('siepe', 1.5, lungo(ba, (12, -4.15), (86, -4.15))), ('ringhiera', 1.4, lungo(ba, (92, -4.15), (150, -4.15)))],
-     oggetti=[alb((RX, RZ), 'palma', 3), alb((RX - 1.7, RZ + 1.1), 'arbusto', 1.2), alb((RX + 1.5, RZ + 1.5), 'arbusto', 1.1), alb((RX + .6, RZ - 1.9), 'arbusto', 1.2), ['lampione', RX + .9, RZ - .4, 0, {}],
+     oggetti=[alb((RX, RZ), 'palma', 3), alb((RX - 1.7, RZ + 1.1), 'arbusto', 1.2), alb((RX + 1.5, RZ + 1.5), 'arbusto', 1.1), alb((RX + .6, RZ - 1.9), 'arbusto', 1.2),
       # corso: platani e pini
       alb(f.p(8, -6.4), 'pino', 11), alb(f.p(15, -6.6), 'pino', 11), alb(f.p(53, -6.9), 'latifoglia', 7), alb(f.p(70.5, -7.4), 'latifoglia', 8), alb(f.p(97.6, -7.9), 'leccio', 7), *(alb(f.p(s, 6.4)) for s in (29, 46, 63, 80, 97, 110, 119)), *(alb(f.p(s, 3.9)) for s in (149, 174, 196, 206, 217, 228, 251)), alb(f.p(185.2, -6.2)), alb(f.p(171.4, -8.2), 'palma', 7),
       *fila('paletto', f, 145, 233, 3.4, 4.0), *(['panchina', *map(float, f.p(s, 5.9)), float(np.arctan2(-f.u[0][1] * -1, -f.u[0][0])), {}] for s in (201, 212, 223)),

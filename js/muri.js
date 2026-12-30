@@ -14,8 +14,8 @@
 //   j: [sbalzo dei piani alti sul terreno, di quanto si allunga o si accorcia ai due capi per incontrare il lato vicino, 1 se lì si vede il fianco (due volte), piano da cui comincia] } } }
 // misure in centimetri, tinte come interi, -1 = nessuna
 import * as THREE from 'three';
-import { GLSL as FGLSL, U as FU } from './facciate.js?v=gt84';
-import { planMuri } from './signs.js?v=gt84';
+import { GLSL as FGLSL, U as FU } from './facciate.js?v=gt85';
+import { planMuri } from './signs.js?v=gt85';
 
 const LETTERE = '.fFpPvVbslgcaAod', CV = 9, AP = [   // per lettera: davanzale e architrave (metri dal pavimento, per un piano di 3,05), profondità del vano, prima casella dell'atlante
   [0, 0, 0, 0], [1.08, 2.48, 0.2, 0], [0.18, 2.5, 0.2, 4], [1.08, 2.48, 0.2, 0], [0.18, 2.5, 0.2, 4], [1.08, 2.48, 0.17, 0], [0.18, 2.55, 0.17, 4], [1.5, 2.35, 0.17, 23],

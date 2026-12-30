@@ -73,7 +73,7 @@ def ALTRO(V):
         for i in range(len(v.s) - 1): a, c = v.s[i] + .15, v.s[i + 1] - .15; Q.append((*pt(v, (a, -w / 2), (c, -w / 2), (c, w / 2), (a, w / 2)), max(2, round((c - a) / 1.0))))
         return Q
     bande = lambda s0, k, o0, o1, passo=1.15: [('b', 30 + 5 * i, 0, pt(p, (s0 + k * i * passo, o0), (s0 + k * i * passo, o1))) for i in range(5)]   # rallentatori ottici prima delle strisce
-    fila = lambda K, h: ('muretto', h, K)
+    fila = lambda K, h: ('pietra', h, K)
     MU = [(178.6, 277.57), (177, 277.93), (140, 286.4), (129.8, 288.7), (112.2, 294.6), (97.9, 300.4), (86.3, 306.2), (61.7, 321.1), (31.5, 340.9), (27, 343.7)]; mu = Via(dict(n='', asse=MU)); ms_ = ascissa(MU)
     pezzo = lambda x0, x1, h: fila(pt(mu, *[(q, .1) for q in [ms_(x0), *[float(k) for k in mu.s if ms_(x0) + .3 < k < ms_(x1) - .3], ms_(x1)]]), h)
     return dict(

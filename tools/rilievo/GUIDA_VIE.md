@@ -36,4 +36,4 @@ Fra due misure diverse di 10-15 cm si sceglie **un** numero e lo si tiene per tu
 - Il dominio cancella il ricalco vecchio: quello che resta fuori resta storto. Le vie confinanti devono toccarsi, i cortili e le aiuole lungo la strada vanno presi dentro o messi in `pulisci`.
 - Alberi: quelli ricalcati dentro il dominio spariscono; riscriverli (`sporgenze` con aiuola nella fila di sosta, oppure `oggetti`: `['albero', x, z, 0, dict(sp='platano', h=9)]`). Elenco di prima: `vie_aiuto.py cose x0 z0 w h`. Pali, cestini, cartelli restano e vanno da soli sul marciapiede.
 - Materiali: 3 mattoncini rossi, 17 resina rossa o asfalto rosso, 2 fasce grigie e rosse di corso Mazzini, 16 cemento, 11 pietra grigia, 1 lastre; aiuole prato, terra, ghiaia, ghiaino, cemento.
-- Muri: muretto, ringhiera, siepe, muretto+ringhiera, muretto+siepe, cemento, cancello, sbarra; altezza in metri.
+- Muri: muretto, ringhiera, siepe, muretto+ringhiera, muretto+siepe, cemento, pietra (vecchia, a vista), guardrail (.7), cancello, sbarra; altezza in metri.

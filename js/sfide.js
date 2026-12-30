@@ -5,11 +5,11 @@
 // Un modulo: static ramo (nome in G.sfide e in data/sfide.json), static base (valori di partenza salvati), static pronta (finché è false
 // non si vede da nessuna parte), constructor(H, D); se li ha: update(dt, S), poi(), blips(), pagina(), obiettivo(), atterrato(f, S),
 // smetti(perché). Il suo ramo salvato è this.R. I segni luminosi si creano nel costruttore (js/segni.js).
-import { Velox } from './velox.js?v=gt84';
-import { Fantasma } from './fantasma.js?v=gt84';
-import { Anelli } from './anelli.js?v=gt84';
-import { Lanci } from './lanci.js?v=gt84';
-import { Tuta } from './tuta.js?v=gt84';
+import { Velox } from './velox.js?v=gt85';
+import { Fantasma } from './fantasma.js?v=gt85';
+import { Anelli } from './anelli.js?v=gt85';
+import { Lanci } from './lanci.js?v=gt85';
+import { Tuta } from './tuta.js?v=gt85';
 
 const MODULI = [['velox', Velox], ['fantasma', Fantasma], ['anelli', Anelli], ['lanci', Lanci], ['tuta', Tuta]];
 const PAUSA = 60;         // secondi prima che una proposta già vista possa tornare

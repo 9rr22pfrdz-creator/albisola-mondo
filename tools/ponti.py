@@ -16,6 +16,8 @@ RIALZI = [
          muri=[MURO, [(-309.5, 943.2), (-309.5, 932)]], fuori=[[(-340, 935), (-310, 931.8), (-305.5, 929.8), (-300.5, 924.5), (-297, 920.5), (-285, 912), (-285, 895), (-340, 895)]]),
     dict(area=[(-381, 965.7), (-383.4, 971.6), (-395, 976.4), (-408.5, 981.5), (-410.5, 976.7), (-397, 971.5)], y=lambda x, z: 6.4 - 3 * min(1, max(0, (-386 - x) / 22)), scarpa=.6, muri=[], fuori=[]),   # rampa verso il lungomare di Albissola
 ]
+# ---- posti dove il terreno smussato fa un dosso che non c'e': dentro l'area si abbassa alla quota data (gt85: spiazzo sotto la spalla della ferrovia in via Casarino)
+ABBASSA = [dict(area=[(-506.4, 402), (-528, 407), (-531, 421), (-528, 440), (-504, 440)], y=4.6)]
 # ---- impalcati: id nel riquadro -> campi nuovi (w = larghezza guidabile, mano = lo disegna js/ponti.js, mr = cordoli dei marciapiedi rialzati a destra e a sinistra dell'asse e alzata)
 P = lambda c: [round(v, 2) for x, y, z in c for v in (x, y, z)]
 def asse(a, b, y, n=20):   # y(s) lungo un asse dritto
@@ -55,6 +57,14 @@ def main():
                             if g > 0 and any(LineString([(x, z), A.exterior.interpolate(A.exterior.project(p)).coords[0]]).buffer(.05).intersects(m) for m in M): continue   # dall'altra parte del muro
                             y = R['y'](x, z) - R['scarpa'] * g; v = round(y * 20)
                             if v > h[r * 81 + c]: pr['h'].setdefault(f'{i}_{j}', {}).setdefault(str(r * 81 + c), h[r * 81 + c]); h[r * 81 + c] = v; n += 1
+        for R in ABBASSA:
+            A = Polygon(R['area']); b = A.bounds
+            for i in range(int((b[0] + 6800) // 200), int((b[2] + 6800) // 200) + 1):
+                for j in range(int((b[1] + 2800) // 200), int((b[3] + 2800) // 200) + 1):
+                    t = d(i, j); h = t['h']
+                    for q in range(6561):
+                        v = round(R['y'] * 20)
+                        if h[q] > v and A.contains(Point(t['ox'] + q % 81 * 2.5, t['oz'] + q // 81 * 2.5)): pr['h'].setdefault(f'{i}_{j}', {}).setdefault(str(q), h[q]); h[q] = v; n += 1
         for (i, j, k), v in PONTI.items():
             t = d(i, j); pr['br'].setdefault(f'{i}_{j}', json.loads(json.dumps(t['br']))); [b.update(v) for b in t['br'] if b['id'] == k]
         for (i, j, k), v in PONTI.items():   # righe a terra di prima lungo il ponte: le ridisegna js/ponti.js

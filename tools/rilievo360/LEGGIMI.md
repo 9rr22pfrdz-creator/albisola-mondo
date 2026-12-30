@@ -147,4 +147,12 @@ Problemi di questo giro:
 - **Vie**: un agente per settore da 1,4-1,8 km, circa 300 mila gettoni e 40 minuti. Il tempo se ne va nel disegno di controllo: `vie_dritte.applica` ora impiega la metà (marciapiedi uniti una volta sola).
 - **Muri di confine**: oltre a `aree_str` ci sono `divisori.json`, `sostegni.json` e `manufatti.json` in `data-src/dbt`, con muri, sostegni e marciapiedi rilevati.
 - **Rallentatori ottici**: le bande bianche su una corsia sola non sono strisce pedonali.
+- **`fs` e `fd` (o `cs` e `cd`) devono finire alla stessa `s`**: se no il bordo si chiude in diagonale e resta una punta o un buco, senza avviso.
+- **Oggetti sulla carreggiata** a più di 4 m da un marciapiede vengono tolti; dentro una rotonda serve un buco nell'anello, se no sparisce anche il lampione.
+- **Marciapiedi sotto 4,8 m fra strada e piazzale**: il raccordo dell'asfalto se li mangia; si salvano con `sporgenze` su una via `solo`.
+- **Moduli in `attesa`** (`zona.json`): `controlla` dice 0 vie se non si nominano in `GT_VIE`, coi moduli da cui dipendono (`vie_ovest` vuole `vie_nordovest`).
+- **Spostamento dell'ortofoto**: cambia da settore a settore, da 0 a 1,8 m; ogni agente lo rimisura e lo scrive in testa al file.
+- **Campagna** (Luceto, La Pace): circa un terzo delle case non si vede dai video, dietro muri e alberi; non si inventano.
+- **Muri**: tipi `pietra` e `guardrail` aggiunti a fine gt85: su colline e vecchi giardini quasi tutti i muri sono di pietra.
+- **Terreno**: attorno a spalle e argini il modello smussato fa dossi; `ABBASSA` in `tools/ponti.py` li toglie, `RIALZI` li alza.
 - **Foto nel gioco**: due giri di scatti insieme vogliono nomi di vista diversi, se no si sovrascrivono; con gli agenti che disegnano il browser va in tempo scaduto.

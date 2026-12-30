@@ -19,7 +19,7 @@ import hashlib, math, os, sys
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
-COL = dict(b=0, u=1, g=2); MURI = {'muretto': 0, 'ringhiera': 1, 'siepe': 2, 'muretto+ringhiera': 3, 'muretto+siepe': 4, 'sbarra': 6, 'cemento': 14, 'cancello': 15}; FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); RAGGIO = 2.4
+COL = dict(b=0, u=1, g=2); MURI = {'muretto': 0, 'ringhiera': 1, 'siepe': 2, 'muretto+ringhiera': 3, 'muretto+siepe': 4, 'sbarra': 6, 'cemento': 14, 'cancello': 15, 'pietra': 16, 'guardrail': 17}; FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); RAGGIO = 2.4
 CARCOL = [0xe8e8e8, 0x2a2c30, 0x9a9da1, 0xc4c8cc, 0x3a6aa0, 0xb02a2a, 0xf4f4ee, 0x6d7d55, 0xd8c49a, 0x4a86c0, 0xb4b4b4, 0x7a3a3a, 0xf0f0f0, 0xdedede, 0x8e9296, 0xf2f2f2, 0x4c4f54, 0x3a3d42]
 SIMB = {'freccia': ('FRE', 128, 256), 'freccia_destra': ('FRC', 192, 256), 'freccia_sinistra': ('FRC-', 192, 256), 'freccia_dritta_destra': ('FRM', 192, 256), 'freccia_dritta_sinistra': ('FRM-', 192, 256), 'pedone': ('PED', 160, 256), 'disabili': ('DIS', 224, 256)}
 def caso(*k): return int.from_bytes(hashlib.md5('|'.join(map(str, k)).encode()).digest()[:6], 'big') / 2 ** 48
