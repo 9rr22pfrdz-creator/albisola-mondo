@@ -1,7 +1,7 @@
 # viste raddrizzate e facciate in piano dagli scatti (solo per leggere: niente di questo va nel gioco)
 import json, os, cv2, numpy as np
 from functools import lru_cache
-from elenco import Z, dentro, dist
+from elenco import Z, dentro, dist, strada
 X0, Z0 = -6800, -2800
 MEI = [(1.94817, 4615.36, 4613.29, 2996.79, 3011.99, .36996204, 1.45379269, -4.25095463), (1.94817, 4624.82, 4624.77, 2998.39, 3008.34, .38929042, 1.34922862, -4.07857132)]
 ALT = 1.65
@@ -19,6 +19,12 @@ def suolo(x, z):
     i, j = int((x - X0) // 200), int((z - Z0) // 200); t = tile(i, j)
     if not t: return 0
     a, b = (x - t['ox']) / 2.5, (z - t['oz']) / 2.5; return t['h'][min(80, round(b)) * 81 + min(80, round(a))] * .05
+@lru_cache(None)
+def quota(x, z):   # altezza della strada: sui ponti il terreno e' molto piu' in basso
+    if os.path.exists('net.json'):
+        d, y, _ = strada(x, z)
+        if d < 9: return y
+    return suolo(x, z)
 @lru_cache(12)
 def foto(n, f, k): return cv2.imread('occhi/%s_%d_%d.jpg' % (n, k, f))
 def base(U, az):
@@ -27,7 +33,7 @@ ALTV = json.load(open('alt.json')) if os.path.exists('alt.json') else {}
 CORR = json.load(open('corr.json')) if os.path.exists('corr.json') else {}
 INCL = json.load(open('incl.json')) if os.path.exists('incl.json') else {}
 def camera(n, f):
-    p = POSE[n, f]; dx, dz, da = CORR.get('%s_%d' % (n, f), (0, 0, 0)); x, z = p[1] + dx, p[2] + dz; return np.array([x, suolo(x, z) + ALTV.get(n, ALT), z]), p[3] + da, p[6:9]
+    p = POSE[n, f]; dx, dz, da = CORR.get('%s_%d' % (n, f), (0, 0, 0)); x, z = p[1] + dx, p[2] + dz; return np.array([x, quota(x, z) + ALTV.get(n, ALT), z]), p[3] + da, p[6:9]
 def lente(k, c, a):
     m = 1 if k == 0 else -1; return base(np.array([m * a[1], a[0], m * a[2]]), c + np.pi / 2 * m)
 def colora(n, f, V):
@@ -48,8 +54,9 @@ def vista(n, f, az, fov=95, w=1100, h=760, su=.12):
     return colora(n, f, av + x[..., None] * de - y[..., None] * np.array([0, 1., 0])), F
 def palazzi():
     P = {}
-    for i in range(31, 37):
-        for j in range(14, 20):
+    xs, zs = [p[0] for p in Z], [p[1] for p in Z]
+    for i in range(int((min(xs) - 60 - X0) // 200), int((max(xs) + 60 - X0) // 200) + 1):
+        for j in range(int((min(zs) - 60 - Z0) // 200), int((max(zs) + 60 - Z0) // 200) + 1):
             t = tile(i, j)
             for b in (t or {'b': []})['b']: P[b['id']] = b
     return P

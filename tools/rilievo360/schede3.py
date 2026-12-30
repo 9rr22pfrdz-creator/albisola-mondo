@@ -5,14 +5,15 @@ import sys, os, json, pickle, numpy as np, cv2
 import viste
 ESITO = os.environ.get('ESITO', 'esito12'); E = pickle.load(open('sfm/%s.pkl' % ESITO, 'rb')); BASE = json.load(open('sfm/corr_base.json')); IK = {k: i for i, k in enumerate(E['K'])}; BU = np.bincount(E['cam'], E['vivo'], len(E['K'])) >= 25; colora0 = viste.colora
 AF = pickle.load(open('sfm/affida_%s.pkl' % ESITO, 'rb'))
-for k, (r, y0, y1) in json.load(open('case_zona.json')).items():
+if os.path.exists('case_zona.json'):
+  for k, (r, y0, y1) in json.load(open('case_zona.json')).items():
     if k in viste.PAL: viste.PAL[k].update(r=r, y0=y0, y1=y1)
 def camera(n, f): i = IK[n, f]; return E['Q'][i], viste.POSE[n, f][3] + BASE.get('%s_%d' % (n, f), (0, 0, 0))[2], viste.POSE[n, f][6:9]
 viste.camera = camera; viste.colora = lambda n, f, V: colora0(n, f, V @ E['R'][IK[n, f]])
 import schede; from schede import *
 af = lambda k: AF[k] if isinstance(AF, dict) else AF[IK[k]]
 schede.PK = PK = [k for i, k in enumerate(E['K']) if BU[i] and af(k) < 12]; schede.PP = PP = np.array([E['Q'][IK[k]][[0, 2]] for k in PK])
-ZONA = np.array([(-300, 392), (-235, 392), (-140, 368), (-25, 345), (35, 395), (100, 520), (125, 572), (165, 690), (215, 700), (235, 860), (60, 900), (-100, 915), (-255, 905), (-235, 850), (-290, 690), (-320, 560)], np.float32)
+ZONA = np.array(viste.Z, np.float32)
 def foglio(id, lato, cart='s3'):
     b = PAL[id]; L = next(l for l in lati(b) if l[0] == lato); T = scheda(b, L)
     if not T: return

@@ -2,7 +2,7 @@
 from sfm2c import *
 import time
 t0 = time.time(); K = sorted(POSE); ID = {k: i for i, k in enumerate(K)}; N = len(K); C = pickle.load(open('sfm/coppie_c.pkl', 'rb')); VID = np.array([k[0] for k in K]); NF = np.array([k[1] for k in K])
-G = np.array([POSE[k][1:3] for k in K], float); P0 = np.array([PB[k] for k in K]); YS = np.array([suolo(*p) for p in P0]) + 2.; seg = [(i, i + 1, NF[i + 1] - NF[i]) for i in range(N - 1) if VID[i] == VID[i + 1] and NF[i + 1] - NF[i] <= 8]
+G = np.array([POSE[k][1:3] for k in K], float); P0 = np.array([PB[k] for k in K]); YS = np.array([quota(*p) for p in P0]) + 2.; seg = [(i, i + 1, NF[i + 1] - NF[i]) for i in range(N - 1) if VID[i] == VID[i + 1] and NF[i + 1] - NF[i] <= 8]
 a = np.array([ID[c[0]] for c in C]); b = np.array([ID[c[1]] for c in C]); psi = np.array([c[2] for c in C]); T = np.array([c[3] for c in C]); n = np.array([c[4] for c in C], float); par = np.array([c[6] for c in C])
 # --- giro di ogni scatto
 yaw = np.zeros(N); w = np.ones(len(C))
