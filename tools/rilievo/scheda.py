@@ -7,6 +7,13 @@ import cv2, numpy as np
 Q = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(Q))
 import muri
 CASE = json.load(open(os.path.join(os.path.dirname(Q), 'rilievo360', 'case_zona.json')))
+def altre():   # palazzi fuori dalla prima zona: contorno e quote direttamente dai riquadri
+    for i in range(24, 40):
+        for j in range(4, 20):
+            p = os.path.join(os.path.dirname(Q), '..', 'data', 't', f'{i}_{j}.json')
+            if os.path.exists(p):
+                for b in json.load(open(p))['b']: CASE.setdefault(b['id'], [b['r'], b['y0'], b['y1']])
+if any(not a.startswith('-') and a.rsplit('_', 1)[0] not in CASE for a in sys.argv[1:-1]): altre()
 bgr = lambda c: (c & 255, (c >> 8) & 255, (c >> 16) & 255)
 def disegna(nome, cart):
     s = json.load(open(f'{cart}/f_{nome}.json')); r, y0, y1 = CASE[s['id']]; R = np.array(r).reshape(-1, 2); n = len(R); qs = s['q'] if isinstance(s['q'], list) else [s['q']]; H = s.get('gronda') or y1 - y0
