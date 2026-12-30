@@ -19,6 +19,7 @@ import { PONENTE_PUNTI } from './luoghi_ponente.js?v=gt87';
 import { NORD_PUNTI } from './luoghi_nord.js?v=gt87';
 import { sopra } from './sopra.js?v=gt87';
 import { PONTI_PUNTI } from './ponti.js?v=gt87';
+import { muriSalto } from './salti.js?v=gt87';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI, ...SUPERIORE, ...CAPO };
@@ -68,7 +69,7 @@ export function* buildLuoghi(t, d, S) {   // un luogo per tappa (gt62)
   let qui = null; for (const b of d.b) { const l = luogo(b); if (l && l.fai) (qui || (qui = [])).push([l, b]); }
   const ogg = PUNTI.filter((o) => o.x >= d.ox && o.x < d.ox + 200 && o.z >= d.oz && o.z < d.oz + 200);   // oggetti senza palazzo
   const su = d.b.filter((b) => b.fa && b.fa.S && !luogo(b));   // (gt85) attici, torrette, pergolati sopra i tetti rilevati
-  if (!qui && !ogg.length && !su.length) return;
+  if (!qui && !ogg.length && !su.length && !d.sa) return;
   const { quad } = S;
   S.t = t; S.d = d; S.coll = t.coll;
   S.lato = (b, q) => {
@@ -85,6 +86,7 @@ export function* buildLuoghi(t, d, S) {   // un luogo per tappa (gt62)
     quad(P(s0, t0, y1), P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), col); quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), k(.7));
   };
   const verde = []; S.pianta = (...v) => verde.push(v);   // cespugli e siepi: [specie, x, z, quota, larghezza, altezza, profondità, giro, chiaro] (piantaVerde in js/alberi.js)
+  if (d.sa) { yield; try { S.trama(0); muriSalto(S); } catch (e) { console.warn('muri dei terrazzamenti', e && e.message); } }
   for (const o of ogg) { yield; try { S.trama(0); o.fai(S, o.x, o.z); } catch (e) { console.warn('luogo', o.x, o.z, e && e.message); } }
   for (const [l, b] of qui || []) { yield; try { S.trama(0); l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); } }
   for (const b of su) { yield; try { S.trama(0); sopra(b, S); } catch (e) { console.warn('sopra', b.id, e && e.message); } }

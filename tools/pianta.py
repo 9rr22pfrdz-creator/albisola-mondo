@@ -269,10 +269,10 @@ def principale(togli=False):
                 u = np.array(q.coords); u = u[::-1] if l.project(Point(u[0])) > l.project(Point(u[-1])) else u; ww = [int(round(np.interp(l.project(Point(v)), s, w))) or 1 for v in u]; tagli.append([m, ww, cm(u, ox, oz), an, 0])
         if tagli: pv['sw'] = tagli
         no['trees'] = [e[:2] for e in d.get('trees') or [] if dentro(e[0], e[1])]; no['props'] = [e[:2] for e in d.get('props') or [] if dentro(e[0], e[1])]; no['cars'] = [e[:2] for e in (d.get('cars') or []) + (su.get('cars') or []) if dentro(e[0], e[1])]
-        no['wl'] = [i for i, e in enumerate(d.get('wl') or []) if nl(e[2])]
+        no['wl'] = [i for i, e in enumerate(d.get('wl') or []) if nl(e[2] if not 9 <= e[0] <= 13 else [v for k, v in enumerate(e[2]) if k % 3 < 2])]   # i tipi 9-13 hanno i punti a terne x, z, quota
         for i, e in enumerate(d.get('wl') or []):   # (gt82) muretti generici lungo le vie a sezioni dritte: si tolgono solo nel tratto accanto alla via
             if i in no['wl'] or e[0] > 6 and e[0] != 9 or len(e[2]) < 4: continue
-            l = LineString(list(zip(e[2][::2], e[2][1::2])))
+            l = LineString(list(zip(e[2][::3], e[2][1::3], e[2][2::3])) if e[0] == 9 else list(zip(e[2][::2], e[2][1::2])))   # shapely tiene la quota nei tagli
             nm = Q.nomuri if e[0] != 9 else Q.nogr   # i guard-rail di prima solo dove c'e' quello rilevato (gt87)
             if not l.intersects(nm): continue
             no['wl'].append(i); [pv['wl'].append([e[0], e[1], [round(v, 2) for p in q.coords for v in p], *e[3:]]) for q in tratti(l.difference(nm)) if e[0] != 6 and q.length > 2]

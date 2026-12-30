@@ -321,15 +321,12 @@ function campanile(b, S) {
 }
 
 // ------------------------------------------------------------------ lungomare: piazzale sul mare, padiglione, bagni, palazzi colorati
-const PIAZ = 4.55;   // quota vera del piazzale: nel terreno di partenza scende a scarpata verso la spiaggia
-function piazzaleMare(d) { for (let j = 0; j <= 80; j++) for (let i = 0; i <= 80; i++) { const x = d.ox + i * 2.5, z = d.oz + j * 2.5; if (z < 899 || z > 920.1 || x < -126 || x > -74) continue; const k = Math.min(1, (x + 127.5) / 7.5) * (x > -81 ? (z > 908 ? 0 : (x + 72.5) / -10) : 1), q = j * 81 + i; if (k > 0 && d.h[q] < PIAZ * 20) d.h[q] = Math.round(d.h[q] + (PIAZ * 20 - d.h[q]) * k); } }
 function scatolaMuro(S, a, b, h, hw, c, cc, giu = 0.6) { const F = asse(S, a, b, [a[0], a[1] - 1e3]), y = Math.min(S.ground(...a), S.ground(...b)); F.box(0, F.L, -hw, hw, y - giu, y + h, c, { d: 1 }); if (cc) F.box(-0.04, F.L + 0.04, -hw - 0.05, hw + 0.05, y + h, y + h + 0.1, cc, { s: 1, d: 1 }); S.coll.push({ seg: [...a, ...b], y: y - giu, h: h + giu + 0.1, ya: y + h, yb: y + h, hw }); return F; }
-// ringhiera bianca di tubi su un cordolo, lungo un tracciato
-function ringMare(S, p) { const W = S.lin(0xe9ebe9), G = S.lin(0xb9b6ac); for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], F = asse(S, a, b, [a[0], a[1] - 1e3]), n = Math.max(1, Math.round(F.L / 1.6)), y = PIAZ; F.box(0, F.L, -0.18, 0.18, y - 2, y + 0.14, G, { d: 1 }); for (let k = 0; k <= n; k++) F.box(F.L * k / n - 0.025, F.L * k / n + 0.025, -0.025, 0.025, y + 0.1, y + 1.08, W, { d: 1 }); for (const h of [0.42, 0.72, 1.04]) F.box(0, F.L, -0.022, 0.022, y + h, y + h + 0.045, W, { s: 1, d: 1 }); S.coll.push({ seg: [...a, ...b], y: y - 2, h: 3.1, ya: y + 1.08, yb: y + 1.08, hw: 0.18 }); } }
 function lungomare(S) {
   const l = S.lin, AS = l(0x66676a), g = (x, z) => S.ground(x, z);
-  { const h = (x, z) => [x, g(x, z) + 0.03, z]; S.trama(TR.asfalto); for (let x = -122.5; x < -80; x += 2.5) for (let z = 902.5; z < 920; z += 2.5) { S.tri(h(x, z), h(x, z + 2.5), h(x + 2.5, z), AS); S.tri(h(x + 2.5, z), h(x, z + 2.5), h(x + 2.5, z + 2.5), AS); } S.trama(0); }
-  ringMare(S, [[-112.6, 919.6], [-100, 920], [-81.3, 919.8], [-81.3, 909]]);
+  // asfalto fino al muro verso la spiaggia (il muro e la ringhiera li fa js/salti.js)
+  { const M = [[-199, 926.8], [-193, 926.5], [-181, 925.4], [-161, 923.5], [-150, 922.4], [-146.6, 920], [-81.5, 920]], fine = (x) => { for (let i = 1; i < M.length; i++) if (x <= M[i][0]) { const [a, b] = M[i - 1], [c, d] = M[i]; return b + (d - b) * (x - a) / (c - a); } return 920; }, h = (x, z) => [x, g(x, z) + 0.03, z], X = []; for (let x = -199; x < -81.6; x += 2.5) X.push(x); X.push(-81.5); S.trama(TR.asfalto);
+    for (let i = 0; i + 1 < X.length; i++) { const a = X[i], b = X[i + 1], z0 = a < -122.5 ? 905 : 902.5, n = 7, A = (k) => h(a, z0 + (fine(a) - z0) * k / n), B = (k) => h(b, z0 + (fine(b) - z0) * k / n); for (let k = 0; k < n; k++) { S.tri(A(k), A(k + 1), B(k), AS); S.tri(B(k), A(k + 1), B(k + 1), AS); } } S.trama(0); }
   // aiuola tonda: corona di mattoni rosati, terra, cespugli (le palme sono fra gli alberi della mappa)
   { const x = -85.5, z = 914.6, y = g(x, z), M = l(0xd39a80); S.trama(TR.mattoni); tornio(S, x, z, [[2.45, y - 0.3], [2.45, y + 0.5], [2.1, y + 0.5], [2.1, y + 0.42]], 20, M); S.trama(TR.prato); tornio(S, x, z, [[2.12, y + 0.42], [0, y + 0.55]], 16, l(0x6f7a45)); S.trama(0); S.coll.push({ c: [x, z, 2.45] }); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = 0.45 + 0.25 * caso(i, 4); palla(S, x + Math.cos(a) * 1.5, z + Math.sin(a) * 1.5, r, l(0x465a38), l(0x566844), y + 0.45); } }
   // pennoni bianchi, due con la bandiera (tinte unite)
@@ -497,22 +494,53 @@ function sostegno(S, p, y1, fuori, arch = 1) {
     F.box(-0.04, F.L + 0.04, -0.5, 0.1, y1 - 0.2, y1, K, { s: 1, d: 1 }); if (arch) { F.pan(0, F.L, ya, y1 - 0.2, 0.04, K); F.S.quad(F.P(0, 0, ya), F.P(F.L, 0, ya), F.P(F.L, 0.04, ya), F.P(0, 0.04, ya), H); F.pan(0, F.L, y1 - 1.4, y1, -0.5, K); S.trama(TR.ghiaia); S.quad(F.P(-0.3, -0.5, y1 - 0.95), F.P(F.L + 0.3, -0.5, y1 - 0.95), F.P(F.L + 0.3, -5.4, y1 - 0.98), F.P(-0.3, -5.4, y1 - 0.98), l(0x8f8a78)); S.trama(0); const n = Math.max(1, Math.round(F.L / 0.95)), k = F.L / n; for (let j = 0; j < n; j++) F.poli(F.curva((j + 0.5) * k, k * 0.62, ya + 0.02, y1 - 0.32, 6), 0.05, H); }
     S.coll.push({ seg: [...p[i], ...p[i + 1]], y: g - 0.8, h: y1 - g + 0.8, ya: y1, yb: y1, hw: 0.12 }); urto(S, F, 0, F.L, -5.2, -0.1, g - 0.8, arch ? y1 - 0.95 : y1); }
 }
-// tracciati dei muri (punti, da che parte si guarda): il terreno, che nei dati sale a scarpata, si ferma dietro la pietra
-const SOT = { E: [[[-156, 338.2], [-163.3, 319.3]], [-170, 330]], W: [[[-174.6, 344.6], [-183.7, 321.3]], [-168, 330]], s1: [[[-156, 338.2], [-144.5, 337.9], [-138.6, 335.5], [-120.8, 333], [-116, 330.6], [-98, 328.2]], [-130, 380]], s2: [[[-174.6, 344.6], [-184, 349.7], [-200, 350.4]], [-185, 380]], n1: [[[-163.3, 319.3], [-158.6, 316.6]], [-165, 300]], n2: [[[-183.7, 321.3], [-190, 319.6]], [-185, 300]], o: [[[-200, 350.4], [-201.6, 353.2], [-213, 353.6], [-216.5, 355.8], [-226, 356.2], [-231.5, 358.8], [-241, 359.4]], [-205, 390]] };
+// tracciati dei muri (punti, da che parte si guarda): il terreno, che nei dati sale a scarpata, si ferma dietro la pietra. (gt87) Il fronte verso il paese sta dove lo
+// mette la carta regionale, 14 m più a sud di prima: la strada passa sotto una copertura sola, binari e piazzale della stazione insieme
+const SOT = { E: [[[-162.7, 314.4], [-149.45, 349.4]], [-170, 330]], W: [[[-169.8, 354.6], [-184.1, 319]], [-168, 330]], s1: [[[-149.45, 349.4], [-148.1, 348.9], [-141.6, 347], [-127.1, 342.9], [-124.8, 342.2]], [-130, 380]], s3: [[[-124.8, 342.2], [-125.4, 333.7]], [-100, 338]], s4: [[[-125.4, 333.7], [-120.8, 333], [-116, 330.6], [-98, 328.2]], [-130, 380]], s2: [[[-169.8, 354.6], [-184, 357.8], [-207.2, 363.1]], [-185, 390]], n1: [[[-165.7, 306.8], [-162.7, 314.4]], [-172, 308]], n2: [[[-184.1, 319], [-195, 321.6]], [-185, 300]],
+  p: [[[1.5, 355.4], [-19, 360.4], [-38, 364.8], [-48.4, 370.8]], [-15, 390]],
+  o: [[[-207.2, 363.1], [-208.4, 354.2], [-213, 353.6], [-216.5, 355.8], [-226, 356.2], [-231.5, 358.8], [-241, 359.4]], [-215, 390]] };
 function spianaSotto(d) {
   const h0 = d.h.slice(), al = (x, z) => h0[Math.max(0, Math.min(80, Math.round((z - d.oz) / 2.5))) * 81 + Math.max(0, Math.min(80, Math.round((x - d.ox) / 2.5)))];
   for (const [p, f] of Object.values(SOT)) for (let i = 0; i + 1 < p.length; i++) { const F = asse({}, p[i], p[i + 1], f); for (let j = 0; j <= 80; j++) for (let k = 0; k <= 80; k++) { const x = d.ox + k * 2.5, z = d.oz + j * 2.5, dx = x - p[i][0], dz = z - p[i][1], s = dx * F.u[0] + dz * F.u[1], t = dx * F.n[0] + dz * F.n[1]; if (s < -1.3 || s > F.L + 1.3 || t < -2.6 || t > 4.5) continue; const b = al(x + F.n[0] * (6 - t), z + F.n[1] * (6 - t)), q = j * 81 + k; if (d.h[q] - b > 8) d.h[q] = b; } }
 }
+const LETTERE = { A: '01110 10001 10001 11111 10001 10001 10001', L: '10000 10000 10000 10000 10000 10000 11111', B: '11110 10001 10001 11110 10001 10001 11110', I: '01110 00100 00100 00100 00100 00100 01110', S: '01111 10000 10000 01110 00001 00001 11110', O: '01110 10001 10001 10001 10001 10001 01110' };
 function sottopasso(S) {
-  const l = S.lin, C = l(CEM), D = l(0x6d685d), T = l(0x8f8a78);
-  // spalle: riempiono fra il marciapiede e il rilevato; quelle vere hanno anche un pilastro in mezzo, che qui starebbe in carreggiata
-  const [E] = SOT.E, [W] = SOT.W; sostegno(S, E, 10.95, [-170, 330], 0); sostegno(S, W, 10.95, [-168, 330], 0); piano(S, [E[0], E[1], [-158, 316.5], [-152, 317], [-151, 338]], 10.9, T); piano(S, [W[0], W[1], [-190, 321], [-190, 349.8], [-184, 349.8]], 10.9, T);
-  // fronte sud verso la stazione e verso il paese, fronte nord
-  sostegno(S, SOT.s1[0], 12.9, SOT.s1[1]); sostegno(S, SOT.s2[0], 12.9, SOT.s2[1]);
-  sostegno(S, SOT.n1[0], 11.2, SOT.n1[1], 0); sostegno(S, SOT.n2[0], 11.2, SOT.n2[1], 0);
-  // travi di bordo e soffitto sotto i due impalcati dei binari
-  for (const [a, b, f] of [[[-154.44, 323.04], [-188.04, 331.6], 0], [[-152.09, 332.17], [-185.46, 339.98], 1]]) { const F = asse(S, a, b, [a[0], a[1] + 50]), s1 = F.L; for (const e of [-1, 1]) { const t0 = e > 0 ? 2.62 : -2.98; F.box(0, s1, t0, t0 + 0.36, 9.3, 12.02, C, { s: 1, d: 1 }); F.box(0, s1, e > 0 ? 2.62 : -3.12, e > 0 ? 3.12 : -2.62, 11.75, 12.06, sc(C, 1.06), { s: 1, d: 1 }); } S.quad(F.P(0, -2.62, 9.75), F.P(s1, -2.62, 9.75), F.P(s1, 2.62, 9.75), F.P(0, 2.62, 9.75), D); for (const t of [-1.6, -0.5, 0.6, 1.7]) F.box(0, s1, t - 0.16, t + 0.16, 9.45, 9.75, sc(D, 1.15), { s: 1, d: 1 });
-    if (f) { for (let s = 5; s < s1 - 2; s += 1.45) F.pan(s - 0.02, s + 0.02, 9.35, 11.7, 2.985, sc(C, 0.8)); const a = 8, y = 12.1; F.box(a, a + 15, 3.0, 3.1, y, y + 1.15, l(0xe6d84a), { s: 1, d: 1 }); F.pan(a + 0.1, a + 7.3, y + 0.1, y + 1.05, 3.11, l(0x5d7d52)); for (let i = 0; i < 5; i++) F.poli(tondo(a + 0.9 + i * 1.4, y + 0.57, 0.36, 0.36, 10), 3.12, l([0xe6d84a, 0xefe9d6, 0xd9813f][i % 3])); F.estr([[a + 8.2, y + 0.2], [a + 14, y + 0.2], [a + 13.2, y + 0.9], [a + 9, y + 0.9]], 3.1, 3.12, l(0xb3c24a)); } }
+  const l = S.lin, C = l(CEM), C2 = sc(C, 1.06), D = l(0x6d685d), T = l(0x8f8a78), PI_ = l(0xb9ad95), [E0, E1] = SOT.E[0], [W1, W0] = SOT.W[0], SOF = 9.75, CIM = 11.84, xz = (q) => [q[0], q[2]];
+  // pareti di blocchi squadrati sotto la copertura, con le lettere azzurre a tessere: si leggono da sinistra a destra guardando il muro
+  for (const [a, b, f] of [[E0, E1, SOT.E[1]], [W1, W0, SOT.W[1]]]) {
+    const F = asse(S, a, b, f), g = Math.min(terra(S, F, 1, 1), terra(S, F, F.L - 1, 1)); S.trama(TR.pietra); F.pan(0, F.L, g - 0.8, SOF, 0, PI_); F.box(-0.02, F.L + 0.02, 0, 0.12, g - 0.8, g + 0.55, sc(PI_, 0.8)); S.trama(0); S.coll.push({ seg: [...a, ...b], y: g - 0.8, h: 0, ya: SOF, yb: SOF, hw: 0.15 });
+    const AZ = [l(0x5f9fc4), l(0x4b8db6), l(0x79b3d1)], p = 0.3, k = (F.L - 5) / 8; S.trama(TR.tessere); [...'ALBISOLA'].forEach((c, i) => { const s = 2.5 + (i + 0.5) * k - 2.5 * p, y = terra(S, F, s, 1.2) + 1.45; LETTERE[c].split(' ').forEach((r, v) => [...r].forEach((o, u) => { if (o === '1') F.pan(s + u * p, s + (u + 1) * p, y + (6 - v) * p, y + (7 - v) * p, 0.03, AZ[(u + v + i) % 3]); })); }); S.trama(0);
+  }
+  // soffitto a travetti di traverso, trave lunga in mezzo sulla fila dei pilastri, piano di sopra
+  const m = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], G = (s) => asse(S, m(W0, W1, s), m(E0, E1, s), [-160, 400]), v = (q, y) => [q[0], y, q[1]];
+  S.quad(v(W0, SOF), v(E0, SOF), v(E1, SOF), v(W1, SOF), D); S.trama(TR.ghiaia); S.quad(v(W0, CIM), v(E0, CIM), v(E1, CIM), v(W1, CIM), T); S.trama(0);
+  const n = 25; for (let i = 1; i < n; i++) { const F = G(i / n); F.box(0, F.L, -0.14, 0.14, SOF - 0.36, SOF, sc(D, 1.15), { s: 1, d: 1 }); }
+  { const F = asse(S, [-270.33, 74], [-156.92, 358], [-150, 74]), s0 = 262.6, s1 = 298.2, K = l(0x9a948a), y = Math.min(terra(S, F, s0, 0), terra(S, F, s1, 0)); S.trama(TR.consumato); F.box(s0, s1, -0.55, 0.55, SOF - 0.75, SOF, K, { s: 1, d: 1 }); F.box(s0 + 0.5, s1 - 0.5, -0.2, 0.2, y - 0.3, y + 1.15, K, { d: 1 });
+    const q = 14, d = (s1 - s0) / q; for (let i = 1; i < q; i++) F.box(s0 + i * d - 0.2, s0 + i * d + 0.2, -0.3, 0.3, y + 1.0, SOF - 0.75, K, { d: 1 });
+    for (const s of [s0 + 0.1, s1 - 0.1]) { S.trama(TR.pietra); F.box(s - 0.62, s + 0.62, -0.42, 0.42, y - 0.3, SOF - 1.35, PI_, { d: 1 }); F.box(s - 0.72, s + 0.72, -0.5, 0.5, y - 0.3, y + 0.7, sc(PI_, 0.82), { d: 1 }); S.trama(TR.cemento); const Q = (t, o, y) => F.P(s + o * 0.62, t, y); for (const o of [-1, 1]) S.quad(Q(-0.42, o, SOF - 1.35), Q(0.42, o, SOF - 1.35), Q(0.8, o, SOF - 0.7), Q(-0.8, o, SOF - 0.7), C); for (const e of [-1, 1]) S.quad(Q(e * 0.42, -1, SOF - 1.35), Q(e * 0.42, 1, SOF - 1.35), Q(e * 0.8, 1, SOF - 0.7), Q(e * 0.8, -1, SOF - 0.7), C); F.box(s - 0.62, s + 0.62, -0.8, 0.8, SOF - 0.7, SOF, C, { d: 1 }); S.trama(0); }
+    S.trama(0); urto(S, F, s0 - 0.5, s1 + 0.5, -0.4, 0.4, y - 0.5, SOF); }
+  // travi di bordo a due fasce, ringhiera e, verso il paese, il telo pubblicitario inventato
+  for (const [a, b, f, sud] of [[W1, E1, [-160, 400], 1], [W0, E0, [-175, 290], 0]]) {
+    const F = asse(S, a, b, f), L = F.L, R = l(0x4b5358); S.trama(TR.cemento); F.box(0, L, -0.5, -0.06, 9.3, 10.75, C, { s: 1, d: 1 }); F.box(0, L, -0.5, 0.12, 10.75, 11.95, C2, { s: 1, d: 1 }); F.box(0, L, -0.55, 0.2, 11.95, 12.07, C2, { s: 1, d: 1 }); S.trama(0);
+    F.box(0, L, -0.1, -0.06, 13.0, 13.05, R, { s: 1, d: 1 }); F.box(0, L, -0.1, -0.06, 12.17, 12.21, R, { s: 1, d: 1 }); for (let s = 0.1; s < L; s += 0.2) F.pan(s - 0.011, s + 0.011, 12.07, 13.0, -0.08, R);
+    if (!sud) continue; const e = 2.6, y = 11.95; F.box(e, e + 15, 0.22, 0.3, y, y + 1.15, l(0xe6d84a), { s: 1, d: 1 }); F.pan(e + 7.7, e + 14.9, y + 0.1, y + 1.05, 0.31, l(0x5d7d52)); for (let i = 0; i < 5; i++) F.poli(tondo(e + 8.5 + i * 1.4, y + 0.57, 0.36, 0.36, 10), 0.32, l([0xe6d84a, 0xefe9d6, 0xd9813f][i % 3])); F.estr([[e + 1.2, y + 0.2], [e + 7, y + 0.2], [e + 6.2, y + 0.9], [e + 2, y + 0.9]], 0.3, 0.32, l(0xb3c24a));
+    for (const [s, t, h] of [[5, -3.4, 0.5], [12.4, -2.6, 0.62], [17.6, -3.1, 0.55]]) { const q = F.P(s, t, 0); S.pianta(5, q[0], q[2], CIM - 0.1, h * 1.5, h * 2, h * 1.5, s, 1); }
+  }
+  // fronte verso il paese: torrioni di pietra ai lati, a ponente il parapetto ad archetti, a levante la ringhiera; dietro il piazzale
+  sostegno(S, SOT.s2[0], 12.9, SOT.s2[1]); sostegno(S, SOT.s1[0], 12.05, SOT.s1[1], 0); sostegno(S, SOT.s3[0], 12.05, SOT.s3[1], 0); sostegno(S, SOT.s4[0], 12.9, SOT.s4[1]); sostegno(S, SOT.n2[0], 11.2, SOT.n2[1], 0);
+  for (let i = 0; i + 1 < SOT.s1[0].length; i++) { const F = asse(S, SOT.s1[0][i], SOT.s1[0][i + 1], SOT.s1[1]), R = l(0x4b5358); for (const y of [12.2, 13.0]) F.box(0, F.L, -0.2, -0.16, y, y + 0.05, R, { s: 1, d: 1 }); for (let s = 0.1; s < F.L; s += 0.2) F.pan(s - 0.011, s + 0.011, 12.05, 13.0, -0.18, R); }
+  for (const [a, b, f] of [[SOT.s1[0][0], SOT.s1[0][2], SOT.s1[1]], [SOT.s2[0][0], SOT.s2[0][1], SOT.s2[1]]]) { const F = asse(S, a, b, f), g = terra(S, F, 1.8, 0.6); S.trama(TR.incerta); F.box(-0.02, 3.6, -1.1, 0.32, g - 0.8, 13.0, l(INC), { d: 1 }); S.trama(TR.pietra); for (let y = g, k = 0; y < 12.6; y += 0.42, k++) F.box(-0.05, k % 2 ? 0.62 : 0.38, -0.2, 0.36, y, y + 0.36, PI_); S.trama(0); F.box(-0.08, 3.68, -1.16, 0.4, 13.0, 13.16, l(0xd9cfb8), { s: 1, d: 1 }); }
+  // muro grigio liscio fra la copertura e l'autostrada
+  { const F = asse(S, ...SOT.n1[0], SOT.n1[1]), g = terra(S, F, 3, 1), y1 = 10.4, G_ = l(0xa9aba8); S.trama(TR.cemento); F.pan(0, F.L, g - 0.8, y1, 0, G_); F.box(0, F.L, -0.3, 0.06, y1, y1 + 0.35, l(0xd9d3c2), { s: 1, d: 1 }); S.trama(0); S.coll.push({ seg: [...SOT.n1[0][0], ...SOT.n1[0][1]], y: g - 0.8, h: 0, ya: y1 + 0.35, yb: y1 + 0.35, hw: 0.15 }); }
+}
+// (gt87) muro di sostegno di via Papa Sisto Quarto fin dove comincia quello ad archetti (carta regionale), aperto dove esce il sottopasso pedonale (js/luoghi_nord.js)
+function muroSisto(S) {
+  const [q, f] = SOT.p, l = S.lin, P = l(0xb3a184), K = l(0xc9c0ae), T = l(0x8f8a78), CI = [8.75, 9.35, 9.6, 9.6], B = [-23.1, 361.35], M = 2.45; for (let i = 0; i + 1 < q.length; i++) {
+    const F = asse(S, q[i], q[i + 1], f), L = F.L, Y = (s) => CI[i] + (CI[i + 1] - CI[i]) * s / L, c = (B[0] - q[i][0]) * F.u[0] + (B[1] - q[i][1]) * F.u[1], buco = i === 1, V = (s, t, y) => F.P(s, t, y);
+    for (const [a, b] of buco ? [[0, c - M], [c + M, L]] : [[0, L]]) { const n = Math.ceil((b - a) / 5); for (let k = 0; k < n; k++) { const s = a + (b - a) * k / n, e = a + (b - a) * (k + 1) / n, g = Math.min(terra(S, F, s, 0.6), terra(S, F, e, 0.6)) - 0.7; S.trama(TR.incerta); S.quad(V(s, 0, g), V(e, 0, g), V(e, 0, Y(e)), V(s, 0, Y(s)), P); S.trama(TR.cemento); S.quad(V(s, 0.08, Y(s) - 0.02), V(e, 0.08, Y(e) - 0.02), V(e, 0.08, Y(e) + 0.14), V(s, 0.08, Y(s) + 0.14), K); S.quad(V(s, 0.08, Y(s) + 0.14), V(e, 0.08, Y(e) + 0.14), V(e, -0.42, Y(e) + 0.14), V(s, -0.42, Y(s) + 0.14), K); S.quad(V(s, -0.42, Y(s) - 0.6), V(e, -0.42, Y(e) - 0.6), V(e, -0.42, Y(e) + 0.14), V(s, -0.42, Y(s) + 0.14), K); S.trama(0); }
+      const g = Math.min(terra(S, F, a, 0.6), terra(S, F, b, 0.6)); S.coll.push({ seg: [...[V(a, -0.1, 0), V(b, -0.1, 0)].flatMap((v) => [v[0], v[2]])], y: g - 0.7, h: 0, ya: Y(a) + 0.14, yb: Y(b) + 0.14, hw: 0.2 }); urto(S, F, a, b, -5.2, -0.4, g - 0.7, Math.min(Y(a), Y(b)) - 0.3); }
+    if (buco) urto(S, F, c - M, c + M, -5.2, -0.6, 6.3, Y(c) - 0.3);
+    S.trama(TR.ghiaia); S.quad(V(-0.3, -0.42, Y(0) - 0.3), V(L + 0.3, -0.42, Y(L) - 0.3), V(L + 0.3, -5.4, Y(L) - 0.32), V(-0.3, -5.4, Y(0) - 0.32), T); S.trama(0); }
 }
 const sottopassoO = (S) => sostegno(S, SOT.o[0], 12.9, SOT.o[1]);
 
@@ -626,10 +654,10 @@ export const CAPO_PUNTI = [
   { x: -105, z: 405, fai(S) { scavi(S); recinto(S, [[-75.4, 400], [-64.9, 415.66], [-86.08, 427.82], [-100.74, 425.25], [-106.23, 421.05], [-122.13, 424.31], [-131.88, 400]]); } },
   { x: -25.3, z: 781, libero: 3, vuoti: [[-28, 787.5, 1.6], [-21.8, 778.5, 1.6]], muri: (w) => w[0] === 3 && w[2][0] === -21.76, fai: giardinetto },
   { x: 1.75, z: 779.55, libero: 5.6, arte: 5, fai: isola },
-  { x: -100, z: 912, vuoti: [[-108.3, 920.9, 3.6], [-114, 917, 3.4], [-113, 905.6, 4], [-104, 905.6, 5], [-95, 905.6, 4]], spiana: piazzaleMare, fai: lungomare },
+  { x: -100, z: 912, vuoti: [[-238, 933, 3.6], [-205, 931, 3.4], [-166, 927.5, 3.4], [-113.9, 923.5, 3.4], [-74.3, 911, 3.4], [-108.3, 920.9, 3.6], [-114, 917, 3.4], [-113, 905.6, 4], [-104, 905.6, 5], [-95, 905.6, 4]], fai: lungomare },
   { x: 40, z: 850, vuoti: [[33, 849, 1.6], [35.8, 851, 1.6], [42.6, 849.4, 1.6], [29, 850.6, 1.6], [24.6, 850.2, 1.8]], muri: (w) => w[0] === 4 && w[2][0] === 48.17, fai: viaColombo }, { x: 107, z: 847.7, fai: arcoRosso },
   { x: -215, z: 917, vuoti: VUOTI_LUNA, fai: lunaPark },   // (gt81) giostre, non edifici
-  { x: -165, z: 332, spiana: spianaSotto, fai: sottopasso }, { x: -205, z: 352, spiana: spianaSotto, fai: sottopassoO },
+  { x: -165, z: 332, vuoti: [[-160.11, 349.47, .6], [-167.53, 330.9, .6]], spiana: spianaSotto, fai: sottopasso }, { x: -205, z: 352, spiana: spianaSotto, fai: sottopassoO }, { x: -20, z: 361, spiana: spianaSotto, fai: muroSisto, muri: [[-45, 368.6, 2], [-31.9, 363.4, 2], [-10.3, 358.2, 2]] },
 ];
 // la cupola vista da lontano: dischi via via più stretti sopra il tamburo
 const giroTondo = (r) => ellisse(CUP[0], CUP[1], r, r, 0, 12).flat();

@@ -1,5 +1,6 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
+import { pedonale, ALTO } from './pedonale.js?v=gt87';
 import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt87';
 import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt87';
 import { buildScale } from './scale.js?v=gt87';
@@ -21,6 +22,7 @@ import { campione } from './provini.js?v=gt87';
 import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt87';
 import { Lontano } from './lontano.js?v=gt87';
 import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt87';
+import { tagli, salto, riempi, normali } from './salti.js?v=gt87';
 import { buildCaselli } from './caselli.js?v=gt87';
 import { matMuri, TR as TRAMA } from './trame.js?v=gt87';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt87';
@@ -485,7 +487,7 @@ function viaDi(u, tubo) {
     const a = Math.max(0, k - 1), b = Math.min(n - 2, k); let x = (X[a + 1] - X[a]) / L[a] + (X[b + 1] - X[b]) / L[b], z = (Z[a + 1] - Z[a]) / L[a] + (Z[b + 1] - Z[b]) / L[b]; const l = Math.hypot(x, z) || 1; TX.push(x / l); TZ.push(z / l);
     const ga = (Y[a + 1] - Y[a]) / L[a], gb = (Y[b + 1] - Y[b]) / L[b]; M.push(a === b ? ga : (ga * L[b] + gb * L[a]) / (L[a] + L[b]));   // pendenza nel vertice: parabola per i tre punti
   }
-  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), mr: u.mr || null, E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, proibito: !tubo && /^(rail|motorway|trunk)/.test(u.hw || ''), r: { d: 0, y: 0, w: 0, e: 0 } };
+  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), mr: u.mr || null, ped: u.ped || 0, E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, proibito: !tubo && /^(rail|motorway|trunk)/.test(u.hw || ''), r: { d: 0, y: 0, w: 0, e: 0 } };
 }
 // quota dell'impalcato v in (x, z) → v.r: distanza dall'asse, quota, peso (1 dentro, sfuma a 0 oltre i capi); false se non ci si sta sopra
 function sullaVia(v, K, x, z) {
@@ -598,6 +600,7 @@ export class World {
     const C = this.CPT, n = C + 1; let i = (x - t.ox) / this.GS, j = (z - t.oz) / this.GS;
     const i0 = Math.max(0, Math.min(C - 1, Math.floor(i))), j0 = Math.max(0, Math.min(C - 1, Math.floor(j)));
     const fi = i - i0, fj = j - j0; const h = t.h;
+    if (t.sa) { const s = t.sa.m.get(j0 * C + i0); if (s) return salto(t.sa, s, x, z, fi, fj); }   // (gt87) muri dei terrazzamenti
     const a = h[j0 * n + i0], b = h[j0 * n + i0 + 1], c = h[(j0 + 1) * n + i0], d = h[(j0 + 1) * n + i0 + 1];
     // stessi triangoli della mesh (diagonale b-c)
     if (fi + fj <= 1) return a + (b - a) * fi + (c - a) * fj;
@@ -645,7 +648,7 @@ export class World {
     for (const q of V) {
       const v = q.v, r = v.r; if (!sullaVia(v, q.k, x, z)) continue;
       if (!v.tubo) { if (r.w > 0.5 && r.y > y + 1.6 && r.y - 0.9 < c) c = r.y - 0.9; continue; }
-      if (r.e > 0 || y > r.y + 3.5 || y < r.y - 3) continue; if (g === null) g = this.groundAt(x, z); if (sullaVolta(r.y, x, z, y, g, 0.6, null)) continue; const h = r.y + 4.6 + Math.min(1.6, Math.max(0, v.hw - 0.5 - r.d)); if (h < c) c = h;
+      if (r.e > 0 || y > r.y + 3.5 || y < r.y - 3) continue; if (g === null) g = this.groundAt(x, z); if (sullaVolta(r.y, x, z, y, g, 0.6, null)) continue; const h = v.ped ? r.y + ALTO : r.y + 4.6 + Math.min(1.6, Math.max(0, v.hw - 0.5 - r.d)); if (h < c) c = h;
     }
     return c;
   }
@@ -954,7 +957,7 @@ export class World {
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
     const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [], ho: d.ho ? new Set(d.ho) : null, gs: GS, cpt: C };   // lc e props: js/passi.js (sabbia, fermate, panchine)
     if (d.cx) t.piani = solai(t, d.cx);   // (gt60) solai dei complessi su più livelli
-    this.tiles.set(k, t); this.impalca(t); yield; if (t.dead) return;
+    t.sa = tagli(d); this.tiles.set(k, t); this.impalca(t); yield; if (t.dead) return;
     this.clearWays(d);
     // terreno (gt67: anche lui a tappe)
     yield; if (t.dead) return; const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), suv = new Float32Array(n * n * 2);
@@ -970,7 +973,8 @@ export class World {
       col[q * 3] = srgb2lin(r); col[q * 3 + 1] = srgb2lin(g); col[q * 3 + 2] = srgb2lin(b);
     } }
     yield; if (t.dead) return; const idx = [];
-    const hole = t.ho, velo = new Set(), fill = d.tu && d.tu.length ? yield* tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
+    const hole = t.ho, velo = new Set(); let fill = d.tu && d.tu.length ? yield* tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
+    if (d.sa) fill = riempi(d, fill, velo, C, n, pos, col, suv);
     if (fill) { yield; if (t.dead) return; }
     for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if ((hole && hole.has(jj * C + ii)) || velo.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
     // le celle aperte per le gallerie si richiudono fuori dal tubo: resta aperta solo la parte sopra la carreggiata e i
@@ -991,7 +995,7 @@ export class World {
       const hu = jj > 0 ? h[q - n] : this.groundAtOr(x, z - GS, h[q]), hd = jj < C ? h[q + n] : this.groundAtOr(x, z + GS, h[q]);
       let nx_ = hl - hr, ny_ = 2 * GS, nz_ = hu - hd; const L = Math.hypot(nx_, ny_, nz_); nor[q * 3] = nx_ / L; nor[q * 3 + 1] = ny_ / L; nor[q * 3 + 2] = nz_ / L;
     } }
-    if (fill && fill.n) { const N2 = new Float32Array((n * n + fill.n) * 3); N2.set(nor); for (let q = 0; q < fill.n; q++) { const a = fill.k[q * 3], b = fill.k[q * 3 + 1], w = fill.k[q * 3 + 2]; for (let e = 0; e < 3; e++) N2[(n * n + q) * 3 + e] = nor[a * 3 + e] * (1 - w) + nor[b * 3 + e] * w; } tg.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); }
+    if (fill && fill.n) { const N2 = new Float32Array((n * n + fill.n) * 3); N2.set(nor); for (let q = 0; q < fill.n; q++) { const a = fill.k[q * 3], b = fill.k[q * 3 + 1], w = fill.k[q * 3 + 2]; for (let e = 0; e < 3; e++) N2[(n * n + q) * 3 + e] = nor[a * 3 + e] * (1 - w) + nor[b * 3 + e] * w; } if (d.sa) normali(fill, N2, n * n); tg.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); }
     else tg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     tg.computeBoundingSphere(); yield; if (t.dead) return;
     const splat = new THREE.Texture(im); splat.needsUpdate = true; splat.flipY = true; splat.colorSpace = THREE.NoColorSpace;
@@ -1576,6 +1580,7 @@ export class World {
     const push = (a, b, c, e, col, P_ = P, C_ = C) => { P_.push(...a, ...b, ...c, ...a, ...c, ...e); for (let q = 0; q < 6; q++) C_.push(...col); };
     const T = this.TILE, mine = (x, z) => Math.floor((x - this.x0) / T) === t.i && Math.floor((z - this.z0) / T) === t.j;
     for (const tu of d.tu) {
+      if (tu.ped) { pedonale(tu, mine, push, E, t.coll); continue; }   // (gt87) sottopassi pedonali
       const p = tu.p, hw = tu.w / 2 + 1.0, HW = 4.6, HR = 6.2, ch = 1.6;   // semilarghezza, altezza pareti, altezza volta, smusso
       const prof = [[-hw, -3], [-hw, HW], [-hw + ch, HR], [hw - ch, HR], [hw, HW], [hw, -3]];   // pareti fin sotto la strada: fuori il terreno può essere più basso
       const np = p.length / 3;
@@ -1585,7 +1590,7 @@ export class World {
       for (let k = 0; k < np; k++) {
         if (k % 12 === 11) yield; const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2]; let top = tu.vh ? Math.min(HR, tu.vh[k]) : HR, lo = -3;   // vh (gt60): volta più bassa dove sopra passa una via o il terreno è vicino
         for (const u of d.tu) {
-          if (u === tu) continue; const q = u.p; let bd = (tu.w + u.w) / 2 + 3, by = null;
+          if (u === tu || u.ped) continue; const q = u.p; let bd = (tu.w + u.w) / 2 + 3, by = null;
           for (let i = 0; i + 5 < q.length; i += 3) { const dx = q[i + 3] - q[i], dz = q[i + 5] - q[i + 2], f = Math.max(0, Math.min(1, ((x - q[i]) * dx + (z - q[i + 2]) * dz) / (dx * dx + dz * dz || 1))), e = Math.hypot(x - q[i] - dx * f, z - q[i + 2] - dz * f); if (e < bd) { bd = e; by = q[i + 1] + (q[i + 4] - q[i + 1]) * f; } }
           if (by === null) continue;
           if (by - y > 3 && by - y < HR + 0.2) top = Math.min(top, by - y - 0.2); else if (y - by > 3 && y - by < HR + 3) lo = -0.1;

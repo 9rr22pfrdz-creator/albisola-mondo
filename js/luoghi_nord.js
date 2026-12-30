@@ -1,5 +1,5 @@
 // Luoghi di Albisola fra la ferrovia e il centro di Superiore disegnati a mano dai video (gt86): il muro di pietra con gli archetti di via Papa Sisto Quarto, le tre rotonde di corso Mazzini alto,
-// le lettere azzurre e i pilastri del sottopasso della ferrovia, la bocca del sottopasso pedonale, il passaggio voltato di via Spotorno, i tabelloni di via Saettone.
+// la bocca del sottopasso pedonale, il passaggio voltato di via Spotorno, i tabelloni di via Saettone.
 import { asse } from './luoghi_centro.js?v=gt87';
 import { TR } from './trame.js?v=gt87';
 
@@ -43,20 +43,25 @@ function rotondaMassa(S, x, z) {
   for (const [dx, dz] of [[1.25, .5], [-1.2, -.55]]) { S.trama(TR.cemento); giro(S, x + dx, z + dz, .55, y, .78, y + .75, l(0xb9b0a0), 14); giro(S, x + dx, z + dz, .78, y + .75, 0, y + .7, l(0x5b4636), 14); S.trama(0); S.pianta(2, x + dx, z + dz, y - .5, .55, .27, .55, dx * 3, 1); S.coll.push({ c: [x + dx, z + dz, .8] }); }
 }
 
-// ---- sottopasso della ferrovia in corso Mazzini: pilastri nello spartitraffico e lettere azzurre a tessere sulle due pareti di pietra
-const LETTERE = { A: '01110 10001 10001 11111 10001 10001 10001', L: '10000 10000 10000 10000 10000 10000 11111', B: '11110 10001 10001 11110 10001 10001 11110', I: '01110 00100 00100 00100 00100 00100 01110', S: '01111 10000 10000 01110 00001 00001 11110', O: '01110 10001 10001 10001 10001 10001 01110' };
-function sottopasso(S) {
-  const F = asse(S, [-270.33, 74], [-156.92, 358], [-150, 74]), l = S.lin, s0 = 262, s1 = 299, C = l(0x9a948a), AZ = [l(0x5f9fc4), l(0x4b8db6), l(0x79b3d1)], yb = (s, t) => { const p = F.P(s, t, 0); return S.ground(p[0], p[2]); };
-  S.trama(TR.consumato); { const y = Math.min(yb(s0, 0), yb(s1, 0)); F.box(s0, s1, -.3, .3, y - .3, y + 1.15, C, { d: 1 }); for (let s = s0 + .4; s < s1; s += 3.6) F.box(s - .32, s + .32, -.3, .3, y + 1.1, y + 5.2, C, { d: 1 }); const a = F.P(s0, 0, 0), b = F.P(s1, 0, 0); urto(S, [a[0], a[2]], [b[0], b[2]], y, y + 5.2, .35); }
-  S.trama(TR.tessere); for (const [t, d] of [[8.62, -1], [-9.95, 1]]) [...'ALBISOLA'].forEach((k, i) => {
-    const p = .3, w = 5 * p, s = 266 + (d < 0 ? 7 - i : i) * 4.1, y = yb(s, t + d * 2) + 1.15; LETTERE[k].split(' ').forEach((r, v) => [...r].forEach((c, u) => { if (c === '0') return; const q = s + (d < 0 ? w - (u + 1) * p : u * p), h = y + (6 - v) * p; S.quad(F.P(q, t, h), F.P(q + p, t, h), F.P(q + p, t, h + p), F.P(q, t, h + p), AZ[(u + v + i) % 3]); }));
-  });
-  S.trama(0);
-}
-// ---- bocca del sottopasso pedonale in via Papa Paolo Sesto: frontale bianco, buio e scala che scende
+// ---- bocche del sottopasso pedonale fra via Papa Paolo Sesto e via Papa Sisto Quarto (il tubo: js/pedonale.js). A monte frontale di intonaco grigio con la bocca quadrata
+// e due ali che scendono a terra; a valle arco di mattoni nel muro di pietra
+const SP = [[-46.75, 254.45], [-23.1, 361.35]];
 function bocca(S) {
-  const F = asse(S, [-51, 254.6], [-43.4, 253.6], [-46, 245]), l = S.lin, L = F.L, m = 4.0, W = l(0xe4e0d6), g = S.ground(-46.8, 252.8), N = l(0x15181a); S.trama(0);
-  for (const [a, b] of [[0, m - .85], [m + .85, L]]) F.box(a, b, -.25, .05, g - .3, g + 3.2, W, { d: 1 }); F.box(m - .85, m + .85, -.25, .05, g + 2.2, g + 3.2, W, { d: 1, s: 1 }); F.pan(m - .85, m + .85, g - .2, g + 2.2, -.22, N); S.trama(TR.cemento); for (let i = 0; i < 3; i++) F.box(m - .85, m + .85, -.2, .02 - i * .06, g - .02, g + .02 + i * .001, l(0x8b877e));
+  const u = Math.hypot(23.65, 106.9), dx = 23.65 / u, dz = 106.9 / u, c = SP[0], F = asse(S, [c[0] - dz * 5, c[1] + dx * 5], [c[0] + dz * 5, c[1] - dx * 5], [c[0] - dx * 9, c[1] - dz * 9]), l = S.lin, m = 5, g = 5.7, a = m - 1.4, b = m + 1.4, T = g + 3.55, W = l(0xb7ad9b), O = l(0xc6beae), Z = l(0x8f8778); S.trama(TR.consumato);
+  for (const [s0, s1] of [[a - 0.75, a], [b, b + 0.75]]) F.box(s0, s1, -0.5, 0.02, g - 0.6, T, W, { d: 1 }); S.quad(F.P(a, 0.02, g + 2.45), F.P(b, 0.02, g + 2.38), F.P(b, 0.02, T), F.P(a, 0.02, T), W); F.box(a, b, -0.5, 0.0, g + 2.45, T, W, { s: 1, d: 1 }); F.box(a - 0.8, b + 0.8, -0.55, 0.12, T, T + 0.14, O, { s: 1, d: 1 });
+  // ali aperte in avanti: la cima scende fino a mezzo metro da terra
+  for (const [s, e, L] of [[a - 0.7, -1, 4.6], [b + 0.7, 1, 3.4]]) { const n = 6, Q = (k) => [s + e * L * 0.86 * k / n, 0.02 + L * 0.42 * k / n, T - (T - g - 0.55) * (k / n) ** 1.15]; for (let k = 0; k < n; k++) { const p = Q(k), q = Q(k + 1); S.quad(F.P(p[0], p[1], g - 0.6), F.P(q[0], q[1], g - 0.6), F.P(q[0], q[1], q[2]), F.P(p[0], p[1], p[2]), W); S.quad(F.P(p[0], p[1] - 0.3, g - 0.6), F.P(q[0], q[1] - 0.3, g - 0.6), F.P(q[0], q[1] - 0.3, q[2]), F.P(p[0], p[1] - 0.3, p[2]), W); S.quad(F.P(p[0], p[1], p[2]), F.P(q[0], q[1], q[2]), F.P(q[0], q[1] - 0.3, q[2]), F.P(p[0], p[1] - 0.3, p[2]), O); S.quad(F.P(p[0], p[1] + 0.01, g - 0.2), F.P(q[0], q[1] + 0.01, g - 0.2), F.P(q[0], q[1] + 0.01, g + 0.3), F.P(p[0], p[1] + 0.01, g + 0.3), Z); }
+    const p = Q(0), q = Q(n), A = F.P(p[0], p[1] - 0.15, 0), B = F.P(q[0], q[1] - 0.15, 0); urto(S, [A[0], A[2]], [B[0], B[2]], g - 0.5, T, 0.16); const E = F.P(q[0], q[1], 0), G = F.P(q[0], q[1] - 0.3, 0); S.quad([E[0], g - 0.6, E[2]], [G[0], g - 0.6, G[2]], [G[0], q[2], G[2]], [E[0], q[2], E[2]], W); }
+  for (const [s0, s1] of [[a - 0.75, a], [b, b + 0.75]]) { const A = F.P(s0, -0.2, 0), B = F.P(s1, -0.2, 0); urto(S, [A[0], A[2]], [B[0], B[2]], g - 0.5, T, 0.22); } S.trama(0);
+  // rete metallica in cima alla scarpata, segnale di attraversamento sull'ala corta
+  const R = l(0x7d8583); for (let s = -1; s <= 11.5; s += 2.5) F.box(s - 0.025, s + 0.025, -1.0, -0.95, T - 0.6, T + 1.25, R, { d: 1 }); for (const y of [0.3, 0.75, 1.2]) F.box(-1, 11.5, -0.99, -0.96, T + y, T + y + 0.02, R, { s: 1, d: 1 });
+}
+function boccaSud(S) {
+  const u = Math.hypot(23.65, 106.9), dx = 23.65 / u, dz = 106.9 / u, c = SP[1], F = asse(S, [c[0] - dz * 3, c[1] + dx * 3], [c[0] + dz * 3, c[1] - dx * 3], [c[0] + dx * 9, c[1] + dz * 9]), l = S.lin, m = 3, g = 3.74, T = 9.45, P = l(0xa8977c), C = l(0x9a5f45), O = l(0xc6beae), N = 10, A = (i, r) => { const a = PI * (1 - i / N); return [m + Math.cos(a) * (1.4 + r), g + 1.5 + Math.sin(a) * (1.02 + r)]; };
+  S.trama(TR.incerta); for (const [s0, s1] of [[m - 2.5, m - 1.4], [m + 1.4, m + 2.5]]) { F.box(s0, s1, -0.6, 0.02, g - 0.6, T, P, { d: 1 }); const a = F.P(s0, -0.2, 0), b = F.P(s1, -0.2, 0); urto(S, [a[0], a[2]], [b[0], b[2]], g - 0.5, T, 0.22); }
+  for (let i = 0; i < N; i++) { const a = A(i, 0), b = A(i + 1, 0); for (const t of [0.02, -0.6]) S.quad(F.P(a[0], t, a[1]), F.P(b[0], t, b[1]), F.P(b[0], t, T), F.P(a[0], t, T), P); S.quad(F.P(a[0], 0.02, a[1]), F.P(b[0], 0.02, b[1]), F.P(b[0], -0.6, b[1]), F.P(a[0], -0.6, a[1]), C); }
+  S.trama(TR.mattoni); for (let i = 0; i < N; i++) { const a = A(i, 0), b = A(i + 1, 0), e = A(i, 0.3), f = A(i + 1, 0.3); S.quad(F.P(a[0], 0.06, a[1]), F.P(b[0], 0.06, b[1]), F.P(f[0], 0.06, f[1]), F.P(e[0], 0.06, e[1]), C); } for (const e of [-1, 1]) F.box(Math.min(m + e * 1.4, m + e * 1.7), Math.max(m + e * 1.4, m + e * 1.7), 0, 0.06, g - 0.3, g + 1.5, C);
+  S.trama(TR.cemento); F.box(m - 2.6, m + 2.6, -0.65, 0.1, T, T + 0.16, O, { s: 1, d: 1 }); S.trama(0);
 }
 // ---- passaggio voltato giallo sopra via Spotorno: la volta attraversa la strada, sotto resta vuoto
 function volta(S) {
@@ -80,5 +85,5 @@ function pozzo(S, x, z) { const y = S.ground(x, z), l = S.lin; S.trama(TR.pietra
 export const NORD_PUNTI = [
   ...MURO.slice(1).map((b, i) => ({ x: (b[0] + MURO[i][0]) / 2, z: (b[1] + MURO[i][1]) / 2, fai: (S) => archi(S, i) })),
   { x: -283.6, z: 27.8, vuoti: [[-283.6, 27.8, 5.6]], fai: (S, x, z) => rotonda(S, x, z, 1) }, { x: -223.4, z: -151.7, vuoti: [[-223.4, -151.7, 5.6]], fai: (S, x, z) => rotonda(S, x, z, 0) }, { x: -185.7, z: 29.7, vuoti: [[-185.7, 29.7, 2.6]], fai: rotondaMassa },
-  { x: -158, z: 335, fai: sottopasso }, { x: -47, z: 254, fai: bocca }, { x: -.5, z: -38, vuoti: [[-.5, -38, 4]], fai: volta }, { x: -706, z: -456, fai: tabelloni }, { x: -237, z: -139, fai: ciottoli }, { x: -243, z: -167, fai: pozzo },
+  { x: -47, z: 254, vuoti: [[-46.6, 252, 3.4]], fai: bocca }, { x: -23.1, z: 361, vuoti: [[-22.7, 363.5, 2.4]], fai: boccaSud }, { x: -.5, z: -38, vuoti: [[-.5, -38, 4]], fai: volta }, { x: -706, z: -456, fai: tabelloni }, { x: -237, z: -139, fai: ciottoli }, { x: -243, z: -167, fai: pozzo },
 ];
