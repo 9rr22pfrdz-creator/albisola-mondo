@@ -112,6 +112,9 @@ def carica():
                     m = a + u * L * (i + .5) / n + v * min(pr / 2, 1.05 if tipo == 'linea' else 2.45); h = caso(d['x0'], d['z0'], round(float(m[0]), 1), round(float(m[1]), 1))
                     if h < (.72 if tipo == 'moto' else .8): s_ = 1 if caso(h, 's') < .7 or tipo == 'linea' else -1; Q.auto.append([*m, math.atan2(*(d_ * s_)), CARCOL[int(caso(h, 'c') * len(CARCOL))], (10 if tipo == 'moto' else 0) + int(caso(h, 't') * (3 if tipo == 'moto' else 10))])
             elif t == 'C': Q.muri.append((MURI[e[1]], e[2], LineString(W(e[3]))))
+            elif t == 'X' and len(e) > 2 and isinstance(e[2], list) and len(e[2]) > 1 and 'cantiere' not in e[1]:   # appunti che si possono disegnare: cancelli, reti, staccionate, muri di sostegno
+                v = e[1].lower(); m = next(((k_, h_) for p_, k_, h_ in (('muro di sostegno', 0, 2.2), ('staccionata', 1, 1.2), ('cancell', 1, 1.8), ('portone a sbarre', 1, 2.2), ('recinzione', 1, 1.8), ('rete metallica', 1, 1.8)) if p_ in v and 'davanti a' not in v and 'accanto a' not in v), None)
+                if m and LineString(W(e[2])).length < 25: Q.muri.append((*m, LineString(W(e[2]))))
             elif t == 'W': a, b = np.array(w(e[2])), np.array(w(e[3])); Q.sg.append([e[1], *a, math.atan2(*(b - a)), e[4], e[5]])
             elif t == 'O':
                 a = np.array(w(e[2])); v = e[3] if len(e) > 3 and e[3] else None; Q.og.append([e[1], *a, math.atan2(*(np.array(w(v)) - a)) if v else 0, e[4] if len(e) > 4 else {}])
