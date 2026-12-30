@@ -1,4 +1,5 @@
 # una zona dall'inizio alla fine, senza guardarla: zona.py CARTELLA [CARTELLA ...]     (in ogni cartella serve contorno.json; il resto lo prende da qui)
+# Il lettore di macOS apre solo i nomi in .mp4: con .insv resta fermo senza dire niente, da qui i collegamenti v_*.mp4
 # Ogni passo finito lascia un segno in fatti/ : se il computer si ferma, si rilancia e riparte da li'.
 import sys, os, json, subprocess, shutil, time
 QUI = os.path.dirname(os.path.abspath(__file__)); PY = sys.executable
@@ -10,7 +11,8 @@ def scatti(DD=('.',)):   # tira fuori solo gli scatti che mancano, una lettura s
     P = {v['n']: v['f'] for v in json.load(open(QUI + '/pose.json'))}; C = []
     for n, f in P.items():
         L = sorted({int(k) for D in DD for k in open('%s/l_%s.txt' % (D, n)).read().split()}); L = [k for k in L if not all(os.path.exists('%s/occhi/%s_%d_%d.jpg' % (QUI, n, o, k)) for o in (0, 1))]
-        if L: open('%s/m_%s.txt' % (QUI, n), 'w').write(' '.join(map(str, L))); C.append((os.path.getsize(os.environ['VIDEO360'] + '/' + f), [QUI + '/tira', os.environ['VIDEO360'] + '/' + f, QUI + '/occhi/' + n, '%s/m_%s.txt' % (QUI, n)]))
+        if L:
+            open('%s/m_%s.txt' % (QUI, n), 'w').write(' '.join(map(str, L))); o = os.environ['VIDEO360'] + '/' + f; mp = '%s/v_%s.mp4' % (QUI, n); os.path.lexists(mp) or os.symlink(o, mp); C.append((os.path.getsize(o), [QUI + '/tira', mp, QUI + '/occhi/' + n, '%s/m_%s.txt' % (QUI, n)]))
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(2) as p: assert not any(p.map(lambda c: subprocess.call(c[1]), sorted(C, reverse=True))), 'scatti: errore'
 def prepara(D):
