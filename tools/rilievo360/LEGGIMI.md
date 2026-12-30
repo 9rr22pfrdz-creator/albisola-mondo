@@ -122,3 +122,16 @@ La gt83 è stata approvata come metodo da ripetere sul resto della mappa. Errori
 | Edificio piccolo e particolare reso come una scatola | Il formato delle schede non sa dire gronde di tre metri, saette, vani rientrati, terrazzini. Questi si fanno a mano subito, misurandoli |
 
 **Edificio a mano, misurato:** si scrive un modello a fil di ferro con poche misure (muri, gronda, colmo, sporto, archi), lo si proietta su 6-8 scatti attorno e si correggono le misure finché le linee cadono sugli spigoli in tutte le foto. Le foto danno le proporzioni, la carta dà il posto; se la pianta della carta è più grande dei muri di solito comprende terrazzini e rampe. I particolari si leggono dalle viste raddrizzate. Poi: funzione in `js/luoghi_*.js`, via le sue schede da `facciate.json`, `stile` può correggere la pianta (`b.r`), rampe e gradini si calpestano con `S.mondo.addRamp`.
+
+### Una zona nuova dall'inizio (gt85): la strada corta
+1. Contorno in `zone.json` (`[x,z]` nel mondo); sul Mac una cartella per zona con `contorno.json`, poi `zona.py ZONA ZONA …`: fa da solo estrazione, posizioni e suolo agganciato, riparte da dove era rimasto. Circa 14 minuti per 400 scatti. In fondo guardare `diag2`, `diag3`, `affida` e 2-3 fogli di palazzi: se gli spigoli stanno sulle righe rosse le posizioni sono buone.
+2. `schede_casa.py K N` (dalla cartella della zona): **un foglio per palazzo** con tutti i lati visti alla stessa scala e una o due viste d'insieme. `sez_zona.py elenca` nel deposito scrive gli assi di tutte le vie da `net.json`; `sez_zona.py ZONA K N` sul Mac disegna i fogli delle sezioni. Un minuto l'uno.
+3. Facciate: `scheda.py --casa FILE CARTELLA`, le parti comuni del palazzo si scrivono una volta. Vie: `vie_<settore>.py` con `GT_ZONA=x0,z0,x1,z1`.
+4. In `tools/rilievo/zona.json` si aggiungono il rettangolo (`rett`, per il traffico) e il contorno (`zone`, per cortili e vie non percorse); in `js/rilievo.js` la zona dei materiali veri.
+
+Problemi di questo giro:
+- Il lettore video di macOS resta fermo in silenzio sui nomi `.insv`: `zona.py` fa dei collegamenti `v_*.mp4`. Un video si apre una volta sola per tutte le zone, non una per zona (da ore a meno di un minuto).
+- Terrapieni, argini, ponti e passeggiate: il modello del terreno del gioco li smussa di 2-3 m. Le quote giuste stanno nella carta regionale (quote, muri di sostegno, ponti). `tools/ponti.py` alza il terreno (reversibile) e rifà gli impalcati; `js/ponti.js` li disegna. Dove il terreno scende dietro un muro il dislivello si nasconde sotto una striscia calpestabile (impalcato `cm`): va dalla parte della terra, non del mare. `parallel_offset(…, 'right')` con z verso sud è a monte se la linea va da ponente a levante.
+- Un impalcato con `mano:1` non lo disegna il disegno generico (`js/world.js`), ma resta percorribile; `mr:[destra, sinistra, alzata]` alza i marciapiedi. L'asfalto lo mette comunque il disegno generico.
+- `shapely` non dà errore se la striscia finisce dalla parte sbagliata: guardare sempre il risultato di traverso e da terra, non solo dall'alto.
+- Il server locale va lanciato come compito in secondo piano, se no muore quando si riavvia la sessione e le foto restano quelle vecchie.
