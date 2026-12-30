@@ -33,3 +33,12 @@ Si confronta una volta: numero di piani e di colonne, balconi, piano terra, tint
 Il marciapiede vero nella vista può stare a +0,5 o −0,5 m: le altezze si contano dal piede del muro, non dallo zero.
 I lati dello stesso palazzo hanno gli stessi piani, la stessa gronda, le stesse tinte di muro, cornici e serramenti, se la foto non mostra il contrario. I colori si leggono sulla vista meglio esposta, non su quella abbagliata dal sole.
 Lati corti (meno di 3 m) e rientranze: bastano muro, piani, gronda e le aperture che si vedono.
+
+## Volumi e tinte diverse sullo stesso lato
+Sono le cose che piu' fanno riconoscere un palazzo: vanno scritte sempre, quando si vedono.
+- **Piani alti in fuori sul terreno**: `"sbalzo": [1.0, 1]` nella scheda (metri, piano da cui comincia; 2 se sotto c'e' l'ammezzato). Tutti i lati dello stesso palazzo che sporgono devono avere lo stesso valore. Di solito 0,8-1,2 m.
+- **Loggia** (balcone incassato, il muro di fondo sta piu' indietro): `["pannello", da_quota, a_quota, s0, s1, "tinta del fondo", materiale, rientro]` largo come la loggia, dal pavimento del primo piano con la loggia alla cima dell'ultimo (fino a 0,4 m sotto la gronda, se ci arriva). Rientro 1,0-1,3 m. Il balcone davanti resta in `balc`, largo uguale, con sporgenza 0,1-0,2 se la ringhiera e' a filo della facciata, o quanto sporge davvero oltre il filo.
+- **Muro di altra tinta o materiale** a filo (fasce sopra le finestre, riquadri, strisce della scala, meta' palazzo di un altro colore): lo stesso `pannello`, senza rientro. Uno per riquadro: se si ripete a ogni piano, uno per piano. Vince l'ultimo scritto, quindi prima i grandi e poi i piccoli.
+- Le quote sono in metri dal marciapiede, come per `fascia` e `luce`; s0 e s1 sono i metri della vista, come per le colonne.
+- `spalla` serve per i setti che sporgono dal muro; se il balcone e' incassato usare la loggia, non le spalle.
+- Con questi elementi le lesene larghe usate per fingere un'altra tinta vanno tolte.

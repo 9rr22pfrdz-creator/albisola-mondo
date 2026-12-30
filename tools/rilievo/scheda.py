@@ -19,6 +19,9 @@ def disegna(nome, cart):
     X = lambda x: int(((L - x) if rov else x) * k + k); Y = lambda y: int(h - k * .6 - y * k)
     def ret(a, b, y, z, c, bordo=(60, 60, 60)): p, q = (min(X(a), X(b)), Y(z)), (max(X(a), X(b)), Y(y)); cv2.rectangle(I, p, q, c, -1); cv2.rectangle(I, p, q, bordo, 1)
     M = muri.tinta(s, (s.get('muro') or ['crema'])[0]); B = muri.tinta(s, (s.get('base') or [M])[0]); x0 = 0; ret(0, L, 0, H, bgr(max(0, M))); ret(0, L, 0, s['terra'], bgr(max(0, B)))
+    for e in s.get('extra') or []:
+        if e[0] == 'pannello': a0, k0 = s.get('A', 0), L / ((s.get('B') or L) - s.get('A', 0)); ret((e[3] - a0) * k0, (e[4] - a0) * k0, e[1], e[2], bgr(max(0, muri.tinta(s, e[5]))))
+    if s.get('sbalzo'): cv2.line(I, (0, Y(s['terra'])), (W, Y(s['terra'])), (0, 0, 255), 2)   # riga rossa: da qui in su sporge
     PY = lambda p: s['terra'] + (p - 1) * fh
     for q, l in zip(qs, LL):
         o = O.get(q) or {'c': [], 'b': [], 'g': [], 'x': []}

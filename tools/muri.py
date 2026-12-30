@@ -23,7 +23,10 @@ i metri letti dove comincia e dove finisce la facciata: qui si riporta tutto all
             ["spalla", 1, 3, 14.0, 1.3, "salmone"],                            muro pieno in fuori che chiude di fianco i balconi: dal piano, al piano, s, sporgenza, tinta
             ["veranda", 2, 2, 14.0, 17.0, 1.2, "bianco"],                      balcone chiuso a vetri a filo della ringhiera: dal piano, al piano, s0, s1, sporgenza, tinta del telaio
             ["luce", 5.4, 9.0, 1.1, 0.5],                                      finestrella che non sta al passo dei piani (scala): quota dal marciapiede del bordo basso, centro, larghezza, altezza
+            ["pannello", 4.2, 16.4, 9.0, 14.0, "bianco", 0, 1.2],               muro di altra tinta e materiale: da quota, a quota (dal marciapiede), s0, s1; fasce, strisce, riquadri. L'ultimo numero, facoltativo,
+                                                                               e' il rientro in metri: loggia col fondo piu' indietro. Vince l'ultimo scritto
             ["tettoia", 3, 14.0, 17.0, 1.3, "paglia"]],                        lastra fissa inclinata sopra il balcone di quel piano
+  "sbalzo": [1.0, 1],                  facoltativa: di quanto i piani alti sporgono sul terreno, in metri, e da quale piano (2 se sotto c'è l'ammezzato)
   "luogo": 1,                          solo se deve vincere su un luogo simbolo (js/luoghi*.js), che altrimenti comanda
   "certo": 0.9, "nota": "" }
 Lettere: . muro | f F finestra e portafinestra con tapparella | p P con persiane | v V di solo vetro | b bagno | s scale, continua | l veranda | g lamelle |
@@ -131,7 +134,12 @@ def lati(s, b):   # una scheda -> { lato: elementi in centimetri }, già riporta
         elif t == 'veranda': [O[q]['x'].append([t, c[1], min(c[2], piani), cm(a), cm(z), cm(min(2, c[5])), tinta(s, c[6] if len(c) > 6 else None)]) for q, a, z in pezzi(F(c[3]), F(c[4]), 0.5)]
         elif t == 'luce': D = dove(F(c[2])); D and O[D[0]]['x'].append([t, cm(c[1]), cm(D[1]), cm(c[3] * k), cm(c[4])])
         elif t == 'tettoia': [O[q]['x'].append([t, c[1], cm(a), cm(z), cm(min(2, c[4])), tinta(s, c[5] if len(c) > 5 else None)]) for q, a, z in pezzi(F(c[2]), F(c[3]), 0.5)]
+        elif t == 'pannello':
+            if c[2] <= c[1]: avviso(s, 'pannello con le quote rovesciate', c); continue
+            [O[q]['x'].append([t, cm(c[1]), cm(c[2]), cm(a), cm(z), max(0, tinta(s, c[5], intonaco)), c[6] if len(c) > 6 and c[6] is not None else -1] + ([cm(min(2, c[7]))] if len(c) > 7 and c[7] else [])) for q, a, z in pezzi(F(c[3]), F(c[4]), 0.15)]
         else: avviso(s, 'extra sconosciuto', t)
+    if s.get('sbalzo'):
+        for q in Q: O[q]['j'] = (min(1.3, s['sbalzo'][0]), min(max(1, piani), s['sbalzo'][1])) if isinstance(s['sbalzo'], list) else (min(1.3, s['sbalzo']), 1)
     return O
 
 
@@ -150,6 +158,16 @@ def nascosti(b, fa, l, piani):   # i lati che nessuno ha fotografato: stessa man
             negozio = any(isinstance(h, list) and abs(h[1] * L - x) <= d / 2 for h in (e[3] if len(e) > 3 and e[3] else []))   # un negozio dei dati ha la sua vetrina
             if negozio: o['g'].append([4, round(x * 100 - min(d - 0.5, 3) * 50), round(x * 100 + min(d - 0.5, 3) * 50), 270, -1])
             elif caso(b['id'], q, i, 'terra') < 0.45: o['g'].append([9, round(x * 100 - 50), round(x * 100 + 50), 230, c, 100])
+
+
+def sbalzi(b, l):   # i capi dei piani a sbalzo: fin dove incontrano il lato vicino, e se lì si vede il fianco
+    r, n = b['r'], len(b['r']) // 2; R = [(r[2 * i], r[2 * i + 1]) for i in range(n)]; ar = sum(R[i][0] * R[(i + 1) % n][1] - R[(i + 1) % n][0] * R[i][1] for i in range(n)); u, nn = [], []
+    for q in range(n):
+        dx, dz = R[(q + 1) % n][0] - R[q][0], R[(q + 1) % n][1] - R[q][1]; L = max(1e-6, (dx * dx + dz * dz) ** .5); u.append((dx / L, dz / L)); nn.append((dz / L, -dx / L) if ar > 0 else (-dz / L, dx / L))
+    D = {q: v.get('j', (0, 1))[0] for q, v in l.items()}; dot = lambda a, c: a[0] * c[0] + a[1] * c[1]
+    def capo(q, z, s): d = s * dot(u[q], nn[z]); return max(-1.5, min(1.5, (D.get(z, 0) - D[q] * dot(nn[q], nn[z])) / d)) if abs(d) > .3 else 0
+    for q, v in l.items():
+        if D[q]: a, z = (q - 1) % n, (q + 1) % n; v['j'] = [round(100 * x) for x in (D[q], capo(q, a, -1), capo(q, z, 1))] + [int(D.get(a, 0) < D[q] - .05), int(D.get(z, 0) < D[q] - .05), v['j'][1]]
 
 
 def terreno(d, x, z):   # quota del suolo (griglia 81 x 81 del riquadro, ventesimi di metro)
@@ -180,7 +198,11 @@ def palazzo(b, d, S, luoghi):
     gr = sorted(s['gronda'] for s in S if s.get('gronda')); gr = gr[len(gr) // 2] if gr else 0; gr = gr if gr and (piani < 2 or 2.65 <= (gr - terra) / (piani - 1) <= 4.3) else 0
     if gr and abs(suolo + gr - b['y1']) > .25 or not gr and not 2.7 <= fh <= 3.6:
         y = round(suolo + (gr or terra + 3.05 * (piani - 1)), 2); avviso(s0, f"altezza dei piani {fh:.2f} m: la cima passa da {b['y1']} a {y}"); o['y1'], o['dy'] = b['y1'], b['rv'][1::5]; b['rv'][1::5] = [round(v + y - b['y1'], 2) for v in b['rv'][1::5]]; b['y1'] = y
-    nascosti(b, None, l, piani - 1)
+    sb = [v.get('j') for v in l.values()]; visti = set(l); nascosti(b, None, l, piani - 1)
+    if sum(1 for x in sb if x) > .6 * len(sb):   # quasi tutti i lati visti sono a sbalzo: lo sono anche gli altri
+        for q, v in l.items():
+            if q not in visti: v['j'] = sorted(x for x in sb if x)[sum(1 for x in sb if x) // 2]
+    sbalzi(b, l)
     B = [x for v in l.values() for x in v['b']]; C = ''.join(c[2] for v in l.values() for c in v['c']); pers = sum(C.count(x) for x in 'pP') > sum(C.count(x) for x in 'fF')
     sc = next((c[3] for v in l.values() for c in v['c'] if c[3] >= 0), b['s']); sd = b.get('sd', 0); b.update(c=M[0], g=M[2], s=sc)
     if b['u'] < 4: b['u'] = (0 if pers else 2) + (1 if B else 0)
