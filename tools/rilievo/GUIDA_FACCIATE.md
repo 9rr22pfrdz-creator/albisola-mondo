@@ -8,6 +8,7 @@ Nell'insieme si contano i piani e si vede quello che in primo piano è tagliato 
 Si scrive `CARTELLA/f_ID_LATO.json`, **una scheda**; il formato, le lettere, le tinte e i tipi stanno in testa a `tools/muri.py`. In breve:
 
 1. **A e B**: i metri letti dove comincia e finisce davvero il muro. Se lo spigolo è fuori vista, omettere e dirlo in nota.
+   Se la vista è chiaramente dilatata o i due spigoli non si vedono, `gronda` e `terra` si **omettono**: con `scheda.py --casa` vengono dall'altezza della carta (piani da 3,15 m). Si scrivono solo quando si leggono bene.
 2. **piani** (terreno compreso) e **terra** (altezza del piano terra): contarli nella vista d'insieme. Portico, ammezzato, attico arretrato: in nota.
    **gronda**: metri dal marciapiede fin dove finisce il muro (sotto la gronda, o cima del parapetto). Se nella vista esce dal foglio, si ricava dal passo dei piani e dall'insieme; senza, il palazzo tiene l'altezza sbagliata del gioco.
    Le due viste dello stesso lato possono essere spostate fra loro anche di 3 m: i metri si leggono **su una sola**, quella in cui si vedono i due spigoli (o quella che combacia con le linee rosse), e A e B su quella stessa.
@@ -64,3 +65,7 @@ Sono le cose che piu' fanno riconoscere un palazzo: vanno scritte sempre, quando
 - Montanti sottili a tutta altezza sul filo dei balconi: `["pali", dal piano, al piano, s0, s1, sporgenza, passo, "tinta"]`.
 - Finestre della scala: `["luce", quota, centro, larghezza, altezza, "tinta del telaio", "vetrocemento"]`; le ultime due sono facoltative (telaio bianco e vetro).
 - **Corpo sospeso sopra un portico** (id che finisce in `_k0`, `_k1`): gronda, terra e pannelli si misurano **dalla base del corpo**, non dal marciapiede; `piani` conta un terreno finto alto `terra` (spesso 0-0,5 m).
+
+## Sopra il tetto
+Attico arretrato, torretta della scala, piano in più su metà casa, pergolato, veranda: `"sopra": [[s0, s1, da, a, quota, "piano|falde|capanna|pergola|vetro", "tinta", "tinta gronda", [[centro, larghezza, davanzale, altezza, "tinta"]]]]` nel lato da cui si vede (formato in `tools/muri.py`).
+In quel caso `gronda` è quella del corpo **sotto**, e il corpo sopra parte da lì. Se le altezze del palazzo sono due (metà a 7,5 e metà a 10,5) si fa così: gronda 7,5 e un corpo sopra fino a 10,5.

@@ -14,6 +14,7 @@ import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt84';
 import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt84';
 import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt84';
 import { CAPO, CAPO_PUNTI, CAPO_LONTANI } from './luoghi_capo.js?v=gt84';
+import { sopra } from './sopra.js?v=gt84';
 import { PONTI_PUNTI } from './ponti.js?v=gt84';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
@@ -63,7 +64,8 @@ export function lontani(L) {
 export function* buildLuoghi(t, d, S) {   // un luogo per tappa (gt62)
   let qui = null; for (const b of d.b) { const l = luogo(b); if (l && l.fai) (qui || (qui = [])).push([l, b]); }
   const ogg = PUNTI.filter((o) => o.x >= d.ox && o.x < d.ox + 200 && o.z >= d.oz && o.z < d.oz + 200);   // oggetti senza palazzo
-  if (!qui && !ogg.length) return;
+  const su = d.b.filter((b) => b.fa && b.fa.S && !luogo(b));   // (gt85) attici, torrette, pergolati sopra i tetti rilevati
+  if (!qui && !ogg.length && !su.length) return;
   const { quad } = S;
   S.t = t; S.d = d; S.coll = t.coll;
   S.lato = (b, q) => {
@@ -82,5 +84,6 @@ export function* buildLuoghi(t, d, S) {   // un luogo per tappa (gt62)
   const verde = []; S.pianta = (...v) => verde.push(v);   // cespugli e siepi: [specie, x, z, quota, larghezza, altezza, profondità, giro, chiaro] (piantaVerde in js/alberi.js)
   for (const o of ogg) { yield; try { S.trama(0); o.fai(S, o.x, o.z); } catch (e) { console.warn('luogo', o.x, o.z, e && e.message); } }
   for (const [l, b] of qui || []) { yield; try { S.trama(0); l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); } }
+  for (const b of su) { yield; try { S.trama(0); sopra(b, S); } catch (e) { console.warn('sopra', b.id, e && e.message); } }
   return verde;
 }

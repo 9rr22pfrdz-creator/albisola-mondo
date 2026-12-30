@@ -27,6 +27,7 @@ i metri letti dove comincia e dove finisce la facciata: qui si riporta tutto all
             ["pannello", 4.2, 16.4, 9.0, 14.0, "bianco", 0, 1.2],               muro di altra tinta e materiale: da quota, a quota (dal marciapiede), s0, s1; fasce, strisce, riquadri. L'ultimo numero, facoltativo,
                                                                                e' il rientro in metri: loggia col fondo piu' indietro (negativo: corpo che sporge). Vince l'ultimo scritto.
                                                                                Una loggia che arriva a meno di mezzo metro dallo spigolo si apre anche sul fianco
+            ["pilastri", 3.6, [1.0, 5.2, 9.4], 0.6, "#5a4a40", 4],             portico vero: altezza, centri, lato del pilastro, tinta, materiale; dietro ci vuole un pannello rientrato alto uguale (rientro = profondita' del portico)
             ["tettoia", 3, 14.0, 17.0, 1.3, "paglia"]],                        lastra fissa inclinata sopra il balcone di quel piano
   "sbalzo": [1.0, 1],                  facoltativa: di quanto i piani alti sporgono sul terreno, in metri, e da quale piano (2 se sotto c'è l'ammezzato)
   "sbalzo_altri": 0,                   facoltativa: i lati senza scheda restano a filo anche se quasi tutti gli altri sporgono
@@ -34,6 +35,10 @@ i metri letti dove comincia e dove finisce la facciata: qui si riporta tutto all
                                        parapetto: "gronda" e' la sua cima), sua tinta, tinta della ringhiera attorno al terrazzo (null se non c'e'), tinta del manto (cotto, bruno,
                                        ardesia o #hex; null = quella dell'ortofoto), altezza della fascia di gronda in metri (0,2 se non si scrive)
   "negozi": [[3.1, 6.4, "farmacia", "bianco", "verde"]],   insegne viste: da, a, genere (GENERI qui sotto), tinta del fondo, tinta della scritta. Mai il nome vero: lo inventa il programma
+  "sopra": [[2.0, 9.5, 2.0, 7.0, 21.3, "piano", "crema", "bianco", [[4.0, 1.2, 0.9, 1.4, "verde"]]]],   corpi sopra il tetto (attico arretrato, torretta della scala, piano in piu' su
+                                       meta' casa, pergolato): s0, s1 sul lato; da quanti a quanti metri dentro dal filo della facciata; quota della loro gronda dalla stessa base di "gronda"; tetto: piano, falde,
+                                       capanna (timpano verso il lato), pergola (solo pali e travi) o vetro (veranda); tinta del muro (dei pali), tinta della gronda; aperture sul fronte: centro, larghezza,
+                                       davanzale (0 = porta) e altezza dal piano del corpo, tinta del serramento
   "luogo": 1,                          solo se deve vincere su un luogo simbolo (js/luoghi*.js), che altrimenti comanda
   "certo": 0.9, "nota": "" }
 Lettere: . muro | f F finestra e portafinestra con tapparella | p P con persiane | v V di solo vetro | b bagno | s scale, continua | l veranda | g lamelle |
@@ -387,6 +392,15 @@ def palazzo(b, d, S, luoghi):
     if T and T[1]:   # la gronda gira tutt'attorno, oltre lo sbalzo
         g = {q: {'j': (((v.get('j') or [0])[0] + T[1]) / 100, 1)} for q, v in l.items()}; sbalzi(b, g)
         for q, v in l.items(): v['t'] = g[q]['j'][1:3]
+    so = []
+    for s in S:
+        for e in s.get('sopra') or []:
+            q = (s['q'] if isinstance(s['q'], list) else [s['q']])[0]; m = len(r) // 2; a = r[q * 2:q * 2 + 2]; w = r[(q + 1) % m * 2:(q + 1) % m * 2 + 2]; Ls = ((w[0] - a[0]) ** 2 + (w[1] - a[1]) ** 2) ** .5; u = [(w[0] - a[0]) / Ls, (w[1] - a[1]) / Ls]
+            ar = sum(r[i * 2] * r[(i + 1) % m * 2 + 1] - r[(i + 1) % m * 2] * r[i * 2 + 1] for i in range(m)); d_ = [-u[1], u[0]] if ar > 0 else [u[1], -u[0]]   # verso dentro
+            A_, B_ = s.get('A', 0), s.get('B') or (Ls + s.get('A', 0)); kk = Ls / (B_ - A_) if not isinstance(s['q'], list) or len(s['q']) == 1 else 1; x0, x1 = sorted(((e[0] - A_) * kk, (e[1] - A_) * kk)); y = suolo + e[4]
+            if y < b['y1'] + .8: avviso(s, f"corpo sopra il tetto a {e[4]}: e' sotto la cima del palazzo ({b['y1'] - suolo:.1f})"); continue
+            c = lambda t, p: [round(a[0] + u[0] * t + d_[0] * p, 2), round(a[1] + u[1] * t + d_[1] * p, 2)]; tm = tinta(s, e[6] if len(e) > 6 and e[6] else None, intonaco); tg = tinta(s, e[7] if len(e) > 7 and e[7] else None, intonaco)
+            so.append([c(x0, e[2]) + c(x1, e[2]) + c(x1, e[3]) + c(x0, e[3]), round(y, 2), e[5], tm if tm >= 0 else M[0], tg if tg >= 0 else 0xe9e4d8, [[round((o_[0] - A_) * kk - x0, 2), o_[1], o_[2], o_[3], max(0, tinta(s, o_[4] if len(o_) > 4 else 'bianco', serramento))] for o_ in (e[8] if len(e) > 8 else [])]])
     B = [x for v in l.values() for x in v['b']]; C = ''.join(c[2] for v in l.values() for c in v['c']); pers = sum(C.count(x) for x in 'pP') > sum(C.count(x) for x in 'fF')
     sc = next((c[3] for v in l.values() for c in v['c'] if c[3] >= 0), b['s']); sd = b.get('sd', 0); b.update(c=M[0], g=M[2], s=sc)
     if b['u'] < 4: b['u'] = (0 if pers else 2) + (1 if B else 0)
@@ -396,7 +410,7 @@ def palazzo(b, d, S, luoghi):
     for v in l.values():
         for k in 'cbgx':
             if not v[k]: del v[k]
-    b['fa'] = {**({'a': 1} if par else {}), 'm': M, 't': round(terra * 100), 'p': piani, 'r': rif, 'k': K, 'f': F, 'v': V, **({'T': T} if T else {}), **({'z': 1} if b['id'] in luoghi else {}), **({'P': po} if po else {}), 'o': o, 'l': {str(q): l[q] for q in sorted(l)}}
+    b['fa'] = {**({'a': 1} if par else {}), 'm': M, 't': round(terra * 100), 'p': piani, 'r': rif, 'k': K, 'f': F, 'v': V, **({'T': T} if T else {}), **({'z': 1} if b['id'] in luoghi else {}), **({'P': po} if po else {}), **({'S': so} if so else {}), 'o': o, 'l': {str(q): l[q] for q in sorted(l)}}
     return True
 
 

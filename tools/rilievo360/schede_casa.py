@@ -5,6 +5,19 @@ import sys, os, json
 import schede3
 from schede3 import *
 MINL = 2.8
+def piantina(b, V, visti, w=460, h=460):   # pianta del palazzo: numero e lunghezza di ogni lato, in rosso quelli del foglio, in blu gli scatti, vicini in grigio
+    r = np.array(b['r']).reshape(-1, 2); n = len(r); lo, hi = r.min(0) - 5, r.max(0) + 5; k = min(w / (hi - lo)[0], (h - 24) / (hi - lo)[1]); c = (lo + hi) / 2; P = lambda p: tuple(int(v) for v in ((np.asarray(p) - c) * k + (w / 2, h / 2 + 12)))
+    o = np.full((h, w, 3), 255, np.uint8); T = lambda t, p, col, z=.42: cv2.putText(o, t, p, cv2.FONT_HERSHEY_SIMPLEX, z, col, 1, cv2.LINE_AA)
+    for a in PAL.values():
+        q = np.array(a['r']).reshape(-1, 2)
+        if a is not b and np.abs(q.mean(0) - c).max() < 60: cv2.fillPoly(o, [np.array([P(p) for p in q])], (225, 225, 225))
+    cv2.fillPoly(o, [np.array([P(p) for p in r])], (205, 225, 240)); F = {v[0][0] for v in V}; ar = sum(r[i][0] * r[(i + 1) % n][1] - r[(i + 1) % n][0] * r[i][1] for i in range(n))
+    for i in range(n):
+        a, z = r[i], r[(i + 1) % n]; L = float(np.hypot(*(z - a))); cv2.line(o, P(a), P(z), (0, 0, 220) if i in F else (90, 90, 90), 3 if i in F else 1, cv2.LINE_AA); cv2.circle(o, P(a), 2, (0, 0, 0), -1)
+        if L > 1.2: d = (z - a) / L; m = (a + z) / 2 + np.array([-d[1], d[0]]) * (14 if ar > 0 else -14) / k; p = P(m); T('%d' % i + (':%.0f' % L if L > 2.5 else ''), (p[0] - 12, p[1] + 4), (0, 0, 200) if i in F else (60, 60, 60))
+    for j in visti:
+        p = P(PP[j]); 0 < p[0] < w and 24 < p[1] < h and cv2.circle(o, p, 4, (220, 90, 0), -1)
+    T('pianta, nord in alto: lato:metri, rosso = nel foglio, blu = scatti', (4, 14), (0, 0, 0), .38); return o
 def casa(id):
     b = PAL[id]; V = []
     for L in lati(b):
@@ -19,7 +32,7 @@ def casa(id):
         for j in lontano(b, v[0], visti)[:1]: visti.add(j); U.append(insieme(b, v[0], j, 620, 460))
         if len(U) >= 2: break
     if len(lung) and lung[0][0][3] > 22 and len(lung[0][1]) > 1: T.append(orto(b, lung[0][0], lung[0][1][1][1], ppm))   # i lati lunghi hanno anche il secondo scatto
-    T += U; R = []; r = []; w = 0
+    T += U; T.append(piantina(b, V, visti)); R = []; r = []; w = 0
     for t in T:   # a scaffali, larghi al massimo 1900
         if r and w + t.shape[1] + 8 > 1900: R.append(r); r = []; w = 0
         r.append(t); w += t.shape[1] + 8

@@ -9,6 +9,9 @@ import cv2, numpy as np
 Q = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(Q))
 import muri
 CASE = json.load(open(os.path.join(os.path.dirname(Q), 'rilievo360', 'case_zona.json')))
+def auto(p):   # altezze di partenza, se la scheda non le dice: le viste sono spesso dilatate, la carta no (misurato su 118 palazzi: gronda = 0,955 volte l'altezza del gioco, piani da 3,15 m)
+    c = {**p['lati'][0], **p.get('comune', {})}; r, y0, y1 = CASE[p['id']]; g = c.get('gronda') or round(.955 * (y1 - y0), 1); n = c.get('piani') or 1
+    return {'gronda': g, 'terra': g if n < 2 else round(min(5.5, max(2.6, g - 3.15 * (n - 1))), 1)}
 def altre():   # palazzi fuori dalla prima zona: contorno e quote direttamente dai riquadri
     for i in range(24, 40):
         for j in range(4, 20):
@@ -20,6 +23,7 @@ bgr = lambda c: (c & 255, (c >> 8) & 255, (c >> 16) & 255)
 def disegna(nome, cart):
     s = json.load(open(f'{cart}/f_{nome}.json')); r, y0, y1 = CASE[s['id']]; R = np.array(r).reshape(-1, 2); n = len(R); qs = s['q'] if isinstance(s['q'], list) else [s['q']]; H = s.get('gronda') or y1 - y0
     if s.get('certo') == 0 or 'piani' not in s: print(nome, 'illeggibile:', s.get('nota')); return
+    HB = y1 - y0
     muri.AVVISI.clear(); O = muri.lati(s, {'r': r, 'id': s['id']}); LL = [float(np.hypot(*(R[(q + 1) % n] - R[q]))) for q in qs]; L = sum(LL)
     fh = (H - s['terra']) / max(1, s['piani'] - 1)
     if s['piani'] > 1 and not 2.65 <= fh <= 4.3: print(f"  attenzione: {nome}: piani da {fh:.2f} m (gronda {H:.1f}, terra {s['terra']}): ricontare i piani o rimisurare")
@@ -68,7 +72,7 @@ if __name__ == '__main__':
             [os.remove(f) for f in glob.glob(f"{C}/f_{p['id']}_[0-9]*.json")]; F = {}; I = []
             if p['id'] not in CASE: print('SCONOSCIUTO', p['id']); continue
             for k, l in enumerate(p['lati']):
-                q = l['q'] if isinstance(l['q'], list) else [l['q']]; s = {**p.get('comune', {}), **(F.get(l.get('copia'), {})), **l, 'id': p['id'], 'q': q}; s.pop('copia', None); s.setdefault('certo', .8); F[q[0]] = {a: v for a, v in s.items() if a != 'tetto'}
+                q = l['q'] if isinstance(l['q'], list) else [l['q']]; s = {**auto(p), **p.get('comune', {}), **(F.get(l.get('copia'), {})), **l, 'id': p['id'], 'q': q}; s.pop('copia', None); s.setdefault('certo', .8); F[q[0]] = {a: v for a, v in s.items() if a != 'tetto'}
                 if k == 0 and p.get('tetto'): s['tetto'] = p['tetto']
                 n = f"{p['id']}_{q[0]}"; json.dump(s, open(f'{C}/f_{n}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
                 try: disegna(n, C)
