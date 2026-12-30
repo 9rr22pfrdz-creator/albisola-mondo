@@ -257,7 +257,7 @@ def sbalzi(b, l):   # i capi dei piani a sbalzo: fin dove incontrano il lato vic
     for q in range(n):
         dx, dz = R[(q + 1) % n][0] - R[q][0], R[(q + 1) % n][1] - R[q][1]; L = max(1e-6, (dx * dx + dz * dz) ** .5); u.append((dx / L, dz / L)); nn.append((dz / L, -dx / L) if ar > 0 else (-dz / L, dx / L))
     D = {q: v.get('j', (0, 1))[0] for q, v in l.items()}; dot = lambda a, c: a[0] * c[0] + a[1] * c[1]
-    def capo(q, z, s): d = s * dot(u[q], nn[z]); return max(-1.5, min(1.5, (D.get(z, 0) - D[q] * dot(nn[q], nn[z])) / d)) if abs(d) > .3 else 0
+    def capo(q, z, s): d = s * dot(u[q], nn[z]); t = max(1.5, 1.6 * max(D[q], D.get(z, 0))); return max(-t, min(t, (D.get(z, 0) - D[q] * dot(nn[q], nn[z])) / d)) if abs(d) > .3 else 0
     for q, v in l.items():
         if D[q]: a, z = (q - 1) % n, (q + 1) % n; v['j'] = [round(100 * x) for x in (D[q], capo(q, a, -1), capo(q, z, 1))] + [int(D.get(a, 0) < D[q] - .05), int(D.get(z, 0) < D[q] - .05), v['j'][1]]
 
