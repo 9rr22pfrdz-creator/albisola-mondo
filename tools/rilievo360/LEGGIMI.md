@@ -156,3 +156,15 @@ Problemi di questo giro:
 - **Muri**: tipi `pietra` e `guardrail` aggiunti a fine gt85: su colline e vecchi giardini quasi tutti i muri sono di pietra.
 - **Terreno**: attorno a spalle e argini il modello smussato fa dossi; `ABBASSA` in `tools/ponti.py` li toglie, `RIALZI` li alza.
 - **Foto nel gioco**: due giri di scatti insieme vogliono nomi di vista diversi, se no si sovrascrivono; con gli agenti che disegnano il browser va in tempo scaduto.
+
+## Scoperte della gt86 (Albisola Superiore) e della gt87 (Luceto, La Pace)
+
+- **Unire una zona nuova, in ordine:** togliere i suoi file da `attesa` e aggiungere i riquadri in `rett` (`tools/rilievo/zona.json`), allargare `ZONA` in `js/rilievo.js` (materiali), unire le schede in `facciate.json` per id con `"zero": 1` dove le note lo dicono, `tools/version.sh`, poi la catena intera (circa 13 minuti con 40 riquadri): `ponti --togli`, `muri --togli`, `piante`, `muri`, `pianta`, `corsie`, `soste`, `ponti`, `lontano`, `mappa3d`, `mappa3d_luoghi`, `negozi`, `controlla`.
+- **`tools/negozi.mjs` va rifatto dopo ogni unione di facciate:** se no le porte dei negozi restano quelle di prima e `controlla` si ferma. I nomi inventati nuovi vanno anche in `tools/nomi.json`.
+- **Punte di terreno nei sottopassi e sotto i muri alti:** la griglia del terreno ha passo 2,5 m; se la fascia bassa è larga quanto la strada, fra un punto e l'altro spunta un cuneo davanti al muro. Rimedio: `ABBASSA` in `tools/ponti.py` largo circa 3 m più del muro per parte, a pezzi di 7 m con la quota della via.
+- **Isole:** gli oggetti posati sulle isole prima sparivano (contavano come in carreggiata); ora restano.
+- **Spartitraffico dove la rete ha un tratto solo:** `NUOVI` nel file della via (`tools/corsie.py`) aggiunge la seconda carreggiata a senso unico; il tratto vecchio diventa a senso unico nell'altro verso.
+- **Guard-rail vecchi:** si tolgono solo dove ne è stato scritto uno nuovo a meno di 3 m, se no si vedono doppi.
+- **Case della campagna riconosciute nelle viste:** la casa vera sta spesso 3-7 m a destra delle righe rosse (scarto di 8-16 gradi): si riconosce dalla piantina, non dalla riga.
+- **Agenti che modellano mentre si pubblica:** lavorano in una cartella a parte servita sopra il gioco vero (server a strati), un browser alla volta con un lucchetto (`flock`).
+- **Resta da migliorare:** alle rotonde le auto del traffico sfiorano le isole triangolari in testa ai bracci, perché la corsia sta a distanza fissa dal mezzo.

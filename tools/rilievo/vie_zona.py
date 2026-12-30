@@ -15,5 +15,6 @@ def ALTRO(V):
     for m in L:
         for k, v in (m.ALTRO(V) if hasattr(m, 'ALTRO') else {}).items():
             if isinstance(v, list): T.setdefault(k, []).extend(v)
+            elif callable(v): T[k] = (lambda f, g: lambda o: f(o) or g(o))(T[k], v) if k in T else v   # og_via: ogni file dice i suoi
             else: assert T.get(k, v) == v, (m.__name__, k); T[k] = v
     return T

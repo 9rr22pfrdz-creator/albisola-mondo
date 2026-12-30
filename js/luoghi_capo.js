@@ -2,10 +2,10 @@
 // Dante, chiesa con la cupola verde, supermercato, cabina, sottopasso, lungomare, via Colombo. Piante e posti dal rilievo, misure e
 // colori guardando dal vero; pannelli, ceramiche, statue e scritte sono originali e generici. Mattoni, pietre, coppi e vetri: js/trame.js.
 // s = metri lungo il muro (da sinistra per chi lo guarda, dove si può), t = verso fuori, y = quota.
-import { lunaPark, VUOTI_LUNA } from './giostre.js?v=gt86';
+import { lunaPark, VUOTI_LUNA } from './giostre.js?v=gt87';
 import * as THREE from 'three';
-import { asse } from './luoghi_centro.js?v=gt86';
-import { TR } from './trame.js?v=gt86';
+import { asse } from './luoghi_centro.js?v=gt87';
+import { TR } from './trame.js?v=gt87';
 
 const PI = Math.PI, sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const caso = (a, b = 0, c = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };

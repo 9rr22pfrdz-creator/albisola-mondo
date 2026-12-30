@@ -2,7 +2,7 @@
 // oggetto che non si disegna (materiale spento) basta perché three.js ne carichi i vettori: uno per fotogramma, invece di 145 buffer e 4 MB nel
 // fotogramma del botto. Chi poi usa gli stessi vettori li trova già lì
 import * as THREE from 'three';
-import { viaGeo } from './damage.js?v=gt86';
+import { viaGeo } from './damage.js?v=gt87';
 
 export class Scalda {
   constructor(scene) {

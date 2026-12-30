@@ -10,7 +10,7 @@
 // vetri, smalti e pavimenti è un colore solo, senza immagini.
 import * as THREE from 'three';
 
-export const ZONA = { x0: -740, x1: 830, z0: -500, z1: 990 };   // la zona rifatta dai rilievi (gt81, gt85, gt86), in metri del mondo; ai bordi i materiali sfumano in 15 metri
+export const ZONA = { x0: -1960, x1: 830, z0: -2800, z1: 990 };   // la zona rifatta dai rilievi (gt81, gt85, gt86, gt87), in metri del mondo; ai bordi i materiali sfumano in 15 metri
 const N = 6, Q = 1024;   // 0 asfalto, 1 mattoncini, 2 cemento, 3 intonaco, 4 lastre di granito, 5 legno
 
 const PARS = `

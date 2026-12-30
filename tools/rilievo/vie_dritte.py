@@ -153,4 +153,4 @@ def applica(Q, VIE, ALTRO, casa=None):
             if math.hypot(a.x - o[1], a.y - o[2]) > 4: continue
             o = [o[0], a.x, a.y, *o[3:]]
         og.append(o)
-    Q.og = og; Q.rett.append(D); Q.dritte = D; Q.carr = C; Q.nomuri = unary_union([D.buffer(3.5), *(pol(c) for c in ALTRO.get('senza_muri', []))]); return D, C, N
+    Q.og = og; Q.rett.append(D); Q.dritte = D; Q.carr = C; Q.nogr = unary_union([l.buffer(3.2, cap_style=2) for t, _, l in Q.muri if t == 17]); Q.nomuri = unary_union([D.buffer(3.5), *(pol(c) for c in ALTRO.get('senza_muri', []))]); return D, C, N

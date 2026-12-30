@@ -30,6 +30,10 @@ from PIL import Image, PngImagePlugin
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 from shapely.prepared import prep
+
+def meno(a, b):   # differenza: se due bordi quasi coincidenti la fanno fallire si rifa' su una griglia di un decimo di millimetro
+    try: return a.difference(b)
+    except shapely.errors.GEOSException: return shapely.difference(shapely.make_valid(a), shapely.make_valid(b), grid_size=1e-4)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.environ.get('GT_DATA') or os.path.join(ROOT, 'data')
 META = json.load(open(os.path.join(D, 'meta.json'))); X0, Z0, T = META['x0'], META['z0'], META['tile']; TPX, SDR = 512, 1.2
 FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); COL = dict(b=0, u=1, g=2); KW, RAMPA = .25, 1.2
@@ -143,7 +147,7 @@ def prepara(Q, case, vie):
     sopra = Polygon(); S = []
     for tipi in ('AI', 'R', 'M', 'F'):
         for k in sorted((k for k in P if k[0] in tipi), key=str):
-            g = P[k].difference(sopra).difference(dentro); S.append((k, g)); sopra = sopra.union(P[k].buffer(0))
+            g = meno(meno(P[k], sopra), dentro); S.append((k, g)); sopra = sopra.union(P[k].buffer(0))
     tutti = unary_union([g for k, g in S if k[0] in 'MRAI']); fessure = [p for p in pezzi(tutti.buffer(.2, join_style='mitre').buffer(-.2, join_style='mitre').difference(tutti).difference(dentro)) if p.area > .002]   # contorni ricalcati che non si toccano: la fessura va al marciapiede
     for i, (k, g) in enumerate(S):
         if k[0] == 'M': v = [p.buffer(.01) for p in fessure if p.distance(g) < .02]; S[i] = (k, unary_union([g, *v]).difference(unary_union([q for z, q in S if z[0] != 'M' and z[0] != 'F'])) if v else g); fessure = [p for p in fessure if p.distance(g) >= .02]
@@ -267,10 +271,11 @@ def principale(togli=False):
         no['trees'] = [e[:2] for e in d.get('trees') or [] if dentro(e[0], e[1])]; no['props'] = [e[:2] for e in d.get('props') or [] if dentro(e[0], e[1])]; no['cars'] = [e[:2] for e in (d.get('cars') or []) + (su.get('cars') or []) if dentro(e[0], e[1])]
         no['wl'] = [i for i, e in enumerate(d.get('wl') or []) if nl(e[2])]
         for i, e in enumerate(d.get('wl') or []):   # (gt82) muretti generici lungo le vie a sezioni dritte: si tolgono solo nel tratto accanto alla via
-            if i in no['wl'] or e[0] > 6 or len(e[2]) < 4: continue
+            if i in no['wl'] or e[0] > 6 and e[0] != 9 or len(e[2]) < 4: continue
             l = LineString(list(zip(e[2][::2], e[2][1::2])))
-            if not l.intersects(Q.nomuri): continue
-            no['wl'].append(i); [pv['wl'].append([e[0], e[1], [round(v, 2) for p in q.coords for v in p], *e[3:]]) for q in tratti(l.difference(Q.nomuri)) if e[0] != 6 and q.length > 2]
+            nm = Q.nomuri if e[0] != 9 else Q.nogr   # i guard-rail di prima solo dove c'e' quello rilevato (gt87)
+            if not l.intersects(nm): continue
+            no['wl'].append(i); [pv['wl'].append([e[0], e[1], [round(v, 2) for p in q.coords for v in p], *e[3:]]) for q in tratti(l.difference(nm)) if e[0] != 6 and q.length > 2]
         pv['no'] = {a: b for a, b in no.items() if b}; d['pv'] = {a: b for a, b in pv.items() if b}
         # superfici: sotto il rialzo asfalto fino a 40 cm dentro il bordo, poi pavimentazione (per chi legge il png: pedoni, mappe)
         a0, so = leggi(k); N = TPX * 4; f = lambda g: [np.round(((np.array(r.coords) - (ox, oz)) * N / T - .5) * 16).astype(np.int32) for p in pezzi(g) for r in [p.exterior, *p.interiors]]

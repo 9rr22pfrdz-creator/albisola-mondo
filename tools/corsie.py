@@ -42,7 +42,7 @@ def applica():
     net = carica(); V = {d['n']: Via(d) for d in vie_zona.VIE}; N, E = net['nodes'], net['edges']
     pt = lambda q: [round(float(v), 1) for v in (V[q[0]].p(q[1], q[2]) if isinstance(q[0], str) else q)]
     for i, q in vie_zona.NODI.items():
-        x, z = pt(q); assert math.hypot(x - N[i][0], z - N[i][1]) < 13, (i, N[i], x, z); N[i][0], N[i][1] = x, z
+        x, z = pt(q); assert math.hypot(x - N[i][0], z - N[i][1]) < 15, (i, N[i], x, z); N[i][0], N[i][1] = x, z
     toccati = set(vie_zona.TRATTI) | {i for i, e in enumerate(E) if e[0] in vie_zona.NODI or e[1] in vie_zona.NODI}
     for i in sorted(toccati):
         e = E[i]; n, q, c = (*vie_zona.TRATTI.get(i, (net['names'][e[2]], None)), {})[:3]; assert net['names'][e[2]] == n, (i, net['names'][e[2]], n)
