@@ -136,7 +136,8 @@ def riquadro(t, K0, M, F, V, C, S, A=None, storte=()):
                     u, v = a + de, b + dr
                     if 0 <= u <= 80 and 0 <= v <= 80 and (de or dr) and math.hypot(de, dr) < m[0] and not any(sopra(k, ox + u * 2.5, oz + v * 2.5) for k in K): m = (math.hypot(de, dr), h[v * 81 + u])
             return m[1]
-        for y, g in A.gruppi(cel) if cella in storte else ():   # prima di tutto l'asfalto
+        GR = A.gruppi(cel) if cella in storte else []
+        for y, g in GR:   # prima di tutto l'asfalto
             g = g.intersection(resto); resto = resto.difference(g.buffer(1e-4))
             if g.area < 2e-3: continue
             H = []
@@ -149,6 +150,8 @@ def riquadro(t, K0, M, F, V, C, S, A=None, storte=()):
             H = []
             for q, (a, b) in enumerate(vert):
                 y = h[b * 81 + a]
+                if k < 0 and len(GR) > 1:   # fra due vie: la striscia che resta sta con quella piu' vicina (a pari distanza la bassa)
+                    v = min(GR, key=lambda v: round(v[1].distance(g.representative_point()), 1))[0]; H.append(y if abs(y / 20 - v) < .9 else round(A.piano(*XZ[q], v) * 20)); continue
                 if k >= 0: H.append(y if k in su[q] and not any(M[o].m > M[k].m + .3 for o in su[q]) else round(M[k].alto(*XZ[q], V) * 20))
                 elif su[q]: v = bassa(q); H.append(y if v is None else v)
                 else: H.append(y)

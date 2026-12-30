@@ -9,6 +9,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union, substring
 import terreno as T; I = T.I
 PROFILI = os.path.join(T.ROOT, 'data-src', 'vie_profili.json')   # rifatto a ogni giro di terreno.py
+RIPIDA = .24   # pendenza massima di una via
 TRAV, MIN, VIA, FASCIA = .06, .8, 28., 4.3   # pendenza di traverso massima; salto minimo di un muro; fin dove da una via si taglia; larghezza della zona di sopra
 def riquadri(Z):
     for i in range(int((Z[0] + 6800) // 200), int((Z[2] + 6800) // 200) + 1):
@@ -30,7 +31,7 @@ def lastre(Z):   # marciapiedi, isole, aiuole e asfalto posati: poligoni
                 except shapely.errors.GEOSException: pass
     return [g for p in P for g in getattr(p, 'geoms', [p]) if g.geom_type == 'Polygon' and g.area > .05]
 class Vie:
-    def __init__(s, Z, quota):   # quota(x, z): terreno di partenza (vettori), o i profili gia' calcolati da terreno.py (PROFILI)
+    def __init__(s, Z, quota, prima=None):   # quota(x, z): terreno di partenza (vettori), o i profili gia' calcolati da terreno.py (PROFILI)
         s.L, s.w, s.q, s.n, s.k = [], [], [], [], []; pro = json.load(open(PROFILI)) if quota is None else None
         for k_, t in riquadri(Z):
             for n_, r in enumerate(t.get('rd', [])):
@@ -44,6 +45,8 @@ class Vie:
                 k = max(2, round(l.length) + 1); d = np.linspace(0, l.length, k); p = shapely.get_coordinates(shapely.line_interpolate_point(l, d)); y = quota(p[:, 0], p[:, 1])
                 if not np.isfinite(y).all(): continue
                 m = min(12, k - 1); e = np.concatenate([2 * y[0] - y[m:0:-1], y, 2 * y[-1] - y[-2:-m - 2:-1]]); y = ndimage.gaussian_filter1d(e, 3.5)[m:m + k]
+                if prima is not None and (abs(np.diff(y)) > RIPIDA * d[1]).any():   # pendenza impossibile: una misura presa dal livello sbagliato. Si taglia la gobba (o si colma il buco), dalla parte del terreno di prima
+                    P = RIPIDA * abs(d[:, None] - d); giu, su = (y + P).min(1), (y - P).max(1); o = prima(p[:, 0], p[:, 1]); y = giu if np.nanmean(abs(giu - o)) < np.nanmean(abs(su - o)) else su
                 s.L.append(l); s.w.append(r[2]); s.q.append((d, y)); s.n.append(r[0]); s.k.append(f'{k_} {n_}')
         s.T = STRtree(s.L)
     def piano(s, x, z, R=9., sopra=None, sotto=None):   # (quota della via piu' vicina, quanto se ne sta fuori) o None
@@ -77,6 +80,7 @@ def tratti(Z, V, quota, parla=print):
             if not np.isfinite(g): ok.append(0); continue
             v = MIN < y - g < 16 and not ferma.covers(Point(x, z))
             m = V.piano(x, z, .01)   # in mezzo a una via: solo se il muro sta sul bordo
+            if v and not su and (o := V.piano(x + nx, z + nz, 1.5, sotto=y - 1.2)) and o[1] < .8 and not (giu and abs(giu[0] - o[0]) < .5 and giu[1] < o[1]): v = False   # di sopra ci sarebbe una via che sta in basso: la quota scritta e' della testa di un muro qualunque
             if v and m and m[1] == 0:
                 near = [i for i in V.T.query(Point(x, z), predicate='dwithin', distance=3.5) if V.L[i].distance(Point(x, z)) < V.w[i] - 1.3]
                 if near: v = False
@@ -117,7 +121,7 @@ class Tratto:
     def fronte(s): o = s.l.buffer(FASCIA, cap_style='flat').boundary; return s.z.boundary.difference(o.buffer(.35))   # il lato verso il basso: non il retro, non le testate
 def nodi(Z, X0, Z0, H1, H0, visto, parla=print):
     """Quote finali dei nodi: H1 terreno con le misure della carta, H0 quello di partenza. Prima le vie (profilo dell'asse, poca pendenza di traverso), poi le fasce sopra i muri (quota della cima) e i piedi."""
-    q = lambda A: (lambda x, z: ndimage.map_coordinates(A, [(np.asarray(z, float) - Z0) / T.G, (np.asarray(x, float) - X0) / T.G], order=1, mode='nearest')); V = Vie(Z, visto); json.dump({k: [round(float(v), 2) for v in q[1]] for k, q in zip(V.k, V.q)}, open(PROFILI, 'w'), separators=(',', ':')); NZ, NX = H1.shape; H = H1.copy(); FE = [p.buffer(4) for p in T.autostrada(Z)] + [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI]
+    q = lambda A: (lambda x, z: ndimage.map_coordinates(A, [(np.asarray(z, float) - Z0) / T.G, (np.asarray(x, float) - X0) / T.G], order=1, mode='nearest')); V = Vie(Z, visto, q(H0)); json.dump({k: [round(float(v), 2) for v in q[1]] for k, q in zip(V.k, V.q)}, open(PROFILI, 'w'), separators=(',', ':')); NZ, NX = H1.shape; H = H1.copy(); FE = [p.buffer(4) for p in T.autostrada(Z)] + [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI]
     for _, t in riquadri(Z):
         for b in t.get('br', []):
             p = b.get('p') or []
@@ -152,6 +156,11 @@ def nodi(Z, X0, Z0, H1, H0, visto, parla=print):
             c = V.piano(x, z, 5., sotto=t.cima(x, z) - MIN)
             if c: H[j, i] = c[0]
             elif not via[j, i]: H[j, i] = min(H1[j, i], t.cima(x, z) - MIN)
+    P = H.copy()   # ai piedi, dove non c'e' una via, niente punte: non piu' di un metro sopra il terreno che c'e' poco piu' in la', dalla stessa parte
+    for (j, i), (e, u, m) in best.items():
+        if u or via[j, i] or fermo(X0 + i * T.G, Z0 + j * T.G): continue
+        v = [P[a, b] for a in range(max(0, j - 3), min(NZ, j + 4)) for b in range(max(0, i - 3), min(NX, i + 4)) if max(abs(a - j), abs(b - i)) > 1 and not best.get((a, b), (0, 0))[1] and np.isfinite(P[a, b]) and P[a, b] < K[m].cima(X0 + b * T.G, Z0 + a * T.G) - MIN / 2]
+        if len(v) > 4: H[j, i] = min(H[j, i], float(np.median(v)) + 1.)
     # celle di strada che nessun muro taglia: tutti e quattro i nodi stanno al piano della via, se no l'asfalto si alza sul bordo. Nelle celle tagliate vale per i nodi di sotto
     tagliate = collections.defaultdict(list)
     for m, t in enumerate(K):

@@ -55,6 +55,16 @@ TERRAZZE = [dict(n='piazzale', y=yMar, lo=loMar,
     bassi=[[(-184, 858), *SOTTO[:1], (-180, 873.4), *SIEPE, (-73, 858)], [*MARE, (-44, 914), (-68, 918), (-81, 929), (-146, 930), (-193, 936)]],
     muri=[(SOTTO, 'pietra', 'cordolo', .5), ([SOTTO[0], (-180, 873.4), *SIEPE], 'pietra', 'rete', 1.5), (MARE, 'cemento', 'tubi', 1.05)],
     scale=[((-238.4, 929.75), 2.4, (.055, 1), 2.8), ((-205.2, 927.9), 2.4, (.055, 1), 3.05), ((-166.5, 924.52), 2.4, (.09, 1), 3.15), ((-113.9, 920.4), 1.9, (0, 1), 3.15), ((-74.6, 908.05), 2.4, (.1, 1), 2.9)])]
+# ---- passeggiata a levante sull'ex ferrovia (gt88): 6 m a ponente, 8,4 verso la galleria vecchia, muri dalle due parti e la rampa che sale da via Balbi. Linee e quote dalla carta regionale
+P_N = [(194, 863), (205, 860), (226, 856), (228, 854), (243, 851.2), (250, 849.8), (276, 844.3), (276.2, 846), (287, 844.2), (289.8, 843.8), (289, 840.2)]; P_SR = [(289, 840.2), (318, 836.6), (331, 835)]; P_RAMPA = [(278, 840.6), (284, 839.6), (291, 838.3), (330, 833), (331, 835), (333, 834.8), (334, 832), (338, 829), (357, 824.4), (377, 821), (410, 815), (424, 812.3)]
+P_S = [(181, 873), (200, 868), (220, 864), (230, 860.6), (266, 853.3), (284, 849.8), (308, 848), (309.5, 845.2), (355, 840), (367, 833.3), (382, 828.4), (396, 828.6), (431, 822)]
+P_Y = spezzata([(158, 4.1), (181, 5.9), (226, 6.4), (234, 7.1), (266, 7.6), (286, 8.2), (308, 8.4), (318, 8.0), (331, 7.6), (410, 7.9), (431, 8.2), (448, 7.4)]); P_R = spezzata([(278, 4.15), (291, 5.75), (318, 7.6), (331, 7.6)])
+yPas = lambda x, z: P_Y(x)
+def loPas(x, z): return min(P_Y(x) - .2, 2.9 if storto([(181, 868), (228, 858), (276, 848), (300, 844), (333, 836), (357, 830), (431, 817)], x, z) > 0 else 4.15 if x < 335 else 3.4)
+TERRAZZE.append(dict(n='passeggiata a levante', y=yPas, lo=loPas, area=[*P_N, *P_RAMPA, (445, 808), (447, 818), *P_S[::-1], (163, 876), (161, 869)],
+    piani=[([*P_RAMPA[:4], *P_SR[::-1]], lambda x, z: P_R(x))],
+    bordi=[P_N + P_RAMPA, P_S, P_SR], bassi=[[*P_S, (431, 827), (396, 834), (382, 834), (367, 839), (355, 846), (312, 851), (308, 853), (266, 858.5), (230, 866), (200, 873.5), (182, 879)], [*P_N[:-1], *P_RAMPA, (424, 806), (377, 815), (338, 823), (330, 828), (291, 833), (278, 836), (228, 849), (205, 855), (194, 858)]],
+    muri=[(P_N[:-1], 'pietra', 'ferro', 1.0), (P_RAMPA[:4], 'pietra', 'ferro', 1.0, lambda x, z: P_R(x), loPas), (P_SR, 'pietra', 'ferro', 1.0, yPas, lambda x, z: P_R(x)), (P_RAMPA[4:], 'pietra', 'ferro', 1.0), (P_S, 'pietra', 'ferro', 1.0)], scale=[]))
 PASSO_SCALA = (.165, .31)
 def main():
     pr = json.load(open(PRIMA)) if os.path.exists(PRIMA) else {}; D = {}
@@ -76,7 +86,8 @@ def main():
             for (cx, cz), w, (vx, vz), giu in T['scale']:
                 l = math.hypot(vx, vz); vx, vz = vx / l, vz / l; su = T['y'](cx - vx * .4, cz - vz * .4); L = (su - giu) / PASSO_SCALA[0] * PASSO_SCALA[1]; c = lambda s, o: (cx + vx * s - vz * o, cz + vz * s + vx * o)
                 R.append((Polygon([c(-.25, -w / 2), c(L, -w / 2), c(L, w / 2), c(-.25, w / 2)]), lambda x, z, a=(cx, cz, vx, vz, su, giu, L): a[4] + (a[5] - a[4]) * ((x - a[0]) * a[2] + (z - a[1]) * a[3]) / a[6], dict(c=[cx, cz], v=[vx, vz], w=w, L=L, su=su, giu=giu)))
-            R.append((A.difference(unary_union([r[0] for r in R])), T['y'], None)); assert R[-1][0].geom_type == 'Polygon'
+            NS = len(R); R += [(Polygon(a), f, None) for a, f in T.get('piani', [])]
+            R.append((A.difference(unary_union([r[0] for r in R])), T['y'], None)); assert R[-1][0].geom_type == 'Polygon', R[-1][0].geom_type
             tagli = unary_union([LineString(b) for b in T['bordi']] + [r[0].exterior for r in R[:-1]]); bassi = [Polygon(b).buffer(0) for b in T['bassi']]; bb = unary_union([A, *[r[0] for r in R]]).bounds
             chi = lambda p: next((k for k, r in enumerate(R) if r[0].covers(p)), -1)
             for i in range(int((bb[0] + 6800) // 200), int((bb[2] + 6800) // 200) + 1):
@@ -112,16 +123,17 @@ def main():
                             if len(pezzi) > 1: sa['c'][str(r * 80 + c)] = pezzi
                     casa = Polygon([(t['ox'], t['oz']), (t['ox'] + 200, t['oz']), (t['ox'] + 200, t['oz'] + 200), (t['ox'], t['oz'] + 200)])
                     # facce dei muri: tratti fino a 2,5 m con la quota di sopra e quella di sotto, aperti dove c'e' una scala
-                    vie = unary_union([r[0].buffer(.02) for r in R[:-1]])
-                    for l, st, su, hs in T['muri']:
+                    vie = unary_union([r[0].buffer(.02) for r in R[:NS]])
+                    for l, st, su, hs, *yy in T['muri']:
+                        yA, yB = yy or (T['y'], T['lo'])
                         g = LineString(l).difference(vie).intersection(casa)
                         for e in getattr(g, 'geoms', [g]):
                             if e.geom_type != 'LineString' or e.length < .1: continue
                             p = [];
                             for a, b in zip(e.coords, e.coords[1:]):
                                 m = max(1, math.ceil(math.dist(a, b) / 2.5)); p += [(a[0] + (b[0] - a[0]) * u / m, a[1] + (b[1] - a[1]) * u / m) for u in range(m)]
-                            p.append(e.coords[-1]); sa['m'].append([st, su, hs, [round(v, 2) for x, z in p for v in (x, z, T['y'](x, z), min(T['lo'](x, z), T['y'](x, z)))]])
-                    for g, _, s in R[:-1]:
+                            p.append(e.coords[-1]); sa['m'].append([st, su, hs, [round(v, 2) for x, z in p for v in (x, z, yA(x, z), min(yB(x, z), yA(x, z)))]])
+                    for g, _, s in R[:NS]:
                         if casa.contains(Point(s['c'])): sa['g'].append({k: ([round(e, 3) for e in v] if isinstance(v, list) else round(v, 3)) for k, v in s.items()})
                     for b in t['b']:   # i palazzi che stanno sopra salgono col terreno
                         q = b['r']; c = Polygon(list(zip(q[::2], q[1::2]))).buffer(0)

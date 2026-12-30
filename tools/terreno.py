@@ -18,7 +18,7 @@ PRIMA = os.path.join(ROOT, 'tools', 'rilievo', 'terreno_prima.json'); TRATTI = o
 ZONE = [(-1700, -1900, 800, 1000)]   # le zone gia' rilevate; le altre quando si fanno
 LUNG = 15.; TAGLIO = .002; MAX = 16.   # ritorno a zero; quanto passa attraverso un muro; oltre MAX non e' una correzione ma un'altra cosa (ponte, galleria)
 # posti da lasciare come sono: (x, z, raggio, perche')
-FERMI = [(-140, 890, 130, 'piazzale Marinetti, tools/salti.py')]
+FERMI = [(-140, 890, 130, 'piazzale Marinetti, tools/salti.py')] + [(x, z, 15, 'passeggiata a levante, tools/salti.py') for x, z in ((172, 872), (190, 868), (210, 863), (230, 857), (250, 853), (270, 849), (290, 846), (310, 841), (330, 837), (350, 832), (370, 827), (390, 823), (410, 820), (430, 817))]
 f_ = lambda i, j: os.path.join(ROOT, 'data', 't', f'{i}_{j}.json')
 def autostrada(Z):
     P = []
@@ -29,6 +29,21 @@ def autostrada(Z):
                 q = [I.mx(c[0], c[1]) for c in r]
                 if len(q) > 3 and any(Z[0] < a < Z[2] and Z[1] < b < Z[3] for a, b in q): P.append(Polygon(q).buffer(0))
     return P
+def unisci(L, D=2.6):
+    """La carta spezza spesso un muro in piu' tratti con un varco di uno o due metri (via Lanfranco): si attaccano capo con coda, se vanno nello stesso verso e la cima non salta."""
+    L = [([*q], t) for q, t in L]; mosso = True
+    while mosso:
+        mosso = False
+        for a in range(len(L)):
+            p = L[a][0]; u = (p[-1][0] - p[-2][0], p[-1][1] - p[-2][1]); best = None
+            for b in range(len(L)):
+                q = L[b][0]; d = math.dist(p[-1][:2], q[0][:2])
+                if a == b or d > D or abs(p[-1][2] - q[0][2]) > max(.6, d * .7): continue
+                v = (q[1][0] - q[0][0], q[1][1] - q[0][1]); c = (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v) or 1); w = (q[0][0] - p[-1][0], q[0][1] - p[-1][1])
+                if c < .5 or d > .3 and (u[0] * w[0] + u[1] * w[1]) / (math.hypot(*u) * d or 1) < .5: continue
+                if best is None or d < best[0]: best = d, b
+            if best: b = best[1]; q = L[b][0]; L[a] = (p + (q if best[0] > .05 else q[1:]), L[a][1]); L.pop(b); mosso = True; break
+    return L
 def muri(Z, terra=True):
     """Muri di sostegno della carta: linee (x, z, cima) col terreno di sopra a sinistra nel senso di shapely (in pianta, col nord in alto, a destra). Sopra il terreno sta alla quota della cima:
     provato sulle misure accanto ai muri, scarto tipico 3 cm; dall'altra parte sta ai piedi, 2,7 m piu' giu'."""
@@ -42,7 +57,7 @@ def muri(Z, terra=True):
             l = LineString([a[:2] for a in q])
             if len(A.query(l, predicate='intersects')) or any(l.distance(Point(a, b)) < R for a, b, R, _ in FERMI): continue
             L.append((q, t))
-    return L
+    return unisci(L)
 class Muri:   # le linee dei muri: chi vede chi
     def __init__(s, Z): s.M = [(LineString([a[:2] for a in q]), [a[2] for a in q], t) for q, t in muri(Z)]; s.L = [m[0] for m in s.M]; s.T = STRtree(s.L); s.d = [np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(l.coords, l.coords[1:])])] for l in s.L]
     def coperti(s, A, B):   # per ogni coppia di punti: c'e' un muro in mezzo?
