@@ -21,6 +21,9 @@ LUNG = 15.; TAGLIO = .002; MAX = 16.   # ritorno a zero; quanto passa attraverso
 FERMI = [(-140, 890, 130, 'piazzale Marinetti, tools/salti.py')] + [(x, z, 15, 'passeggiata a levante, tools/salti.py') for x, z in ((172, 872), (190, 868), (210, 863), (230, 857), (250, 853), (270, 849), (290, 846), (310, 841), (330, 837), (350, 832), (370, 827), (390, 823), (410, 820), (430, 817))]
 # muri della carta la cui quota e' la testa di un muro di cinta o di una scala, non il terreno di sopra: (x, z, raggio, perche')
 FALSI = [(269, 820, 4, "cinta fra via Balbi e il cortile: le quote al suolo li' attorno sono 3-4,5 m"), (294, 809, 4, 'scala della casa sul giardino')]
+# dove il muro si interrompe, il resto del tratto si fa: (x, z, raggio, perche')
+VARCHI = [(-46.75, 254.45, 7, 'imbocco nord del sottopasso pedonale'), (-23.1, 361.35, 7, 'imbocco sud'), (-1421, 1036, 16, 'via Nomaxio: la via del gioco sta 3 m a ponente di quella vera e il muro finirebbe in mezzo')]
+FINTI = {460690728, '144256767x35'}   # impalcati bassi sopra via dei Siri che non esistono
 f_ = lambda i, j: os.path.join(ROOT, 'data', 't', f'{i}_{j}.json')
 def autostrada(Z):
     P = []
@@ -78,7 +81,7 @@ def campo(Z, parla=print):
             c0, r0 = round((t['ox'] - X0) / G), round((t['oz'] - Z0) / G); h = np.array(t['h'], float).reshape(81, 81) * .05; a, b = max(0, r0), min(NZ, r0 + 81); c, d = max(0, c0), min(NX, c0 + 81)
             if a < b and c < d: H[a:b, c:d] = h[a - r0:b - r0, c - c0:d - c0]
     ok = np.isfinite(H); U = Muri(Z); base = lambda P: ndimage.map_coordinates(np.where(ok, H, 0), [(P[:, 1] - Z0) / G, (P[:, 0] - X0) / G], order=1)
-    A = STRtree([p.buffer(6) for p in autostrada(Z)]); fuori = lambda x, z: any(math.hypot(x - a, z - b) < r for a, b, r, _ in FERMI)
+    A = STRtree([p.buffer(6) for p in autostrada(Z)]); fuori = lambda x, z: any(math.hypot(x - a, z - b) < r for a, b, r, _ in FERMI + VARCHI)
     Q = [(o[0], o[1], o[3], 12.) for o in I.cerca(*Z, S=-1)[0] if o[5] == 'punto']   # quote isolate
     for nome in ('aree_str', 'misto'):   # bordi delle strade in 3D, portati 70 cm dentro la strada: il muro sta spesso proprio sul bordo
         for e in I.carta(nome):
@@ -100,7 +103,7 @@ def campo(Z, parla=print):
         if s < .02 or s > l.length - .02 and d > 1: continue
         u, v = l.interpolate(max(0, s - .2)), l.interpolate(min(l.length, s + .2)); su = -(v.y - u.y) * (p.x - f.x) + (v.x - u.x) * (p.y - f.y) > 0
         if k not in best or d < best[k][0]: best[k] = (d, su, float(np.interp(s, U.d[m], U.M[m][1])), f.x, f.y)
-    C = np.array([(*N_[k], v[2], 5.) for k, v in best.items() if v[1]]); e = C[:, 2] - base(C); C = C[abs(e) < MAX]; Q = np.concatenate([Q, C]); parla('misure', nq, 'nodi sopra i muri', len(C))
+    C = np.array([(*N_[k], v[2], 5.) for k, v in best.items() if v[1] and not fuori(*N_[k])]); e = C[:, 2] - base(C); C = C[abs(e) < MAX]; Q = np.concatenate([Q, C]); parla('misure', nq, 'nodi sopra i muri', len(C))
     # testate dei ponti: hanno la quota dell'impalcato, li' il terreno non si tocca. Gli assi delle vie senza misure entro 6 m restano dove sono
     B = [(b['p'][k], b['p'][k + 1]) for i in range(int((Z[0] + 6800) // 200), int((Z[2] + 6800) // 200) + 1) for j in range(int((Z[1] + 2800) // 200), int((Z[3] + 2800) // 200) + 1) for b in (I.riq(-6799 + i * 200, -2799 + j * 200) or {}).get('br', []) if len(b.get('p') or []) >= 6 for k in (0, len(b['p']) - 3)]
     if B: Q = np.delete(Q, np.unique(STRtree(shapely.points(Q[:, :2])).query(shapely.points(B), predicate='dwithin', distance=6.)[1]), 0)
@@ -128,7 +131,7 @@ CLASSE = dict(primary=(9, 4.), secondary=(8, 3.5), tertiary=(7, 3.), unclassifie
 def appoggia(Z, pr, D):
     """I finti ponti: pezzi di impalcato a filo di terra che build_world.py metteva dove il terreno smussato cadeva sotto l'asfalto. Tenevano fermo il suolo alla quota sbagliata: qui tornano strade.
     Restano solo quelli attaccati a un ponte vero."""
-    import vie_quote; finto = lambda b: (m := re.search(r'x(\d+)$', str(b['id']))) and int(m[1]) >= 600 and b['hw'] in CLASSE and len(b.get('p') or []) >= 6; asse = lambda b: LineString(list(zip(b['p'][::3], b['p'][2::3]))); R = list(vie_quote.riquadri(Z)); veri = [asse(b) for _, t in R for b in t.get('br', []) if len(b.get('p') or []) >= 6 and not finto(b)]; n = set()
+    import vie_quote; finto = lambda b: (b['id'] in FINTI or (m := re.search(r'x(\d+)$', str(b['id']))) and int(m[1]) >= 600) and b['hw'] in CLASSE and len(b.get('p') or []) >= 6; asse = lambda b: LineString(list(zip(b['p'][::3], b['p'][2::3]))); R = list(vie_quote.riquadri(Z)); veri = [asse(b) for _, t in R for b in t.get('br', []) if len(b.get('p') or []) >= 6 and not finto(b)]; n = set()
     for k, t in R:
         F = [b for b in t.get('br', []) if finto(b) and all(asse(b).distance(v) > 1 for v in veri)]
         if not F: continue

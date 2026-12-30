@@ -80,7 +80,7 @@ def tratti(Z, V, quota, parla=print):
             p = b.get('p') or []
             if len(p) >= 6: NO.append(LineString(list(zip(p[::3], p[1::3]))).buffer(b.get('w', 6) / 2 + 2.5))
         for b in t.get('b', []): CASE.append(Polygon(list(zip(b['r'][::2], b['r'][1::2]))).buffer(-.25))
-    NO += [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI]; TN, TC = STRtree(NO), STRtree(CASE); SV = [l.buffer(w, cap_style='flat') for l, w in zip(V.L, V.w)]; TS = STRtree(SV)
+    NO += [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI + T.VARCHI]; TN, TC = STRtree(NO), STRtree(CASE); SV = [l.buffer(w, cap_style='flat') for l, w in zip(V.L, V.w)]; TS = STRtree(SV)
     for q, tipo in T.muri(Z):
         l0 = LineString([a[:2] for a in q])
         if l0.length < 2 or not len(V.T.query(l0, predicate='dwithin', distance=VIA)): S['lontani'] += round(l0.length); continue
@@ -129,12 +129,12 @@ class Tratto:
     def __init__(s, d): s.l = LineString(d['l']); s.y = d['y']; s.d = np.linspace(0, s.l.length, len(s.y)); s.z = Polygon(list(zip(d['z'][::2], d['z'][1::2]))).buffer(0); s.su = d['su']; s.t = d['t']; s.m = sum(s.y) / len(s.y); s.z = max(getattr(s.z, 'geoms', [s.z]), key=lambda g: g.area)
     def cima(s, x, z): return float(np.interp(s.l.project(Point(x, z)), s.d, s.y))
     def alto(s, x, z, V):   # quota di sopra: la via se c'e', se no la cima del muro
-        c = s.cima(x, z); p = V.piano(x, z, 5. if s.su else .3, sopra=c - (1.2 if s.su else 2.5), sotto=c + (1.5 if s.su else 2.5))
+        c = s.cima(x, z); p = V.piano(x, z, 5. if s.su else .3, sopra=c - (1.2 if s.su else MIN), sotto=c + (1.5 if s.su else 2.5))   # una via piu' in basso e' quella ai piedi del muro
         return p[0] if p else c
     def fronte(s): o = s.l.buffer(FASCIA, cap_style='flat').boundary; return s.z.boundary.difference(o.buffer(.35))   # il lato verso il basso: non il retro, non le testate
 def nodi(Z, X0, Z0, H1, H0, visto, parla=print):
     """Quote finali dei nodi: H1 terreno con le misure della carta, H0 quello di partenza. Prima le vie (profilo dell'asse, poca pendenza di traverso), poi le fasce sopra i muri (quota della cima) e i piedi."""
-    q = lambda A: (lambda x, z: ndimage.map_coordinates(A, [(np.asarray(z, float) - Z0) / T.G, (np.asarray(x, float) - X0) / T.G], order=1, mode='nearest')); V = Vie(Z, visto, q(H0)); json.dump({k: [round(float(v), 2) for v in q[1]] for k, q in zip(V.k, V.q)}, open(PROFILI, 'w'), separators=(',', ':')); NZ, NX = H1.shape; H = H1.copy(); FE = [p.buffer(4) for p in T.autostrada(Z)] + [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI]
+    q = lambda A: (lambda x, z: ndimage.map_coordinates(A, [(np.asarray(z, float) - Z0) / T.G, (np.asarray(x, float) - X0) / T.G], order=1, mode='nearest')); V = Vie(Z, visto, q(H0)); json.dump({k: [round(float(v), 2) for v in q[1]] for k, q in zip(V.k, V.q)}, open(PROFILI, 'w'), separators=(',', ':')); NZ, NX = H1.shape; H = H1.copy(); FE = [p.buffer(4) for p in T.autostrada(Z)] + [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI + T.VARCHI]
     for _, t in riquadri(Z):
         for b in t.get('br', []):
             p = b.get('p') or []
@@ -194,6 +194,14 @@ def nodi(Z, X0, Z0, H1, H0, visto, parla=print):
         x, z = X0 + v * T.G, Z0 + u * T.G; c = V.piano(x, z, 4.)
         if c is None or fermo(x, z) or not np.isfinite(H1[u, v]): continue
         g = TRAV * min(c[2], 6) + max(0, c[1] - 1.3) * .2; H[u, v] = min(c[0] + g, max(c[0] - g, H[u, v]))
+    # punte isolate: un nodo che nessun muro spiega e che sta sopra (o sotto) a quasi tutti i vicini di oltre mezzo metro, e prima non era cosi'
+    punte = 0; su_ = {q for q, b in best.items() if b[1]}
+    for _ in range(3):
+        P = H.copy(); v = np.sort(np.stack([np.roll(P, 1, 0), np.roll(P, -1, 0), np.roll(P, 1, 1), np.roll(P, -1, 1)]), 0); alto, basso = v[2] + .5, v[1] - .5; v0 = np.sort(np.stack([np.roll(H0, 1, 0), np.roll(H0, -1, 0), np.roll(H0, 1, 1), np.roll(H0, -1, 1)]), 0)
+        for j, i in zip(*np.nonzero(((P > alto) & ~(H0 > v0[2] + .3) | (P < basso) & ~(H0 < v0[1] - .3)) & (abs(P - H0) > .3))):
+            if (j, i) in su_ or via[j, i] == 2 or any((j + a, i + b) in su_ for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0))) and P[j, i] < basso[j, i] or fermo(X0 + i * T.G, Z0 + j * T.G): continue
+            H[j, i] = v[2, j, i] if P[j, i] > alto[j, i] else v[1, j, i]; punte += 1
+    parla('punte isolate tolte', punte)
     f = np.isfinite(H) & np.isfinite(H1); parla('nodi sulle vie', n, 'accanto ai muri', len(best), '| spostati dalle vie', np.percentile(abs(H - H1)[via > 0], [50, 90, 99]).round(2)); H[~f] = H1[~f]; return H, M
 def storte(Z, N=30):   # il suolo del gioco sulle vie contro il profilo dell'asse, a mezzo metro
     G = np.vectorize(lambda x, z: I.alt(x, z) if I.alt(x, z) is not None else np.nan, otypes=[float]); V = Vie(Z, G); P = []; tot = 0

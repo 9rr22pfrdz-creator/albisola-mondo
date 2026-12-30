@@ -21,6 +21,7 @@ SISTO = [(183.0, 281.64), *off([(177, 277.93), (140, 286.4), (129.8, 288.7), (11
 # via San Sebastiano: dritta nel sottopasso, poi a 4,6 m dal filo del portico giallo e dal bordo di fuori del marciapiede visto in ortofoto
 SEB = [(199.8, 198.0), (214.0, 258.3), (216.9, 265.2), (222.54, 273.04), (229.5, 278.6), (236.54, 283.73), (244.79, 288.52), (250.9, 292.6), (255.7, 296.7), (260.1, 300.61), (263.85, 304.25), (267.61, 308.11), (271.47, 312.08), (275.0, 315.8), (278.3, 319.6), (281.0, 323.6), (282.9, 328.2), (284.0, 333.0), (284.55, 339.0), (284.7, 346.0), (284.9, 356.0), (285.25, 369.6)]
 LATER = [(181.9, 287.6), (187.9, 312.9)]
+MURO_SISTO = [(177, 277.93), (140, 286.4), (129.8, 288.7), (112.2, 294.6), (97.9, 300.4), (86.3, 306.2), (61.7, 321.1), (31.5, 340.9)]
 px, sx = ascissa(PAPA), ascissa(SISTO)
 _z = Via(dict(n='', asse=SEB)); zs = lambda z: round(float(np.interp(z, _z.a[:, 1], _z.s)), 1)   # via San Sebastiano scende sempre: ascissa dalla z
 
@@ -88,6 +89,7 @@ def ALTRO(V):
      righe=[('b', 40, 0, [(-115.2, 261.3), (-105.2, 260.0)]), ('b', 12, 0, [(181.6, 185.6), (185.6, 185.0), (189.4, 185.2)]), ('b', 12, D1, MEZZO), ('b', 40, 0, [(215.4, 271.2), (215.4, 275.0)])]
            + bande(px(-27.3), -1, -2.6, -.1) + bande(px(-68.2), 1, .2, 2.9)
            + [('b', 40, 0, pt(b, (k, -3.2), (k, -.4))) for k in (39, 40.2, 41.4, 42.6, 55, 56.2, 57.4, 58.6)],
+     senza_muri=[[(x + d, z + e) for d, e, q in ((-2.5, -4.3, 1), (2.5, 4.3, -1)) for x, z in MURO_SISTO[::q]]],   # al posto del muretto doppio c'e' il muro ad archi di js/luoghi_nord.js
      segni=[['STOP', -110.3, 257.9, math.atan2(.35, .94), 2.0, 1.6], ['STOP', 213.0, 273.7, math.atan2(1, -.15), 2.2, 1.7]],
      muri=[# via Papa Paolo Sesto, lato degli orti: muretto con la rete verde, cancelli, muretto di pietra con la ringhiera, poi solo rete
            muro(p, 's', 0, px(-115.9), 'muretto+ringhiera', 1.7), ('muretto', 1.3, [(-115.1, 257.9), (-114.4, 256.6), (-121.6, 251.9)]), ('muretto+ringhiera', 1.6, [(-111.2, 254.8), (-107.8, 257.5)]), muro(p, 's', px(-106.9), px(-98.2), 'muretto+ringhiera', 1.5), muro(p, 's', px(-98), px(-93.6), 'cancello', 1.7), muro(p, 's', px(-93.4), px(-56.8), 'muretto+ringhiera', 1.3), muro(p, 's', px(-56.6), px(-54.8), 'cancello', 1.6), muro(p, 's', px(-54.6), px(-50.8), 'muretto+ringhiera', 1.3),

@@ -110,8 +110,39 @@ def recinti(t, q, F, M, S):   # toglie i muretti doppi e dice che cosa va in cim
             r = [r for r in rette(l.difference(B)) if r.length > .8]; S['muretti tolti, m'] += round(d.length); pezzi = [[*w[:2], [round(v, 2) for c in g.coords for v in c], *w[3:]] for g in r] or [[*w[:2], [], *w[3:]]]; L[n] = pezzi[0]; nuovi += pezzi[1:]
         L += nuovi
     return C
+def cuci(t, PZ, FA, S):   # fianchi sul confine fra una cella tagliata e la vicina: senza, dalla fessura si vede sotto il terreno
+    h = t['h']; ox, oz = t['ox'], t['oz']
+    def y_(H, u, v): return (H[0] + (H[1] - H[0]) * u + (H[2] - H[0]) * v if u + v <= 1 else H[3] + (H[2] - H[3]) * (1 - u) + (H[1] - H[3]) * (1 - v)) / 20
+    def lato(c, e, r, A, B, dentro):   # [da, a, quota da, quota a, pezzo] lungo il lato A-B della cella
+        x, z = ox + e * 2.5, oz + r * 2.5; q = lambda H, p: y_(H, min(1, max(0, (p[0] - x) / 2.5)), min(1, max(0, (p[1] - z) / 2.5)))
+        if c not in PZ: return [(0, 2.5, q([h[(r + b) * 81 + e + a] for a, b in ((0, 0), (1, 0), (0, 1), (1, 1))], A), q([h[(r + b) * 81 + e + a] for a, b in ((0, 0), (1, 0), (0, 1), (1, 1))], B), None)]
+        l = LineString([(A[0] + dentro[0] * .004, A[1] + dentro[1] * .004), (B[0] + dentro[0] * .004, B[1] + dentro[1] * .004)]); O = []
+        for k, H, g in PZ[c]:
+            i = l.intersection(g)
+            for w in getattr(i, 'geoms', [i]):
+                if w.length < .02 or w.geom_type != 'LineString': continue
+                a, b = sorted((l.project(Point(w.coords[0])), l.project(Point(w.coords[-1])))); P = lambda s_: (A[0] + (B[0] - A[0]) * s_ / 2.5, A[1] + (B[1] - A[1]) * s_ / 2.5); O.append((a, b, q(H, P(a)), q(H, P(b)), k))
+        return O
+    fatte = set()
+    for c in PZ:
+        r, e = divmod(c, 80); x, z = ox + e * 2.5, oz + r * 2.5
+        for dr, de, A, B, n in ((0, 1, (x + 2.5, z), (x + 2.5, z + 2.5), (1, 0)), (0, -1, (x, z), (x, z + 2.5), (-1, 0)), (1, 0, (x, z + 2.5), (x + 2.5, z + 2.5), (0, 1)), (-1, 0, (x, z), (x + 2.5, z), (0, -1))):
+            v = (r + dr) * 80 + e + de
+            if not (0 <= r + dr < 80 and 0 <= e + de < 80) or (min(c, v), max(c, v)) in fatte or v not in PZ and str(v) in t['tz']['c']: continue
+            fatte.add((min(c, v), max(c, v)))
+            for a, b, y0, y1, k in lato(c, e, r, A, B, (-n[0], -n[1])):
+                for a2, b2, w0, w1, k2 in lato(v, e + de, r + dr, A, B, n):
+                    m, M_ = max(a, a2), min(b, b2)
+                    if M_ - m < .03: continue
+                    i1 = lambda s_: y0 + (y1 - y0) * (s_ - a) / (b - a); i2 = lambda s_: w0 + (w1 - w0) * (s_ - a2) / (b2 - a2); R = [[round(A[0] + (B[0] - A[0]) * q / 2.5, 2), round(A[1] + (B[1] - A[1]) * q / 2.5, 2), i1(q), i2(q)] for q in (m, M_)]; D = [p[2] - p[3] for p in R]
+                    if D[0] * D[1] < 0 and min(map(abs, D)) > .02:   # si incrociano: due triangoli
+                        f = D[0] / (D[0] - D[1]); R.insert(1, [round(R[0][i] + (R[1][i] - R[0][i]) * f, 3) for i in range(4)])
+                    for p0, p1 in zip(R, R[1:]):
+                        d = (p0[2] - p0[3] + p1[2] - p1[3]) / 2
+                        if max(abs(p0[2] - p0[3]), abs(p1[2] - p1[3])) < .06: continue
+                        su, giu = (k, k2) if d > 0 else (k2, k); FA[su if su is not None and su > -2 else -2, giu is None or giu < -1].append([[p[0], p[1], round(max(p[2:]), 2), round(min(p[2:]), 2)] for p in (p0, p1)]); S['lati chiusi'] += 1
 def riquadro(t, K0, M, F, V, C, S, A=None, storte=()):
-    tz = t.setdefault('tz', dict(r=[], c={}, m=[], g=[])); h = t['h']; ox, oz = t['ox'], t['oz']; num = {}; FA = collections.defaultdict(list); casa = collections.defaultdict(list); TC = STRtree([c[0] for c in C])
+    PZ = {}; tz = t.setdefault('tz', dict(r=[], c={}, m=[], g=[])); h = t['h']; ox, oz = t['ox'], t['oz']; num = {}; FA = collections.defaultdict(list); casa = collections.defaultdict(list); TC = STRtree([c[0] for c in C])
     for k in K0:
         a, b, c, d = F[k].bounds; shapely.prepare(F[k])
         for r in range(max(0, int((b - oz) / 2.5)), min(79, int((d - oz) / 2.5)) + 1):
@@ -173,7 +204,7 @@ def riquadro(t, K0, M, F, V, C, S, A=None, storte=()):
             if k >= 0 and k not in num: num[k] = len(tz['r']); tz['r'].append([round(v, 2) for p in M[k].z.exterior.coords[:-1] for v in p])
             out.append([num.get(k, -1), *H, tri])
         if len(out) < 2 and not (pezzi[0][0] < -1 and out): continue
-        tz['c'][str(cella)] = out; S['celle'] += 1
+        tz['c'][str(cella)] = out; S['celle'] += 1; PZ[cella] = pezzi
         def quota(H, px, pz):
             u, v = (px - x) / 2.5, (pz - z) / 2.5; return (H[0] + (H[1] - H[0]) * u + (H[2] - H[0]) * v if u + v <= 1 else H[3] + (H[2] - H[3]) * (1 - u) + (H[1] - H[3]) * (1 - v)) / 20
         for a in range(len(pezzi)):   # facce: dove due pezzi si toccano
@@ -189,6 +220,7 @@ def riquadro(t, K0, M, F, V, C, S, A=None, storte=()):
                     R = [[round(px, 2), round(pz, 2), round(quota(pezzi[a][1], px, pz), 2), round(quota(pezzi[b][1], px, pz), 2)] for px, pz in p]
                     if max(v[2] - v[3] for v in R) > .12: FA[pezzi[a][0] if pezzi[a][0] > -2 else -2, pezzi[b][0] < -1].append(R)
                     elif min(v[2] - v[3] for v in R) < -.12: FA[pezzi[b][0] if pezzi[b][0] > -2 else -2, pezzi[a][0] < -1].append([[*v[:2], v[3], v[2]] for v in R])
+    cuci(t, PZ, FA, S)
     for (k, basso), L in FA.items():   # si attaccano i pezzetti di celle vicine, poi si tolgono i punti inutili
         while L:
             p = L.pop(); mosso = True

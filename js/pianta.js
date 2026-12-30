@@ -12,7 +12,7 @@ export function innesta(d) {
   if (no.sw) s.sw = senza(s.sw, no.sw); if (v.sw) s.sw = (s.sw || []).concat(v.sw); if (no.sg) s.sg = senza(s.sg, no.sg); if (v.sg) s.sg = (s.sg || []).concat(v.sg);
   if (no.sdec) s.dec = senza(s.dec, no.sdec); v.nd = no.dec ? new Set(no.dec) : null;
   d.zeb = senza(d.zeb, no.zeb).concat(v.z || []); d.trees = via(d.trees, no.trees, 0.02).concat(v.tr || []);
-  if (no.wl) d.wl = senza(d.wl, no.wl); if (v.wl) d.wl = (d.wl || []).concat(v.wl); if (d.tz && d.wl) d.wl = d.wl.filter((w) => !Array.isArray(w[2]) || w[2].length);   // (gt88) muretti passati a tools/muraglie.py
+  if (no.wl) d.wl = senza(d.wl, no.wl); if (v.wl) d.wl = (d.wl || []).concat(v.wl); if (d.wl) d.wl = d.wl.filter((w) => !Array.isArray(w[2]) || w[2].length);   // (gt88) muretti passati a tools/muraglie.py
  
   d.props = via(d.props, no.props, 0.02).concat(v.pr || []); if (no.cars) { d.cars = via(d.cars, no.cars, 0.02); if (s.cars) s.cars = via(s.cars, no.cars, 0.02); } if (v.cars) s.cars = (s.cars || []).concat(v.cars);
 }

@@ -64,7 +64,7 @@ def loPas(x, z): return min(P_Y(x) - .2, 2.9 if storto([(181, 868), (228, 858), 
 TERRAZZE.append(dict(n='passeggiata a levante', y=yPas, lo=loPas, area=[*P_N, *P_RAMPA, (445, 808), (447, 818), *P_S[::-1], (163, 876), (161, 869)],
     piani=[([*P_RAMPA[:4], *P_SR[::-1]], lambda x, z: P_R(x))],
     bordi=[P_N + P_RAMPA, P_S, P_SR], bassi=[[*P_S, (431, 827), (396, 834), (382, 834), (367, 839), (355, 846), (312, 851), (308, 853), (266, 858.5), (230, 866), (200, 873.5), (182, 879)], [*P_N[:-1], *P_RAMPA, (424, 806), (377, 815), (338, 823), (330, 828), (291, 833), (278, 836), (228, 849), (205, 855), (194, 858)]],
-    muri=[(P_N[:-1], 'pietra', 'ferro', 1.0), (P_RAMPA[:4], 'pietra', 'ferro', 1.0, lambda x, z: P_R(x), loPas), (P_SR, 'pietra', 'ferro', 1.0, yPas, lambda x, z: P_R(x)), (P_RAMPA[4:], 'pietra', 'ferro', 1.0), (P_S, 'pietra', 'ferro', 1.0)], scale=[]))
+    muri=[(P_N[:-1], 'pietra', 'ferro', 1.0), (P_RAMPA[:4], 'pietra', 'ferro', 1.0, lambda x, z: P_R(x), loPas), ([(278, 840.6), P_SR[0]], 'pietra', 'cordolo', .3, lambda x, z: P_R(x), loPas), (P_SR, 'pietra', 'ferro', 1.0, yPas, lambda x, z: P_R(x)), (P_RAMPA[4:], 'pietra', 'ferro', 1.0), (P_S, 'pietra', 'ferro', 1.0)], scale=[]))
 PASSO_SCALA = (.165, .31)
 def main():
     pr = json.load(open(PRIMA)) if os.path.exists(PRIMA) else {}; D = {}

@@ -139,14 +139,13 @@ def main():
                 return g['q'][-1][1]
             p = [(ax + ux * s, alt(s), az + uz * s) for s in S]; N_ = len(p); G = dict(id=g['id'], w=g['w'], n=g['n'], wl='1' * N_, wr='1' * N_, cp=[0, 0], st=0, ped=1, vh=[2.5] * N_, p=P(p)); luce = LineString([g['a'], g['b']]); B = LineString([(ax - ux * 1.5, az - uz * 1.5), (bx + ux * 1.5, bz + uz * 1.5)]).buffer(g['w'] / 2 + 1.05, cap_style=2)
             for i, j in sorted({(int((x + 6800) // 200), int((z + 2800) // 200)) for x, _, z in p}):
-                t = d(i, j); K = f'{i}_{j}'; pr['dec'].setdefault(K + '.tu', json.loads(json.dumps(t.get('tu')))); t.setdefault('tu', []).append(G); W = []; fatto = 0
+                t = d(i, j); K = f'{i}_{j}'; pr['dec'].setdefault(K + '.tu', json.loads(json.dumps(t.get('tu')))); t.setdefault('tu', []).append(G); W = []; code = []; fatto = 0   # i muri restano al loro posto nell'elenco (pv.no.wl li conta), i pezzi in piu' in fondo
                 for w in t['wl']:
                     q = w[2]
                     if w[0] in (9, 10, 11, 12, 13) or len(q) < 4 or not LineString(list(zip(q[::2], q[1::2]))).intersects(B): W.append(w); continue
                     r = LineString(list(zip(q[::2], q[1::2]))).difference(B); fatto = 1
-                    for e in getattr(r, 'geoms', [r]):
-                        if e.length > .15: W.append([w[0], w[1], [round(v, 2) for c in e.coords for v in c], *w[3:]])
-                if fatto: pr['dec'].setdefault(K + '.wl', t['wl']); t['wl'] = W
+                    e_ = [[w[0], w[1], [round(v, 2) for c in e.coords for v in c], *w[3:]] for e in getattr(r, 'geoms', [r]) if e.length > .15] or [[w[0], w[1], [], *w[3:]]]; W.append(e_[0]); spento = len(W) - 1 in ((t.get('pv') or {}).get('no') or {}).get('wl', []); code += [] if spento else e_[1:]
+                if fatto: pr['dec'].setdefault(K + '.wl', t['wl']); t['wl'] = W + code
         print('punti del terreno rialzati', n, 'impalcati', len(PONTI) + 1)
     for q in sorted(os.listdir(os.path.dirname(f_(0, 0)))):
         if q.endswith('.json') and any(str(k) in open(os.path.join(os.path.dirname(f_(0, 0)), q)).read() for k in GALLERIE):
