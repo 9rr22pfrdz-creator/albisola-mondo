@@ -1196,7 +1196,7 @@ export class World {
       let area = 0; for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; area += r[a] * r[c + 1] - r[c] * r[a + 1]; }
       const sgn = area > 0 ? 1 : -1;
       const cw = cl(b.c), cg = cl(b.g), cs = cl(b.s); const flat = b.rk === 0;
-      const ytop = b.y1 + (flat && b.k !== 'serra' ? 0.7 : 0);
+      const ytop = b.y1 + (flat && b.k !== 'serra' && !(b.fa && b.fa.T && b.fa.T[1]) ? 0.7 : 0);   // (gt81) gronda piana sporgente: niente parapetto
       const seed = semeDi(b), gmat = (b.gm || 0) * 10;
       const fa = b.fa && !luogo(b) ? b.fa : null, QM = fa && quoteMuri(b, (q) => {   // (gt81) facciata rilevata dal vero (js/muri.js): va in una mesh sua
         const xa = r[q * 2], za = r[q * 2 + 1], xb = r[((q + 1) % n) * 2], zb = r[((q + 1) % n) * 2 + 1], l = Math.hypot(xb - xa, zb - za) || 1, ox = sgn * (zb - za) / l * 0.6, oz = -sgn * (xb - xa) / l * 0.6; return (this.groundAt(xa + ox, za + oz) + this.groundAt(xb + ox, zb + oz)) / 2; });

@@ -243,12 +243,12 @@ function verdeAla(b, S) {
 }
 
 // palazzo ocra: balconi in pietra (balaustra, traforo, ferro), bow-window sull'angolo smussato, mansarda con abbaini a timpano
-const PV = 0x2c6a4b, F1 = 7.3, F2 = 12.15, F3 = 16.55, CO1 = 20.35;
+const PV = 0x2a5543, F1 = 7.1, F2 = 11.6, F3 = 15.45, CO1 = 19.2;   // (gt81) quote rilevate dai video
 function fronteDante(F, col, balc, muro) {
-  const { S } = F, l = S.lin, M = l(muro), P = l(0xe3c790), W = l(0xe2dccb), FE = l(0x4c5a4a), L = F.L; F.pan(0, L, 6.6, CO1, 0, M); F.box(-0.05, L + 0.05, 0, 0.14, 6.75, 7.05, P, { s: 1 }); F.pan(0, L, F2 - 0.35, F2 - 0.15, 0.03, sc(P, 0.95));
-  const inB = (s) => balc.some(([a, b]) => s > a && s < b);
-  for (const s of col) { [[F1, 3.55], [F2, 3.4], [F3, 3.05]].forEach(([y, h], i) => { const b = inB(s), y0 = b ? y + 0.05 : y + h - 2.25, ap = caso(s, y, 3) > 0.66 || (i === 1 && b); fin(F, s, 1.2, y0, y + h, 0.02, { per: PV, aperte: ap, n: 2, tr: 0.75, g: 0.16, cg: 0xe6cd98, dav: b ? 0 : 0xe6cd98 }); if (i < 2) F.box(s - 0.95, s + 0.95, 0, 0.16, y + h + 0.24, y + h + 0.36, P, { s: 1 }); }); }
-  for (const [a, b] of balc) for (const [y, k] of [[F1, 0], [F2, 1], [F3, 2]]) {
+  const { S } = F, l = S.lin, M = l(muro), P = l(0xe3b28a), W = l(0xdcd8d0), FE = l(0x6a6e66), L = F.L; F.pan(0, L, 6.4, CO1, 0, M); const suoi = (i) => (Array.isArray(balc[0][0]) ? balc[i] : balc);   // i balconi possono cambiare da un piano all'altro F.box(-0.05, L + 0.05, 0, 0.14, 6.55, 6.85, P, { s: 1 }); F.pan(0, L, F2 - 0.35, F2 - 0.15, 0.03, sc(P, 0.95));
+  const inB = (s, i) => suoi(i).some(([a, b]) => s > a && s < b);
+  for (const s of col) { [[F1, 3.3], [F2, 3.0], [F3, 2.75]].forEach(([y, h], i) => { const b = inB(s, i), y0 = b ? y + 0.05 : y + h - 2.25, ap = caso(s, y, 3) > 0.66 || (i === 1 && b); fin(F, s, 1.2, y0, y + h, 0.02, { per: PV, aperte: ap, n: 2, tr: 0.75, g: 0.16, cg: 0xe0bb94, dav: b ? 0 : 0xe0bb94 }); if (i < 2) F.box(s - 0.95, s + 0.95, 0, 0.16, y + h + 0.24, y + h + 0.36, P, { s: 1 }); }); }
+  for (const [y, k] of [[F1, 0], [F2, 1], [F3, 2]]) for (const [a, b] of suoi(k)) {
     const n = Math.max(2, Math.round((b - a) / 2.1)); F.box(a, b, 0, 1.0, y - 0.16, y, P, { s: 1 }); F.box(a + 0.05, b - 0.05, 0, 0.9, y - 0.26, y - 0.16, sc(P, 0.9), { s: 1 });
     for (let i = 0; i <= n; i++) { const s = a + 0.3 + (b - a - 0.6) * i / n, q = [[0, y - 0.26], [0.85, y - 0.26], [0.8, y - 0.42], [0.3, y - 0.62], [0, y - 0.95]]; for (const e of [-0.11, 0.11]) for (let j = 1; j + 1 < q.length; j++) S.tri(F.P(s + e, ...q[0]), F.P(s + e, ...q[j]), F.P(s + e, ...q[j + 1]), P); for (let j = 1; j + 1 < q.length; j++) S.quad(F.P(s - 0.11, ...q[j]), F.P(s + 0.11, ...q[j]), F.P(s + 0.11, ...q[j + 1]), F.P(s - 0.11, ...q[j + 1]), sc(P, 0.85)); }
     if (k === 2) { ring(F, a + 0.03, b - 0.03, 0, 0.92, y, 1, FE, 0.19); continue; }
@@ -257,23 +257,23 @@ function fronteDante(F, col, balc, muro) {
   }
 }
 function mansarda(S, p, lati, muro, abb) {
-  const l = S.lin, W = l(0xeeeae0), GR = l(muro), G = l(0xe9dc97), FE = l(0x4c5a4a), h = 23.75, a = allarga(p, lati.map((q) => (q ? -0.95 : 0))), c = allarga(p, lati.map((q) => (q ? -1.35 : 0)));
+  const l = S.lin, W = l(0xeeeae0), GR = l(muro), G = l(0xe9dc97), FE = l(0x4c5a4a), h = 22.6, a = allarga(p, lati.map((q) => (q ? -0.95 : 0))), c = allarga(p, lati.map((q) => (q ? -1.35 : 0)));
   const e = allarga(p, lati.map((q) => (q ? 0.75 : 0))), e1 = allarga(p, lati.map((q) => (q ? 0.35 : 0))); soletta(S, e1, CO1 - 0.35, CO1 + 0.02, l(0xe3c790)); soletta(S, e, CO1, CO1 + 0.38, W, l(0xa59a8c));
   a.forEach((q, i) => { const j = (i + 1) % a.length; S.quad([q[0], CO1 + 0.38, q[1]], [a[j][0], CO1 + 0.38, a[j][1]], [c[j][0], h, c[j][1]], [c[i][0], h, c[i][1]], GR); }); soletta(S, allarga(c, 0.18), h, h + 0.18, W, l(0x9b8f82));
   // ringhiere del ballatoio e della terrazza, coi pilastrini bianchi
   const r1 = allarga(e, -0.12), r2 = allarga(c, 0.05); lati.forEach((q, i) => { if (!q) return; const j = (i + 1) % p.length, F = asse(S, r1[i], r1[j], [r1[i][0] + 1e3, r1[i][1]]); ring(F, 0, F.L, 0, 0, CO1 + 0.38, 1, FE, 0.21); const T = asse(S, r2[i], r2[j], [r2[i][0] + 1e3, r2[i][1]]), n = Math.max(1, Math.round(T.L / 3.4)); ring(T, 0, T.L, 0, 0, h + 0.18, 0.95, FE, 0.4); for (let k = 0; k <= n; k++) T.box(T.L * k / n - 0.14, T.L * k / n + 0.14, -0.14, 0.14, h + 0.18, h + 1.4, W, { d: 1 }); });
   for (const [F, ss] of abb) for (const s of ss) { const y = CO1 + 0.38, t = -0.95; F.box(s - 0.85, s + 0.85, t - 0.6, t + 0.28, y, y + 2.35, G); F.box(s - 1.02, s + 1.02, t - 0.6, t + 0.42, y + 2.35, y + 2.5, G, { s: 1 }); F.estr([[s - 1.02, y + 2.5], [s + 1.02, y + 2.5], [s, y + 3.05]], t - 0.7, t + 0.42, G); F.poli([[s - 0.68, y + 2.56], [s + 0.68, y + 2.56], [s, y + 2.9]], t + 0.43, sc(G, 0.8)); fin(F, s, 1.1, y + 0.08, y + 2.2, t + 0.3, { per: PV, aperte: 0, n: 2, dav: 0 }); }
 }
-const OCD = 0xdfb278;
+const OCD = 0xd8a981;
 function dante(b, S) {
-  const l = S.lin, p = punti(b), F = lato(S, b, 5), Q = lato(S, b, 7), A = lato(S, b, 6), P = l(0xe3c790), M = l(OCD); fronteDante(F, [2.65, 7.5, 12.15, 16.25, 19.5], [[5.2, 9.8], [14.1, 20.9]], OCD); fronteDante(Q, [2.7, 5.6, 9.6, 12.8], [[1.6, 6.7], [11.4, 14.2]], OCD);
-  A.pan(0, A.L, 6.6, CO1, 0, M); giro(S, p, 6.6, CO1, M, [5, 6, 7, 4]); for (const q of [0, 1, 2, 3]) { const f = lato(S, b, q), n = Math.floor(f.L / 3.2); for (let i = 0; i < n; i++) for (const y of [8.4, 13, 17.2]) fin(f, f.L * (i + 0.5) / n, 1.15, y, y + 2, 0.02, { per: PV, aperte: caso(q, i, y) > 0.5, n: 2 }); }
+  const l = S.lin, p = punti(b), F = lato(S, b, 5), Q = lato(S, b, 7), A = lato(S, b, 6), P = l(0xe3b690), M = l(OCD); fronteDante(F, [2.05, 4.55, 7.6, 11.1, 14.6, 17.8, 20.4], [[0.25, 5.45], [9.5, 13.05], [16.8, 21.6]], OCD); { const pari = [[3.1, 6.8], [9.9, 13.2]]; fronteDante(Q, [1.8, 5.1, 8.5, 11.4, 13.9], [pari, [[0.2, 3], [6.9, 10.5], [12.5, 15.6]], pari], OCD); }
+  A.pan(0, A.L, 6.4, CO1, 0, M); giro(S, p, 6.4, CO1, M, [5, 6, 7, 4]); for (const q of [0, 1, 2, 3]) { const f = lato(S, b, q), n = Math.floor(f.L / 3.2); for (let i = 0; i < n; i++) for (const y of [8, 12.4, 16.2]) fin(f, f.L * (i + 0.5) / n, 1.15, y, y + 2, 0.02, { per: PV, aperte: caso(q, i, y) > 0.5, n: 2 }); }
   // bow-window di pietra: mensola a imbuto, due piani di finestre, loggetta aperta con la balaustra
   const m = A.L / 2, B = [[m - 1.62, 0], [m - 0.95, 1.05], [m + 0.95, 1.05], [m + 1.62, 0]], K = (q, k, y) => A.P(m + (q[0] - m) * k, q[1] * k, y), fa = (k0, y0, k1, y1, c) => { for (let i = 0; i < 3; i++) S.quad(K(B[i], k0, y0), K(B[i + 1], k0, y0), K(B[i + 1], k1, y1), K(B[i], k1, y1), c); };
-  fa(0.12, 5.9, 0.7, 6.5, sc(P, 0.8)); fa(0.7, 6.5, 1.08, 6.95, sc(P, 0.9)); fa(1.08, 6.95, 1.08, 7.15, P); fa(1, 7.15, 1, F3 + 0.1, P); for (const y of [8.45, 11.3, F2 + 0.05, 13.25, 15.75, F3]) fa(1.06, y - 0.12, 1.06, y + 0.12, sc(P, 1.05)); fa(1, F3, 0, F3 + 0.02, P);
-  for (let i = 0; i < 3; i++) { const a = K(B[i], 1, 0), d = K(B[i + 1], 1, 0), f = asse(S, [a[0], a[2]], [d[0], d[2]], [A.P(m, 6, 0)[0], A.P(m, 6, 0)[2]]), w = f.L * (i === 1 ? 0.62 : 0.58); fin(f, f.L / 2, w, 8.6, 11.1, 0.02, { per: i === 1 ? 0x8fb39a : PV, dav: 0 }); fin(f, f.L / 2, w, 13.4, 15.55, 0.02, i === 2 ? { n: 2, dav: 0 } : { per: PV, dav: 0 }); if (f.L > 1) { f.balau(0.05, f.L - 0.05, -0.12, F3 + 0.12, 0.95, P, 0.26); } f.box(0, f.L, -0.3, 0, CO1 - 0.75, CO1 - 0.3, P, { s: 1 }); for (const s of [0, f.L]) f.box(s - 0.13, s + 0.13, -0.24, 0.02, F3 + 0.1, CO1 - 0.7, P, { d: 1 }); }
-  fin(A, m, 1.3, F3 + 0.12, F3 + 3, 0.02, { per: PV, dav: 0 });
-  mansarda(S, p, [0, 0, 0, 0, 0, 1, 1, 1], 0xb3a69c, [[F, [2.65, 7.5, 12.15, 16.25, 19.5]], [A, [m]], [Q, [2.7, 6, 9.6, 12.8]]]);
+  fa(0.12, 5.7, 0.7, 6.3, sc(P, 0.8)); fa(0.7, 6.3, 1.08, 6.75, sc(P, 0.9)); fa(1.08, 6.75, 1.08, 6.95, P); fa(1, 6.95, 1, F3 + 0.1, P); for (const y of [8.2, 10.6, F2 - 0.05, 12.55, 14.85, F3]) fa(1.06, y - 0.12, 1.06, y + 0.12, sc(P, 1.05)); fa(1, F3, 0, F3 + 0.02, P);
+  for (let i = 0; i < 3; i++) { const a = K(B[i], 1, 0), d = K(B[i + 1], 1, 0), f = asse(S, [a[0], a[2]], [d[0], d[2]], [A.P(m, 6, 0)[0], A.P(m, 6, 0)[2]]), w = f.L * (i === 1 ? 0.62 : 0.58); fin(f, f.L / 2, w, 8.35, 10.45, 0.02, { per: i === 1 ? 0x8fb39a : PV, dav: 0 }); fin(f, f.L / 2, w, 12.7, 14.7, 0.02, i === 2 ? { n: 2, dav: 0 } : { per: PV, dav: 0 }); if (f.L > 1) { f.balau(0.05, f.L - 0.05, -0.12, F3 + 0.12, 0.95, P, 0.26); } f.box(0, f.L, -0.3, 0, CO1 - 0.75, CO1 - 0.3, P, { s: 1 }); for (const s of [0, f.L]) f.box(s - 0.13, s + 0.13, -0.24, 0.02, F3 + 0.1, CO1 - 0.7, P, { d: 1 }); }
+  fin(A, m, 1.3, F3 + 0.12, F3 + 2.7, 0.02, { per: PV, dav: 0 });
+  mansarda(S, p, [0, 0, 0, 0, 0, 1, 1, 1], 0xb3a69c, [[F, [2.05, 4.55, 7.6, 11.1, 14.6, 17.8, 20.4]], [A, [m]], [Q, [1.8, 5.1, 8.5, 11.4, 13.9]]]);
 }
 function dante2(b, S) { const p = punti(b), F = lato(S, b, 6), w = [2.6, 6.2, 10.2, 13.8, 18, 22.8]; fronteDante(F, w, [[1.4, 7.4], [12.4, 15.2], [21.2, 24.4]], 0xe5c98c); giro(S, p, 6.6, CO1, S.lin(0xdfc084), [6, 0]); for (const q of [2, 5]) { const f = lato(S, b, q), n = Math.floor(f.L / 3.2); for (let i = 0; i < n; i++) for (const y of [8.4, 13, 17.2]) fin(f, f.L * (i + 0.5) / n, 1.15, y, y + 2, 0.02, { per: PV, aperte: caso(q, i, y) > 0.5, n: 2 }); } mansarda(S, p, [0, 0, 0, 0, 0, 1, 1], 0xb3a69c, [[F, w]]); }
 
@@ -524,7 +524,7 @@ export const CAPO = {
   '229074_16959': { senza: 'tutto', stile: (b) => { b.r[6] = -65.2; b.r[7] = 397.5; b.r[8] = -65.6; b.r[9] = 397.7; b.r[10] = -66.1; b.r[11] = 397.95; }, fai: sanPietro },
   '229074_16844': { senza: 3.55, stile: { c: 0xb9a893, g: 0x8a7a72 }, fai: verde }, '229074_16844_k0': { senza: 'tutto', stile: { g: 0x776660 }, fai: verdeFronte },
   '229074_16845': { senza: 3.3, stile: { c: 0xb9a893, g: 0x8a7a72, y1: 12.5 }, fai: verdeBasso }, '229074_16845_k0': { senza: 'tutto', stile: (b) => { b.y1 = 12.5; b.g = 0x776660; if (b.pz) b.pz = [2, ...b.pz.slice(1)]; }, fai: verdeAla },
-  '229074_16978': { senza: 4, stile: { c: 0xc9b28a, y1: 20.75 }, fai: dante }, '229074_16979': { senza: 4, stile: { c: 0xc9b28a, y1: 20.75 }, fai: dante2 },
+  '229074_16978': { senza: 4, stile: { c: 0xc9a27e, g: 0x9a9284, y1: 19.6 }, fai: dante }, '229074_16979': { senza: 4, stile: { c: 0xc9b28a, y1: 20.75 }, fai: dante2 },
   '229074_17781': { senza: 'tetto', fai: cupola }, '229074_17919': { senza: 3.4, fai: campanile },
   '229074_16961': { senza: 'tutto', stile: (b) => { zero(b, 9); b.y1 = 12.1; }, fai: casaBifore },
   '229074_16838': { senza: 'tutto', stile: { y1: 9.9 }, fai: padiglioneMare }, '229074_18582': { senza: 3.4, stile: { c: 0xf4d28a, g: 0xe6cf9c, y1: 19.6 }, fai: gialloFasce },

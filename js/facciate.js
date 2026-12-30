@@ -236,7 +236,7 @@ function* costruisci(w, R) {
       const x = (k + 0.5) * dl, y = ge + (fl + 0.02) * fh; if (!libero(L, x - 0.4, x + 0.4, 0.35, y)) continue; trave(x - 0.4, x + 0.4, 0, 0.3, y, y + 0.55, NC, 14); G.q(P(x - 0.4, 0.3, y), P(x + 0.4, 0.3, y), P(x + 0.4, 0.3, y + 0.55), P(x - 0.4, 0.3, y + 0.55), nn, NC, 7, 0.02, 0.58, 0.12, 0.88);
     }
     // ---- cornicione e ringhiera della terrazza
-    if (L.L > 1.2 && yt >= R.y1 - 0.01 && R.y1 - ge > 4.5 && L.fam < 4) {
+    if (L.L > 1.2 && yt >= R.y1 - 0.01 && R.y1 - ge > 4.5 && L.fam < 4 && !(L.mu && L.mu.T)) {
       const D = libero(L, 0, L.L, 0.45, R.y1 - 0.3) ? (R.flat ? 0.45 : 0.3) : 0, c = mix(R.wall, CHIARO, 0.8);
       if (D) { trave(-D * 0.98, L.L + D * 0.98, 0, D, R.y1 - 0.16, R.flat ? R.y1 + 0.02 : R.y1 - 0.02, c, 15); if (storico) trave(-D * 0.5, L.L + D * 0.5, 0, D * 0.5, R.y1 - 0.34, R.y1 - 0.16, mul(c, 0.95), 11); }
       if (R.flat && sd % 3 !== 1 && vT > 2.5 && R.y1 + 0.7 <= yt + 0.01) { const y = R.y1 + 0.7, gr = Math.max(1, Math.round(L.L / TM)) * TM; G.q(P(0.1, -0.12, y), P(L.L - 0.1, -0.12, y), P(L.L - 0.1, -0.12, y + 0.4), P(0.1, -0.12, y + 0.4), nn, FERRO[tin === 1 ? 4 : tin], 0, 0, gr, 0.45, 1); }
