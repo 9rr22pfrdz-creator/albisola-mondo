@@ -135,3 +135,16 @@ Problemi di questo giro:
 - Un impalcato con `mano:1` non lo disegna il disegno generico (`js/world.js`), ma resta percorribile; `mr:[destra, sinistra, alzata]` alza i marciapiedi. L'asfalto lo mette comunque il disegno generico.
 - `shapely` non dà errore se la striscia finisce dalla parte sbagliata: guardare sempre il risultato di traverso e da terra, non solo dall'alto.
 - Il server locale va lanciato come compito in secondo piano, se no muore quando si riavvia la sessione e le foto restano quelle vecchie.
+
+## Scoperte della gt85 (facciate e vie di una zona nuova)
+
+- **Altezze**: nelle viste raddrizzate la verticale è dilatata di 1,15-1,9 volte. Le altezze non si leggono: si lasciano vuote e le calcola `scheda.py` (gronda = 0,955 dell'altezza sulla carta, piani da 3,15 m, `"auto": 1`). Dalla foto si contano piani, colonne, balconi, aperture.
+- **Vie in salita**: le quote della scheda partono dalla base del palazzo (`"zero": 1`) e `muri.py` le riporta al suolo del lato di riferimento. Senza, qualche palazzo cresceva di 3,7 m.
+- **Pianta nel foglio**: ogni foglio di `schede_casa.py` porta la piantina con numero e lunghezza dei lati: senza, i lati si scambiano.
+- **Corpi sul tetto** (torrette, verande, pergole): voce `sopra` della scheda, disegnata da `js/sopra.js`.
+- **Un palazzo in due zone**: si tiene il foglio con gli scatti più vicini e di fronte.
+- **Consumo**: 2,6-4 mila gettoni a lato (prima 13 mila), lotti da 18-23 palazzi, 8 agenti insieme, 9 minuti. Prima un lotto di prova da guardare accanto alle foto.
+- **Vie**: un agente per settore da 1,4-1,8 km, circa 300 mila gettoni e 40 minuti. Il tempo se ne va nel disegno di controllo: `vie_dritte.applica` ora impiega la metà (marciapiedi uniti una volta sola).
+- **Muri di confine**: oltre a `aree_str` ci sono `divisori.json`, `sostegni.json` e `manufatti.json` in `data-src/dbt`, con muri, sostegni e marciapiedi rilevati.
+- **Rallentatori ottici**: le bande bianche su una corsia sola non sono strisce pedonali.
+- **Foto nel gioco**: due giri di scatti insieme vogliono nomi di vista diversi, se no si sovrascrivono; con gli agenti che disegnano il browser va in tempo scaduto.
