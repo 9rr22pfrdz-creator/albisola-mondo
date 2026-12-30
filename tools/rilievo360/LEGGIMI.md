@@ -47,5 +47,9 @@ Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono sol
 | Persiane a battente dove ci sono avvolgibili | Regola scritta in `GUIDA_FACCIATE.md`: telo dentro il vano = avvolgibile |
 | Viste dilatate: piani da 2,5 o 3,6 m | (gronda - terra) / (piani - 1) deve dare 2,9-3,2: si corregge la gronda, non il numero dei piani |
 | Spalle dei balconi, verande a filo, finestrelle della scala, tettoie non si potevano scrivere | Aggiunti gli extra `spalla`, `veranda`, `luce`, `tettoia` |
+| Vie che nessun video ha percorso | `tools/rilievo/vie.py`: larghezze prese dai capi rilevati, materiale del marciapiede vicino, strisce e scivoli agli incroci, alberi, panchine, cestini, muretto con siepe davanti ai giardini |
+| Cortili fra i palazzi: dalla strada non si vedono e restano spogli | `cortili()` in `vie.py`: alberi in aiuola, fioriere e panchine lontano da muri, passaggi e auto |
+| Cancelli, reti, staccionate e muri di sostegno annotati a parole | `pianta.py` li riconosce dagli appunti `X` e li disegna (i cantieri no) |
+| Uno spiazzo bianco senza spiegazione in uno scatto di prova | Lo scatto era preso **dentro** la pianta di un palazzo: da dentro i muri non si vedono. Prima di cercare un difetto controllare che il punto non stia in una casa |
 
 Chi legge le facciate (prova su 13 lati): Opus e Sonnet contano uguale piani e colonne e consumano quasi gli stessi gettoni (circa 13 mila a lato); Opus sbaglia meno i serramenti e i lati di sbieco. Opus per i palazzi affacciati sulle vie, Sonnet per quelli arretrati.
