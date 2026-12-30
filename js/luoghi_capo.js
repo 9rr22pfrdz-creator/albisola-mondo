@@ -2,6 +2,7 @@
 // Dante, chiesa con la cupola verde, supermercato, cabina, sottopasso, lungomare, via Colombo. Piante e posti dal rilievo, misure e
 // colori guardando dal vero; pannelli, ceramiche, statue e scritte sono originali e generici. Mattoni, pietre, coppi e vetri: js/trame.js.
 // s = metri lungo il muro (da sinistra per chi lo guarda, dove si può), t = verso fuori, y = quota.
+import { lunaPark, VUOTI_LUNA } from './giostre.js?v=gt80';
 import * as THREE from 'three';
 import { asse } from './luoghi_centro.js?v=gt80';
 import { TR } from './trame.js?v=gt80';
@@ -548,6 +549,7 @@ export const CAPO_PUNTI = [
   { x: 1.75, z: 779.55, libero: 5.6, arte: 5, fai: isola },
   { x: -100, z: 912, vuoti: [[-108.3, 920.9, 3.6], [-114, 917, 3.4], [-113, 905.6, 4], [-104, 905.6, 5], [-95, 905.6, 4]], spiana: piazzaleMare, fai: lungomare },
   { x: 40, z: 850, vuoti: [[33, 849, 1.6], [35.8, 851, 1.6], [42.6, 849.4, 1.6], [29, 850.6, 1.6], [24.6, 850.2, 1.8]], muri: (w) => w[0] === 4 && w[2][0] === 48.17, fai: viaColombo }, { x: 107, z: 847.7, fai: arcoRosso },
+  { x: -215, z: 917, vuoti: VUOTI_LUNA, fai: lunaPark },   // (gt81) giostre, non edifici
   { x: -165, z: 332, spiana: spianaSotto, fai: sottopasso }, { x: -205, z: 352, spiana: spianaSotto, fai: sottopassoO },
 ];
 // la cupola vista da lontano: dischi via via più stretti sopra il tamburo
