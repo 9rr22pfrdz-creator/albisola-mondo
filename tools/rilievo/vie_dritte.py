@@ -18,7 +18,7 @@ Il marciapiede e' tutto quello che sta fra i cordoli e i fronti: arriva sempre a
 import hashlib, math, os, sys
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import unary_union
+from shapely.ops import nearest_points, unary_union
 COL = dict(b=0, u=1, g=2); MURI = {'muretto': 0, 'ringhiera': 1, 'siepe': 2, 'muretto+ringhiera': 3, 'muretto+siepe': 4, 'sbarra': 6, 'cemento': 14, 'cancello': 15}; FONDI = dict(prato=20, terra=12, ghiaia=21, ghiaino=18, cemento=19); RAGGIO = 2.4
 CARCOL = [0xe8e8e8, 0x2a2c30, 0x9a9da1, 0xc4c8cc, 0x3a6aa0, 0xb02a2a, 0xf4f4ee, 0x6d7d55, 0xd8c49a, 0x4a86c0, 0xb4b4b4, 0x7a3a3a, 0xf0f0f0, 0xdedede, 0x8e9296, 0xf2f2f2, 0x4c4f54, 0x3a3d42]
 SIMB = {'freccia': ('FRE', 128, 256), 'freccia_destra': ('FRC', 192, 256), 'freccia_sinistra': ('FRC-', 192, 256), 'freccia_dritta_destra': ('FRM', 192, 256), 'freccia_dritta_sinistra': ('FRM-', 192, 256), 'pedone': ('PED', 160, 256), 'disabili': ('DIS', 224, 256)}
@@ -139,12 +139,17 @@ def applica(Q, VIE, ALTRO, casa=None):
     Q.righe = [(c, w, t, q) for c, w, t, l in Q.righe for q in (linee(l.difference(E)) if pe.intersects(l) else [l])] + R
     Q.zeb = [z for z in Q.zeb if not via(*np.mean(z[:4], 0))] + Z; Q.sg = [s for s in Q.sg if not via(s[1], s[2])] + SG; vicino = prep(E.buffer(1.7)); Q.auto = [a for a in Q.auto if not vicino.contains(Point(a[0], a[1]))] + A   # anche quelle ricalcate a cavallo del bordo
     Q.muri = [(t, h, q) for t, h, l in Q.muri for q in linee(l.difference(quiete))] + [(MURI[t], h, LineString(l)) for t, h, l in ALTRO.get('muri', [])]; Q.file = [f for f in Q.file if not via(*np.mean(f[:4], 0))]
-    Q.og = [o for o in Q.og if not (via(o[1], o[2]) and (o[0] == 'albero' or ALTRO.get('og_via', lambda o: False)(o)))] + [list(o) for o in ALTRO.get('oggetti', [])]
+    # alberi rilevati: restano se cadono in un'aiuola nuova o a meno di 1,5 m da una, e lì non ce n'è già uno scritto
+    AI = unary_union([g for k, v in P.items() if k[0] == 'A' for g in v]).buffer(-.3); NA = [(o[1], o[2]) for o in ALTRO.get('oggetti', []) if o[0] == 'albero']; tenuti = []
+    for o in Q.og:
+        if o[0] == 'albero' and via(o[1], o[2]) and not AI.is_empty and AI.distance(Point(o[1], o[2])) < 1.5 and all(math.hypot(a - o[1], b - o[2]) > 3 for a, b in NA):
+            a = nearest_points(AI, Point(o[1], o[2]))[0]; tenuti.append([o[0], a.x, a.y, *o[3:]]); NA.append((a.x, a.y))
+    Q.og = tenuti + [o for o in Q.og if not (via(o[1], o[2]) and (o[0] == 'albero' or ALTRO.get('og_via', lambda o: False)(o)))] + [list(o) for o in ALTRO.get('oggetti', [])]
     # paletti, cestini, cartelli rimasti in mezzo alla strada nuova: sul marciapiede piu' vicino, a 35 cm dal cordolo (oltre 4 m si tolgono)
     Mq = unary_union([g for k, v in P.items() if k[0] == 'M' for g in v]); Mi = Mq.buffer(-.35); pc = prep(C.buffer(.1)); og = []
     for o in Q.og:
         if o[0] not in ('albero', 'strisce') and pc.contains(Point(o[1], o[2])) and not Mi.is_empty:
-            a, _ = __import__('shapely.ops', fromlist=['x']).nearest_points(Mi, Point(o[1], o[2]))
+            a = nearest_points(Mi, Point(o[1], o[2]))[0]
             if math.hypot(a.x - o[1], a.y - o[2]) > 4: continue
             o = [o[0], a.x, a.y, *o[3:]]
         og.append(o)
