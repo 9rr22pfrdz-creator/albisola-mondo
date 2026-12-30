@@ -85,7 +85,7 @@ VIE = [
  # ---- via del Cantau: scende stretta dallo slargo a via Alba Docilia
  dict(n='ea_cantau', asse=[(459.0, 456.3), (428.5, 485.0), (401.3, 518.3), (398.2, 524.5), (397.0, 530.0)], fs=[(5, 3.9), (42, 3.9), (47, 4.2), (80.2, 4.2), (80.4, 4.0), (88, 4.0)], fd=[(6, 3.8), (12.4, 3.8), (12.6, 5.5), (39, 5.7), (40.4, 7.4), (62.4, 7.4), (62.6, 4.9), (84, 5.3), (88, 5.3)],
   cs=[(3, 4.0), (42, 4.0), (47, 4.3), (80, 4.3), (81, 2.3), (89, 2.3)], cd=[(6, 3.9), (12.2, 3.9), (13.2, 4.2), (38.4, 4.3), (39.6, 6.2), (61.8, 6.2), (63, 5.0), (84, 5.4), (89, 5.4)], ms=AS, md=RO,
-  sosta=[('s', 'linea', 7, 24, 'b', dict(prof=1.9, verso=-1)), ('d', 'linea', 7, 37.6, 'b', dict(prof=2.1)), ('d', 'spina', 40.4, 55.4, 'b', dict(prof=4.3, ang=60)), ('d', 'spina', 55.4, 60.8, 'g', dict(prof=4.3, ang=60, occ=.5, passo=2.8)), ('d', 'spina', 63.6, 84, 'b', dict(prof=4.3, ang=60)), ('s', 'moto', 46, 56, 'b', dict(prof=1.4))],
+  sosta=[('s', 'linea', 12.6, 24, 'b', dict(prof=1.9, verso=-1)), ('d', 'linea', 7, 37.6, 'b', dict(prof=2.1)), ('d', 'spina', 40.4, 55.4, 'b', dict(prof=4.3, ang=60)), ('d', 'spina', 55.4, 60.8, 'g', dict(prof=4.3, ang=60, occ=.5, passo=2.8)), ('d', 'spina', 63.6, 84, 'b', dict(prof=4.3, ang=60)), ('s', 'moto', 46, 56, 'b', dict(prof=1.4))],
   strisce=[(91.4, 2.2, dict(o0=2.2, o1=5.0, scivoli=0))], stop=[(87.6, -.4, 1)]),
  # ---- senza foto. Via Balbi: una fila continua lungo il lato est, la punta del palazzo stringe la corsia
  dict(n='ea_balbi', asse=[(366.3, 649.9), (276.1, 777.5)], fs=[(2, 3.9), (153, 3.9)], fd=[(17, 3.1), (18.4, .75), (46.6, .75), (48, 2.5), (84, 2.9), (90, 2.9), (120, 2.9), (120.1, 2.5), (150, 2.5)], cs=[(0, 4.0), (156, 4.0)], cd=[(0, 3.2), (17, 3.2), (18.4, .85), (46.6, .85), (48, 2.6), (84, 3.0), (119, 3.0), (156, 2.7)], ms=AS, md=AS,   # stimata
@@ -185,3 +185,8 @@ def ALTRO(V):
       # via Lanfranco: oleandri nella vasca di mattoni; via del Cantau: pini
       *(alb(ls.p(s, 5.2), 'oleandro', 2.2) for s in (8, 13, 18, 22)), *fila('archetto', ls, 6, 23, 3.75, 2.8), alb(cn.p(17, 6.8), 'pino', 12), alb(cn.p(24, 7.0), 'pino', 12), alb(cn.p(33, 7.2), 'pino', 11),
       *(alb(p, 'latifoglia', 7) for p in ((288.0, 747.6), (274.0, 764.0), (268.6, 768.0)))])
+# traffico: percorsi che passavano sopra gli stalli (De Rege), sullo spigolo del marciapiede (Balbi)
+TRATTI = {
+    4241: ('Via Amedeo De Rege', [(364.9, 559.6), (366.6, 556), (367.7, 551.5), (369.2, 546), (371.4, 541.2)]),
+    4198: ('Via Balbi', [(363.6, 651.8), (366.6, 646.6), (369.9, 643.7)]),
+}

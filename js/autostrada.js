@@ -150,9 +150,9 @@ function oggetto(world, t, w, { quad, prism, post }) {
 
 // faccia dell'imbocco di una galleria: apertura ad arco (sta tutta dentro la sagoma del tubo) con l'anello in rilievo.
 // Fa(o, h, f) = punto del portale: o lungo la larghezza, h sopra la strada, f metri più fuori della bocca del tubo.
-// stile 1 pietra scura con l'anello chiaro, 2 cemento chiaro, 3 cemento con l'anello bianco
+// stile 1 pietra scura con l'anello chiaro, 2 cemento chiaro, 3 cemento con l'anello bianco, 4 pietra scura coi merli in cima (galleria verso Celle)
 export function imbocco(stile, push, Fa, { hw, HR, W2, TOP, wL, wR }) {
-  const pietra = stile === 1, base = pietra ? [0.36, 0.32, 0.26] : [0.52, 0.48, 0.40], anello = pietra ? [0.62, 0.60, 0.54] : stile === 3 ? [0.86, 0.86, 0.84] : [0.66, 0.62, 0.54];
+  const pietra = stile === 1 || stile === 4, base = pietra ? [0.36, 0.32, 0.26] : [0.52, 0.48, 0.40], anello = pietra ? [0.62, 0.60, 0.54] : stile === 3 ? [0.86, 0.86, 0.84] : [0.66, 0.62, 0.54];
   const X = W2 + 1.6, Y = TOP + 0.5, f = 0.12, SPR = 2.4, R = HR - SPR, rnd = Math.abs(Math.round(Fa(0, 0, 0)[0])) % 97;
   const mezza = (h) => h <= SPR ? hw : h >= HR ? 0 : hw * Math.sqrt(1 - ((h - SPR) / R) ** 2);   // mezza apertura all'altezza h
   // rivestimento a conci (pietra) o a pannelli (cemento), solo fuori dall'arco e dalla parte dove il muro esiste
@@ -183,4 +183,9 @@ export function imbocco(stile, push, Fa, { hw, HR, W2, TOP, wL, wR }) {
   const xc = X - (pietra ? 0.7 : 0) + 0.15;
   push(Fa(-xc, Y, 0.45), Fa(xc, Y, 0.45), Fa(xc, Y + 0.35, 0.45), Fa(-xc, Y + 0.35, 0.45), tinta(anello, 0.95)); push(Fa(-xc, Y + 0.35, -0.5), Fa(xc, Y + 0.35, -0.5), Fa(xc, Y + 0.35, 0.45), Fa(-xc, Y + 0.35, 0.45), anello); push(Fa(-xc, Y, 0), Fa(xc, Y, 0), Fa(xc, Y, 0.45), Fa(-xc, Y, 0.45), tinta(anello, 0.6));
   push(Fa(-xc, Y, -0.5), Fa(xc, Y, -0.5), Fa(xc, Y + 0.35, -0.5), Fa(-xc, Y + 0.35, -0.5), tinta(anello, 0.8));
+  if (stile === 4) for (let n = Math.floor((xc * 2 + 0.8) / 1.7), i = 0; i < n; i++) {   // merli: larghi 0,9, uno ogni 1,7 metri
+    const o = -xc + (xc * 2 - (n * 1.7 - 0.8)) / 2 + i * 1.7, p = o + 0.9, b = Y + 0.35, t = b + 1, c = tinta(base, 0.85 + 0.35 * caso(i, rnd)), F1 = 0.42, F0 = -0.2;
+    push(Fa(o, b, F1), Fa(p, b, F1), Fa(p, t, F1), Fa(o, t, F1), c); push(Fa(o, b, F0), Fa(p, b, F0), Fa(p, t, F0), Fa(o, t, F0), tinta(c, 0.8)); push(Fa(o, t, F0), Fa(p, t, F0), Fa(p, t, F1), Fa(o, t, F1), tinta(c, 1.15));
+    push(Fa(o, b, F0), Fa(o, b, F1), Fa(o, t, F1), Fa(o, t, F0), tinta(c, 0.7)); push(Fa(p, b, F0), Fa(p, b, F1), Fa(p, t, F1), Fa(p, t, F0), tinta(c, 0.7));
+  }
 }

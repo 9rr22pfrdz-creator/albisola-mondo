@@ -25,6 +25,7 @@ PONTI = {
     (32, 18, 66825022): dict(p=asse((-304.5, 937.72), (-384.2, 969.87), lambda s: 6.3 + .1 * s / 86), w=5.6, mano=1, pl=[], pa=[], cm=1),
 }
 NUOVI = {(32, 18): [dict(id=66825023, hw='cycleway', w=5.6, p=P([(x, piano(x), z) for x, z in LineString(MURO[1:]).parallel_offset(2.7, 'right').coords]), pl=[], pa=[], mano=1, cm=1, sl=.2)]}
+GALLERIE = {61985450: 4}   # portali: stile di js/autostrada.js (4 = pietra coi merli), la galleria verso Celle
 VIA = [((32, 18), (-299.8, 925.3), 4.2)]
 def centro(e): q = next((v for v in e if isinstance(v, list)), e); n = len(q) // 2 * 2; return sum(q[:n:2]) / (n / 2), sum(q[1:n:2]) / (n / 2)
 def main():
@@ -65,6 +66,10 @@ def main():
                 if len(K) < len(t[k]): pr['dec'].setdefault(f'{i}_{j}.{k}' if k == 'zeb' else f'{i}_{j}', t[k]); t[k] = K
         for (i, j), v in NUOVI.items(): t = d(i, j); pr['br'].setdefault(f'{i}_{j}', json.loads(json.dumps(t['br']))); t['br'] += v
         print('punti del terreno rialzati', n, 'impalcati', len(PONTI) + 1)
+    for q in sorted(os.listdir(os.path.dirname(f_(0, 0)))):
+        if q.endswith('.json') and any(str(k) in open(os.path.join(os.path.dirname(f_(0, 0)), q)).read() for k in GALLERIE):
+            for g in d(*map(int, q[:-5].split('_'))).get('tu', []):
+                if g['id'] in GALLERIE: g['st'] = 0 if '--togli' in sys.argv else GALLERIE[g['id']]
     for (i, j), t in D.items(): json.dump(t, open(f_(i, j), 'w'), separators=(',', ':'), ensure_ascii=False)
     json.dump(pr, open(PRIMA, 'w'), separators=(',', ':'))
 main()

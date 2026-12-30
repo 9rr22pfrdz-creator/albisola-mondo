@@ -14,7 +14,7 @@ def auto(p):   # altezze di partenza, se la scheda non le dice: le viste sono sp
     return {**({} if c.get('gronda') else {'auto': 1}), 'gronda': g, 'terra': g if n < 2 else round(min(5.5, max(2.6, g - 3.15 * (n - 1))), 1)}
 def altre():   # palazzi fuori dalla prima zona: contorno e quote direttamente dai riquadri
     for i in range(24, 40):
-        for j in range(4, 20):
+        for j in range(0, 20):
             p = os.path.join(os.path.dirname(Q), '..', 'data', 't', f'{i}_{j}.json')
             if os.path.exists(p):
                 for b in json.load(open(p))['b']: CASE.setdefault(b['id'], [b['r'], b['y0'], b.get('fa', {}).get('o', {}).get('y1', b['y1'])])
