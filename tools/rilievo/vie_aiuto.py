@@ -63,8 +63,8 @@ def disegno(Q, I, f, s, solo=None):
     for o in Q.og: p = tuple(map(int, f([o[1:3]])[0])); cv2.circle(I, p, 6 if o[0] == 'albero' else 3, (0, 120, 0) if o[0] == 'albero' else (200, 0, 200), 2)
     for o in Q.sg: p = f([o[1:3]])[0]; cv2.putText(I, '*' + o[0], (int(p[0]), int(p[1])), 0, .4, (255, 0, 255), 1)
 def nuovo():
-    import copy, vie_zona, pianta
-    Q = pianta.carica(False); vie_dritte.applica(Q, vie_zona.VIE, vie_zona.ALTRO); return Q
+    import vie_zona
+    Q = base()['Q']; vie_dritte.applica(Q, vie_zona.VIE, vie_zona.ALTRO); return Q
 def mappa(out, x0, z0, w, h, s, opz):
     b = base(); f = lambda c: np.round((np.array(c, float)[:, :2] - (x0, z0)) * s).astype(np.int32); q = box(x0, z0, x0 + w, z0 + h)
     if 'orto' in opz:

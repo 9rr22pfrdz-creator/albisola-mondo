@@ -1,7 +1,8 @@
 """Tutte le vie a sezioni dritte insieme (gt83): ogni pezzo di paese ha il suo file vie_*.py con VIE, ALTRO, PALAZZI, NODI e TRATTI (formato in vie_dritte.py, istruzioni in GUIDA_VIE.md);
-qui si uniscono, e da qui li leggono tools/pianta.py, tools/piante.py e tools/corsie.py. I nomi delle vie sono unici in tutta la mappa. GT_VIE=vie_capo,vie_nord ne prende solo alcuni."""
-import glob, importlib, os
-QUI = os.path.dirname(os.path.abspath(__file__)); FUORI = {'vie_dritte', 'vie_zona', 'vie_aiuto'}
+qui si uniscono, e da qui li leggono tools/pianta.py, tools/piante.py e tools/corsie.py. I nomi delle vie sono unici in tutta la mappa. GT_VIE=vie_capo,vie_nord ne prende solo alcuni;
+quelle elencate in zona.json alla voce attesa (ancora in lavorazione) entrano solo se nominate li'."""
+import glob, importlib, json, os
+QUI = os.path.dirname(os.path.abspath(__file__)); FUORI = {'vie_dritte', 'vie_zona', 'vie_aiuto', *json.load(open(os.path.join(QUI, 'zona.json'))).get('attesa', [])}
 MODULI = [m for m in os.environ.get('GT_VIE', '').split(',') if m] or sorted(os.path.basename(f)[:-3] for f in glob.glob(os.path.join(QUI, 'vie_*.py')) if os.path.basename(f)[:-3] not in FUORI)
 L = [importlib.import_module(m) for m in MODULI]; VIE, PALAZZI, NODI, TRATTI, DI = [], set(), {}, {}, {}
 for m in L:
