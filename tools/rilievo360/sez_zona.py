@@ -17,7 +17,7 @@ if sys.argv[1] == 'elenca':
         for k, e in enumerate(N['edges']):
             q = [(e[9][i], e[9][i + 1]) for i in range(0, len(e[9]), 3)]; m = q[len(q) // 2] if len(q) > 2 else ((q[0][0] + q[-1][0]) / 2, (q[0][1] + q[-1][1]) / 2)
             if not dentro(m, P) or e[7] & 2 or fatto(*m) or sum(math.dist(a, b) for a, b in zip(q, q[1:])) < 6: continue
-            T.setdefault(e[2] or 'senza', []).append([e[0], e[1], q])
+            T.setdefault(N['names'][e[2]] or 'senza', []).append([e[0], e[1], q])
         R = []
         for via, S in T.items():
             while S:   # catene: si allunga finche' un altro tratto della stessa via continua dritto
