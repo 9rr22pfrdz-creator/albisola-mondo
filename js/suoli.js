@@ -4,7 +4,7 @@
 // riquadro. STOP, BUS, triangoli, tombini e caditoie stanno in un foglio unico sul materiale delle strisce: nessuna chiamata di disegno in più.
 import * as THREE from 'three';
 import { solida, solidaA } from './solida.js?v=gt87';
-import { innesta, righe, piantaA, alzata } from './pianta.js?v=gt87';
+import { innesta, righe, piantaA, alzata, libera } from './pianta.js?v=gt87';
 
 export const MATERIALI = ['lastre grigie', 'piastrelle vecchie', 'fasce di pietra e porfido', 'autobloccanti rossi', 'piastrelle rosse rigate', 'porfido ad archi', 'ardesia in diagonale', 'ciottoli', 'mosaico di ciottoli',
   'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato', '', 'autobloccanti grigi', 'asfalto rosso scuro', 'ghiaia', 'quadrotti di cemento', 'prato corto', 'ciottoli chiari sciolti'];
@@ -216,7 +216,7 @@ export function* marciapiediA(t, sw, quota0, mat, C3 = THREE, pv = null) {   // 
     }
     if (!chiusa) for (const [E, s, q] of [[V[0], 1, 0], [V[n - 1], 0, n - 1]]) { const k = Q[q][3] < 0.5 ? m : 15; s ? quad(E.k0, E.lo, E.ol, E.o, k, an) : quad(E.k0, E.o, E.ol, E.lo, k, an); }   // testate: in fondo agli scivoli del colore del marciapiede, se no resta un filo chiaro
   }
-  t.swGrid = { grid, segs, CELL, H }; if (!mat) return null;
+  t.swGrid = { grid, segs, CELL, H }; if (!mat) return null; libera(t, P, A);
   yield; return function* () { return new C3.Mesh(yield* solidaA({ position: [P, 3], aM: [A, 3] }), mat); };
 }
 // quanto il marciapiede rialza il punto (0 se fuori)

@@ -313,7 +313,7 @@ const BIANCO = 0xece7da, CABINE = [   // tinte delle file viste dall'alto: celes
   [2637, -465.8, 2668, -486.2, 0xc9a24a, BIANCO, 1], [2676, -488, 2688.6, -497.4, 0xc9a24a, BIANCO, 1], [2714, -508, 2736, -519, 0x3c4f8f, BIANCO, 1],
   [-959, 1281.5, -926, 1254.5, 0x2f6fb0, BIANCO, 1], [-875, 1219, -853, 1206.5, 0x5a8fb5, BIANCO, 1], [-820.5, 1196, -805.5, 1187, 0x5a8fb5, BIANCO, 1], [-775, 1172, -759.5, 1163.5, 0xc55f4a, BIANCO, 1],
   [-661, 1100.5, -634, 1088, 0x4f9ac2, 0xdfeaee, 1], [-596, 1069, -559, 1058, 0x4f9ac2, 0xdfeaee, 1], [-536, 1056, -497, 1043, 0xd9a93e, BIANCO, 1],
-  [-206, 932, -195, 932.4, 0xc55f4a, BIANCO, 1], [-181, 929, -169, 929, 0x3f8f7f, BIANCO, 1], [-108, 925, -80, 922, 0x2f6fb0, BIANCO, 1],
+  [-203.2, 932.1, -195, 932.4, 0xc55f4a, BIANCO, 1], [-181, 929, -169, 929, 0x3f8f7f, BIANCO, 1], [-108, 925, -80, 922, 0x2f6fb0, BIANCO, 1],
 ];
 
 // monumenti e oggetti senza palazzo di questa zona; vuoti = cerchi [x, z, r] da tenere liberi da alberi, arredi e ombrelloni
