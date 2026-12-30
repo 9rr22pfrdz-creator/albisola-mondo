@@ -67,6 +67,7 @@ def main():
         for b in t['b']:
             if b['id'] in v['b']: b.update(v['b'][b['id']])
         t.pop('tz', 0)
+        if v.get('tz'): t['tz'] = v['tz']
     pr = {}; n = 0
     if '--togli' not in sys.argv:
         for T in TERRAZZE:

@@ -1241,7 +1241,8 @@ export class World {
         for (const o of dq) if (o.s) { if (e === (b.ed[q] || e)) e = e.slice(); e[3] = [...(e[3] || []), [o.n, o.f, 0, o.k + '!', clampW(L - 1.5, o.w + 0.4, o.c === 'armi' ? 4.6 : 3.2), DOORH + 0.04]]; }
         const fh = b.fh; const nb = Math.max(1, Math.round(L / 3.3));
         const ufam = b.u !== 8 && L < 2.2 || pcl === 0 ? UFAM : e.u ?? b.u;   // e.u: un lato di un'altra famiglia (js/luoghi_capo.js)
-        const ybot = pz ? (pcl === 0 ? Math.min(pz[1], gEnds) - 0.4 : b.y0) : b.y0 - 0.4;
+        const giu = pz ? 0 : Math.min(this.groundAt(xa + ox * 0.3, za + oz * 0.3), this.groundAt((xa + xb) / 2 + ox * 0.3, (za + zb) / 2 + oz * 0.3), this.groundAt(xb + ox * 0.3, zb + oz * 0.3));   // (gt88) su un pendio il muro scende fino a terra
+        const ybot = pz ? (pcl === 0 ? Math.min(pz[1], gEnds) - 0.4 : b.y0) : (giu < b.y0 && giu > b.y0 - 3 ? giu : b.y0) - 0.4;
         const yt = e[5] ? Math.min(ytop, e[5] / 10 + 0.06) : senza > 0 ? Math.min(ytop, ge + senza) : ytop;   // muro di fondo di un portico: si ferma al soffitto
         const vb = (ybot - ge) / fh, vt = (yt - ge) / fh, vTop = (b.y1 - ge) / fh;
         // ordine dei vertici: faccia rivolta verso l'esterno
