@@ -18,10 +18,20 @@ def riq(x, z):
     if k not in T:
         p = os.path.join(R, 'data', 't', '%d_%d.json' % k); T[k] = json.load(open(p)) if os.path.exists(p) else None
     return T[k]
+def dentro(x, z, r):
+    k = False; n = len(r); j = n - 2
+    for i in range(0, n, 2):
+        if (r[i + 1] > z) != (r[j + 1] > z) and x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]: k = not k
+        j = i
+    return k
 def alt(x, z):   # quota del terreno nel gioco; None fuori dalla mappa
     t = riq(x, z)
     if not t: return None
-    u, v = (x - t['ox']) / 2.5, (z - t['oz']) / 2.5; i, j = min(79, int(u)), min(79, int(v)); f, g = u - i, v - j; h = t['h']; H = lambda a, b: h[b * 81 + a] * .05
+    u, v = (x - t['ox']) / 2.5, (z - t['oz']) / 2.5; i, j = min(79, int(u)), min(79, int(v)); f, g = u - i, v - j; h = t['h']; C = (t.get('tz') or {}).get('c', {}).get(str(j * 80 + i))
+    if C:   # cella tagliata da un muro (js/salti.js): conta la zona in cui cade il punto
+        for c in C:
+            if c[0] < 0 or c is C[-1] or dentro(x, z, t['tz']['r'][c[0]]): return (c[1] + (c[2] - c[1]) * f + (c[3] - c[1]) * g if f + g <= 1 else c[4] + (c[3] - c[4]) * (1 - f) + (c[2] - c[4]) * (1 - g)) / 20
+    H = lambda a, b: h[b * 81 + a] * .05
     return (H(i, j) * (1 - f) + H(i + 1, j) * f) * (1 - g) + (H(i, j + 1) * (1 - f) + H(i + 1, j + 1) * f) * g
 def salto(x, z):
     t = riq(x, z); return bool(t and str(int((z - t['oz']) / 2.5) * 80 + int((x - t['ox']) / 2.5)) in (t.get('tz') or {}).get('c', {}))

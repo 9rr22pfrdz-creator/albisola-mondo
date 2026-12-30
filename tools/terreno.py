@@ -14,9 +14,9 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); sys.path.insert(0, os.path.join(ROOT, 'tools', 'rilievo'))
 import incongruenze as I
-PRIMA = os.path.join(ROOT, 'tools', 'rilievo', 'terreno_prima.json'); G = 2.5
+PRIMA = os.path.join(ROOT, 'tools', 'rilievo', 'terreno_prima.json'); TRATTI = os.path.join(ROOT, 'tools', 'rilievo', 'muraglie_tratti.json'); G = 2.5
 ZONE = [(-1700, -1900, 800, 1000)]   # le zone gia' rilevate; le altre quando si fanno
-LUNG = 10.; TAGLIO = .0005; MAX = 16.   # ritorno a zero; quanto passa attraverso un muro; oltre MAX non e' una correzione ma un'altra cosa (ponte, galleria)
+LUNG = 15.; TAGLIO = .002; MAX = 16.   # ritorno a zero; quanto passa attraverso un muro; oltre MAX non e' una correzione ma un'altra cosa (ponte, galleria)
 # posti da lasciare come sono: (x, z, raggio, perche')
 FERMI = [(-140, 890, 130, 'piazzale Marinetti, tools/salti.py')]
 f_ = lambda i, j: os.path.join(ROOT, 'data', 't', f'{i}_{j}.json')
@@ -43,18 +43,15 @@ def muri(Z, terra=True):
             if len(A.query(l, predicate='intersects')) or any(l.distance(Point(a, b)) < R for a, b, R, _ in FERMI): continue
             L.append((q, t))
     return L
-def cime(Z, H, X0, Z0):   # misure ai due lati dei muri: di sopra la cima, di sotto il terreno com'e' 6 m piu' in la' (peso piccolo: comandano le vie e il muro dopo)
-    U = []; g = lambda x, z: ndimage.map_coordinates(H, [[(z - Z0) / G], [(x - X0) / G]], order=1)[0]
-    for q, t in muri(Z):
-        for a, b in zip(q, q[1:]):
-            l = math.dist(a[:2], b[:2]); n = max(1, round(l / 2.)); nx, nz = -(b[1] - a[1]) / l, (b[0] - a[0]) / l
-            if l < .3: continue
-            for k in range(n):
-                x, z, y = (a[i] + (b[i] - a[i]) * (k + .5) / n for i in range(3)); h1, h0, giu = g(x + nx * 1.7, z + nz * 1.7), g(x - nx * 1.7, z - nz * 1.7), g(x - nx * 6, z - nz * 6)
-                if not all(map(np.isfinite, (h1, h0, giu))) or abs(y - h1) > MAX: continue
-                U.append((x + nx * 1.7, z + nz * 1.7, y - h1, 3.))
-                if y - giu > .8: U.append((x - nx * 1.7, z - nz * 1.7, giu - h0, .6))
-    return U
+class Muri:   # le linee dei muri: chi vede chi
+    def __init__(s, Z): s.M = [(LineString([a[:2] for a in q]), [a[2] for a in q], t) for q, t in muri(Z)]; s.L = [m[0] for m in s.M]; s.T = STRtree(s.L); s.d = [np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(l.coords, l.coords[1:])])] for l in s.L]
+    def coperti(s, A, B):   # per ogni coppia di punti: c'e' un muro in mezzo?
+        k = np.zeros(len(A), bool); k[np.unique(s.T.query(shapely.linestrings(np.stack([A, B], 1)), predicate='intersects')[0])] = 1; return k
+def pesi(P, X0, Z0, NX, NZ, ok, U):
+    """Per ogni punto i quattro nodi della sua cella e il peso di ciascuno, saltando quelli dall'altra parte di un muro; se non ne resta nessuno si guarda nelle celle accanto."""
+    u, v = (P[:, 0] - X0) / G, (P[:, 1] - Z0) / G; i, j = np.clip(u.astype(int), 1, NX - 3), np.clip(v.astype(int), 1, NZ - 3); di, dj = (a.ravel() for a in np.meshgrid(np.arange(-1, 3), np.arange(-1, 3))); ii, jj = i[:, None] + di, j[:, None] + dj
+    A = np.repeat(P[:, :2], 16, 0); B = np.stack([X0 + ii.ravel() * G, Z0 + jj.ravel() * G], 1); vis = ~U.coperti(A, B).reshape(-1, 16) & ok[jj, ii]; e = np.hypot(u[:, None] - ii, v[:, None] - jj)
+    bil = np.clip(1 - abs(u[:, None] - ii), 0, 1) * np.clip(1 - abs(v[:, None] - jj), 0, 1); w = np.where(vis, bil, 0); s = w.sum(1); w2 = np.where(vis & (e < 1.7), 1 / (e + .1) ** 2, 0); w = np.where((s > .12)[:, None], w, w2); s = w.sum(1); return jj * NX + ii, w / np.maximum(s, 1e-9)[:, None], s > 0
 def campo(Z, parla=print):
     X0, Z0, X1, Z1 = Z[0] - 100, Z[1] - 100, Z[2] + 100, Z[3] + 100; NX, NZ = int((X1 - X0) / G) + 1, int((Z1 - Z0) / G) + 1; H = np.full((NZ, NX), np.nan)
     for i in range(int((X0 + 6800) // 200), int((X1 + 6800) // 200) + 1):
@@ -63,43 +60,53 @@ def campo(Z, parla=print):
             if not t: continue
             c0, r0 = round((t['ox'] - X0) / G), round((t['oz'] - Z0) / G); h = np.array(t['h'], float).reshape(81, 81) * .05; a, b = max(0, r0), min(NZ, r0 + 81); c, d = max(0, c0), min(NX, c0 + 81)
             if a < b and c < d: H[a:b, c:d] = h[a - r0:b - r0, c - c0:d - c0]
-    ok = np.isfinite(H); O, n = I.cerca(*Z, S=-1); O = [o for o in O if not o[5].startswith('palazzo') and abs(o[2]) < MAX and not any(math.hypot(o[0] - a, o[1] - b) < r for a, b, r, _ in FERMI)]
-    A = STRtree([p.buffer(6) for p in autostrada(Z)]); pt = shapely.points([(o[0], o[1]) for o in O]); via = set(A.query(pt, predicate='intersects')[0].tolist()); O = [o for k, o in enumerate(O) if k not in via]
-    P = np.array([(o[0], o[1], o[2], 6. if o[5] == 'via' else 12.) for o in O]); parla('misure', dict(n), 'usate', len(P), '| oltre 80 cm', int((abs(P[:, 2]) > .8).sum()))
-    C = cime(Z, H, X0, Z0); parla('misure ai muri', len(C)); P = np.concatenate([P, C])
-    # testate dei ponti: hanno la quota dell'impalcato, li' il terreno non si tocca
+    ok = np.isfinite(H); U = Muri(Z); base = lambda P: ndimage.map_coordinates(np.where(ok, H, 0), [(P[:, 1] - Z0) / G, (P[:, 0] - X0) / G], order=1)
+    A = STRtree([p.buffer(6) for p in autostrada(Z)]); fuori = lambda x, z: any(math.hypot(x - a, z - b) < r for a, b, r, _ in FERMI)
+    Q = [(o[0], o[1], o[3], 12.) for o in I.cerca(*Z, S=-1)[0] if o[5] == 'punto']   # quote isolate
+    for nome in ('aree_str', 'misto'):   # bordi delle strade in 3D, portati 70 cm dentro la strada: il muro sta spesso proprio sul bordo
+        for e in I.carta(nome):
+            if not isinstance(e['geometry']['coordinates'][0], list): continue
+            for buco, r in ((n > 0, r) for g in ([e['geometry']['coordinates']] if e['geometry']['type'] == 'Polygon' else e['geometry']['coordinates'] if e['geometry']['type'] == 'MultiPolygon' else []) for n, r in enumerate(g)):
+                if len(r) < 4 or len(r[0]) < 3: continue
+                q = [(*I.mx(c[0], c[1]), c[2]) for c in r]
+                if not any(Z[0] < c[0] < Z[2] and Z[1] < c[1] < Z[3] for c in q): continue
+                ar = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1])); s = 1 if (ar > 0) != buco else -1
+                for a, b in zip(q, q[1:]):
+                    l = math.dist(a[:2], b[:2])
+                    if l < .4: continue
+                    n = max(1, round(l / 3)); Q += [(a[0] + (b[0] - a[0]) * f - s * (b[1] - a[1]) / l * .7, a[1] + (b[1] - a[1]) * f + s * (b[0] - a[0]) / l * .7, a[2] + (b[2] - a[2]) * f, 6.) for f in ((k + .5) / n for k in range(n))]
+    Q = np.array([q for q in Q if Z[0] < q[0] < Z[2] and Z[1] < q[1] < Z[3] and q[2] > .3 and not fuori(q[0], q[1])]); via = np.ones(len(Q), bool); via[np.unique(A.query(shapely.points(Q[:, :2]), predicate='intersects')[0])] = 0; Q = Q[via]; e = Q[:, 2] - base(Q); Q = Q[abs(e) < MAX]; nq = len(Q)
+    # sopra i muri: i nodi della fascia alta stanno alla quota della cima
+    jj, ii = np.mgrid[:NZ, :NX]; N_ = np.stack([X0 + ii.ravel() * G, Z0 + jj.ravel() * G], 1); N_ = N_[ok.ravel()]; a, b = U.T.query(shapely.points(N_), predicate='dwithin', distance=3.3); best = {}
+    for k, m in zip(a, b):
+        l = U.L[m]; p = Point(N_[k]); s = l.project(p); f = l.interpolate(s); d = p.distance(f)
+        if s < .02 or s > l.length - .02 and d > 1: continue
+        u, v = l.interpolate(max(0, s - .2)), l.interpolate(min(l.length, s + .2)); su = -(v.y - u.y) * (p.x - f.x) + (v.x - u.x) * (p.y - f.y) > 0
+        if k not in best or d < best[k][0]: best[k] = (d, su, float(np.interp(s, U.d[m], U.M[m][1])), f.x, f.y)
+    C = np.array([(*N_[k], v[2], 5.) for k, v in best.items() if v[1]]); e = C[:, 2] - base(C); C = C[abs(e) < MAX]; Q = np.concatenate([Q, C]); parla('misure', nq, 'nodi sopra i muri', len(C))
+    # testate dei ponti: hanno la quota dell'impalcato, li' il terreno non si tocca. Gli assi delle vie senza misure entro 6 m restano dove sono
     B = [(b['p'][k], b['p'][k + 1]) for i in range(int((Z[0] + 6800) // 200), int((Z[2] + 6800) // 200) + 1) for j in range(int((Z[1] + 2800) // 200), int((Z[3] + 2800) // 200) + 1) for b in (I.riq(-6799 + i * 200, -2799 + j * 200) or {}).get('br', []) if len(b.get('p') or []) >= 6 for k in (0, len(b['p']) - 3)]
-    if B: P = np.delete(P, np.unique(STRtree(shapely.points(P[:, :2])).query(shapely.points(B), predicate='dwithin', distance=6.)[1]), 0); P = np.concatenate([P, [(x, z, 0., 40.) for x, z in B]])
-    # gli assi delle vie senza misure entro 5 m restano dove sono
-    TM = STRtree(shapely.points(P[:, :2])); F = []
+    if B: Q = np.delete(Q, np.unique(STRtree(shapely.points(Q[:, :2])).query(shapely.points(B), predicate='dwithin', distance=6.)[1]), 0)
+    TM = STRtree(shapely.points(Q[:, :2])); F = []
     for i in range(int((Z[0] + 6800) // 200), int((Z[2] + 6800) // 200) + 1):
         for j in range(int((Z[1] + 2800) // 200), int((Z[3] + 2800) // 200) + 1):
             for r in (I.riq(-6799 + i * 200, -2799 + j * 200) or {}).get('rd', []):
                 q = r[4]
                 if len(q) < 4: continue
                 l = LineString(list(zip(q[::2], q[1::2]))); F += [l.interpolate(k * 2.5).coords[0] for k in range(int(l.length / 2.5) + 1)]
-    F = np.array(F); far = np.ones(len(F), bool); far[TM.query(shapely.points(F), predicate='dwithin', distance=5.)[0]] = 0; F = F[far]; P = np.concatenate([P, np.column_stack([F, np.zeros(len(F)), np.full(len(F), 4.)])])
+    F = np.array(F); far = np.ones(len(F), bool); far[TM.query(shapely.points(F), predicate='dwithin', distance=6.)[0]] = 0; F = F[far]
+    P = np.concatenate([np.column_stack([Q[:, :2], Q[:, 2] - base(Q), Q[:, 3]]), np.column_stack([F, np.zeros(len(F)), np.full(len(F), 4.)])] + ([[(x, z, 0., 40.) for x, z in B]] if B else []))
     P = P[(P[:, 0] > X0 + G) & (P[:, 0] < X1 - 2 * G) & (P[:, 1] > Z0 + G) & (P[:, 1] < Z1 - 2 * G)]
-    # muri di sostegno: di qua e di la' la correzione non passa
-    L = []
-    for e in I.carta('sostegni'):
-        for r in I.anelli([e['geometry']['coordinates']] if e['geometry']['type'] == 'LineString' else e['geometry']['coordinates']):
-            q = [I.mx(c[0], c[1]) for c in r]
-            if len(q) > 1 and any(X0 < a < X1 and Z0 < b < Z1 for a, b in q): L.append(LineString(q))
-    ex = np.zeros((NZ, NX - 1), bool); ez = np.zeros((NZ - 1, NX), bool)
-    for l in L:
-        a, b, c, d = l.bounds; i0, i1 = max(0, int((a - X0) / G)), min(NX - 2, int((c - X0) / G) + 1); j0, j1 = max(0, int((b - Z0) / G)), min(NZ - 2, int((d - Z0) / G) + 1)
-        if i1 < i0 or j1 < j0: continue
-        ii, jj = (v.ravel() for v in np.meshgrid(np.arange(i0, i1 + 1), np.arange(j0, j1 + 1))); p = np.stack([X0 + ii * G, Z0 + jj * G], 1)
-        for M, v in ((ex, (G, 0)), (ez, (0, G))): k = shapely.intersects(shapely.linestrings(np.stack([p, p + v], 1)), l); M[jj[k], ii[k]] = 1
-    N = NX * NZ; q = np.arange(N).reshape(NZ, NX); a = np.concatenate([q[:, :-1].ravel(), q[:-1].ravel()]); b = np.concatenate([q[:, 1:].ravel(), q[1:].ravel()]); w = np.concatenate([np.where(ex, TAGLIO, 1.).ravel(), np.where(ez, TAGLIO, 1.).ravel()])
-    k = ok.ravel()[a] & ok.ravel()[b]; a, b, w = a[k], b[k], w[k]; K = sparse.coo_matrix((np.concatenate([w, w, -w, -w]), (np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a]))), shape=(N, N)).tocsr() + sparse.identity(N) * (G / LUNG) ** 2
-    u, v = (P[:, 0] - X0) / G, (P[:, 1] - Z0) / G; i, j = u.astype(int), v.astype(int); f, g = u - i, v - j; ix = np.stack([j * NX + i, j * NX + i + 1, (j + 1) * NX + i, (j + 1) * NX + i + 1], 1); c = np.stack([(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g], 1)
-    s = ok.ravel()[ix].all(1); ix, c, y, W0 = ix[s], c[s], P[s, 2], P[s, 3]; J = sparse.csr_matrix((c.ravel(), (np.repeat(np.arange(len(y)), 4), ix.ravel())), shape=(len(y), N)); W = W0.copy(); r = None
+    N = NX * NZ; q = np.arange(N).reshape(NZ, NX); a = np.concatenate([q[:, :-1].ravel(), q[:-1].ravel()]); b = np.concatenate([q[:, 1:].ravel(), q[1:].ravel()]); k = ok.ravel()[a] & ok.ravel()[b]; a, b = a[k], b[k]; xz = np.stack([X0 + ii.ravel() * G, Z0 + jj.ravel() * G], 1); w = np.where(U.coperti(xz[a], xz[b]), TAGLIO, 1.)
+    K = sparse.coo_matrix((np.concatenate([w, w, -w, -w]), (np.concatenate([a, b, a, b]), np.concatenate([a, b, b, a]))), shape=(N, N)).tocsr() + sparse.identity(N) * (G / LUNG) ** 2
+    ix, c, s = pesi(P, X0, Z0, NX, NZ, ok, U); ix, c, y, W0 = ix[s], c[s], P[s, 2], P[s, 3]; J = sparse.csr_matrix((c.ravel(), (np.repeat(np.arange(len(y)), 16), ix.ravel())), shape=(len(y), N)); W = W0.copy(); r = None
     for giro in range(4):   # le misure che contraddicono le vicine perdono peso
         M = K + J.T @ sparse.diags(W) @ J; r, _ = cg(M, J.T @ (W * y), x0=r, rtol=1e-5, maxiter=3000, M=sparse.diags(1 / M.diagonal())); e = J @ r - y; W = W0 / (1 + (e / 1.2) ** 2)
     r = r.reshape(NZ, NX); r[~ok] = 0; r[abs(r) < .06] = 0; e = J @ r.ravel() - y; parla('scarto dalle misure: prima', np.percentile(abs(y), [50, 90, 99]).round(2), 'dopo', np.percentile(abs(e), [50, 90, 99]).round(2), '| oltre 80 cm', int((abs(y) > .8).sum()), '->', int((abs(e) > .8).sum()))
-    parla('nodi cambiati di oltre 10 cm', int((abs(r) > .1).sum()), 'oltre 1 m', int((abs(r) > 1).sum()), 'estremi', r.min().round(1), r.max().round(1)); return X0, Z0, r, H
+    parla('nodi cambiati di oltre 10 cm', int((abs(r) > .1).sum()), 'oltre 1 m', int((abs(r) > 1).sum()), 'estremi', r.min().round(1), r.max().round(1))
+    def visto(x, z):   # terreno corretto in punti qualunque, senza guardare oltre i muri
+        P = np.column_stack([np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float))]); ix, c, s = pesi(P, X0, Z0, NX, NZ, ok, U); m = (P[:, 0] > X0 + 2 * G) & (P[:, 0] < X0 + (NX - 4) * G) & (P[:, 1] > Z0 + 2 * G) & (P[:, 1] < Z0 + (NZ - 4) * G); return np.where(m & s & np.isfinite(H.ravel()[ix[:, 5]]), base(P) + (c * r.ravel()[ix]).sum(1), np.nan)
+    return X0, Z0, r, H, visto
 def rete():   # si puo' rilanciare: riconosce una quota a raso sia dal terreno di prima sia da quello nuovo
     pr = json.load(open(PRIMA)); f = os.path.join(ROOT, 'data', 'net.json'); net = json.load(open(f)); n = 0; V = {}
     for k, v in pr.items():
@@ -119,6 +126,7 @@ def rete():   # si puo' rilanciare: riconosce una quota a raso sia dal terreno d
     json.dump(net, open(f, 'w'), separators=(',', ':'), ensure_ascii=False); print('rete: quote allineate', n)
 def main():
     if '--rete' in sys.argv: return rete()
+    import vie_quote
     pr = json.load(open(PRIMA)) if os.path.exists(PRIMA) else {}; D = {}
     for k, v in pr.items():
         t = D[k] = json.load(open(f_(*k.split('_'))))
@@ -127,10 +135,10 @@ def main():
             else: t['h'][int(q)] = y
         i, j = map(int, k.split('_')); I.T[i, j] = t
     pr = {}
-    if '--prova' in sys.argv: X0, Z0, r, H = campo(ZONE[0]); np.savez(sys.argv[-1] + '/quote.npz', X0=X0, Z0=Z0, r=r, H=H); return
+    if '--prova' in sys.argv: X0, Z0, r, H, visto = campo(ZONE[0]); F, M = vie_quote.nodi(ZONE[0], X0, Z0, H + r, H, visto); r = np.where(np.isfinite(F), F - H, 0); json.dump(M, open(sys.argv[-1] + '/tratti.json', 'w')); np.savez(sys.argv[-1] + '/quote.npz', X0=X0, Z0=Z0, r=r, H=H); return
     if '--togli' not in sys.argv:
         for Z in ZONE:
-            X0, Z0, r, H = campo(Z); NZ, NX = r.shape
+            X0, Z0, r, H, visto = campo(Z); NZ, NX = r.shape; F, M = vie_quote.nodi(Z, X0, Z0, H + r, H, visto); r = np.where(np.isfinite(F), F - H, 0); r[abs(r) < .03] = 0; json.dump(M, open(TRATTI, 'w'), separators=(',', ':'))
             for i in range(int((X0 + 6800) // 200), int((X0 + NX * G + 6800) // 200) + 1):
                 for j in range(int((Z0 + 2800) // 200), int((Z0 + NZ * G + 2800) // 200) + 1):
                     t = I.riq(-6799 + i * 200, -2799 + j * 200)

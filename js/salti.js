@@ -31,8 +31,8 @@ export function normali(o, N, n2) { for (let q = 0; q < o.vn.length; q += 2) for
 
 const sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // ringhiera di tubi bianchi, inclinata quanto serve: da a a b, quote ya e yb
-export function tubi(S, a, b, ya, yb, h = 1.05, urto = 1) {
-  const F = asse(S, a, b, [a[0], a[1] - 1e3]), W = S.lin(0xe9ebe9), m = Math.max(1, Math.round(F.L / 1.6)), y = (s) => ya + (yb - ya) * s / F.L; if (F.L < 0.05) return;
+export function tubi(S, a, b, ya, yb, h = 1.05, urto = 1, tinta = 0xe9ebe9) {
+  const F = asse(S, a, b, [a[0], a[1] - 1e3]), W = S.lin(tinta), m = Math.max(1, Math.round(F.L / 1.6)), y = (s) => ya + (yb - ya) * s / F.L; if (F.L < 0.05) return;
   for (let k = 0; k <= m; k++) { const s = F.L * k / m; F.box(s - 0.025, s + 0.025, -0.025, 0.025, y(s) - 0.05, y(s) + h, W, { d: 1 }); }
   for (const q of [0.4, 0.7, 0.97]) { const u = q * h, P = (s, t, e) => F.P(s, t, y(s) + u + e); for (const t of [-0.022, 0.022]) S.quad(P(0, t, 0), P(F.L, t, 0), P(F.L, t, 0.045), P(0, t, 0.045), W); S.quad(P(0, -0.022, 0.045), P(F.L, -0.022, 0.045), P(F.L, 0.022, 0.045), P(0, 0.022, 0.045), W); }
   if (urto) S.coll.push({ seg: [...a, ...b], y: Math.min(ya, yb) - 0.4, h: h + 0.4, ya: ya + h, yb: yb + h, hw: 0.08 });
@@ -53,7 +53,7 @@ export function muriSalto(S) {
       for (const t of [-H, H]) S.quad(Q(0, t, ag - 0.6), Q(F.L, t, bg - 0.6), Q(F.L, t, bt + k), Q(0, t, at + k), c); S.trama(TR.cemento);
       const T = sc(c, 1.18), h = H + 0.05; S.quad(Q(0, -h, at + k + 0.08), Q(F.L, -h, bt + k + 0.08), Q(F.L, h, bt + k + 0.08), Q(0, h, at + k + 0.08), T); for (const t of [-h, h]) S.quad(Q(0, t, at + k), Q(F.L, t, bt + k), Q(F.L, t, bt + k + 0.08), Q(0, t, at + k + 0.08), T); S.trama(0);
       S.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ag, bg) - 0.5, h: Math.max(at, bt) - Math.min(ag, bg) + 0.5 + k, ya: at + k, yb: bt + k, hw: H });
-      if (su === 'tubi') tubi(S, [ax, az], [bx, bz], at + 0.2, bt + 0.2, hs); if (su === 'rete') rete(S, [ax, az], [bx, bz], at + 0.2, bt + 0.2, hs);
+      if (su === 'tubi') tubi(S, [ax, az], [bx, bz], at + 0.2, bt + 0.2, hs); if (su === 'ferro') tubi(S, [ax, az], [bx, bz], at + 0.2, bt + 0.2, hs, 1, 0x4a5052); if (su === 'rete') rete(S, [ax, az], [bx, bz], at + 0.2, bt + 0.2, hs);
     }
   }
   // scale: gradini sopra la rampa del terreno, fianchi pieni, ringhiere
