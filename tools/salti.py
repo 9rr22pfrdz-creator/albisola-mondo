@@ -1,5 +1,5 @@
 """Terrazzamenti con muri verticali veri (gt87). Il terreno del gioco ha maglie di 2,5 m: un piazzale rialzato diventava una scarpata storta. Qui un'area prende la sua quota e lungo il
-bordo il terreno si taglia di netto: le celle attraversate dal muro finiscono in d.sa con le quote dei due lati (js/salti.js le disegna e le fa calpestare).
+bordo il terreno si taglia di netto: le celle attraversate dal muro finiscono in d.tz con le quote dei due lati (js/salti.js le disegna e le fa calpestare).
     python3 tools/salti.py            alza (rilanciabile: riparte sempre dai dati di prima, tools/rilievo/salti_prima.json)
     python3 tools/salti.py --togli    rimette tutto com'era
 Va prima di piante.py e muri.py. TERRAZZE: area; y(x, z) quota sopra; lo(x, z) quota ai piedi del muro; bassi = fasce ai piedi da non far sbordare sopra lo(); muri = [linea, stile, sopra,
@@ -66,7 +66,7 @@ def main():
         for q, y in v['h'].items(): t['h'][int(q)] = y
         for b in t['b']:
             if b['id'] in v['b']: b.update(v['b'][b['id']])
-        t.pop('sa', 0)
+        t.pop('tz', 0)
     pr = {}; n = 0
     if '--togli' not in sys.argv:
         for T in TERRAZZE:
@@ -87,7 +87,7 @@ def main():
                             if k >= 0: y = round(R[k][1](x, z) * 20); dentro[q] = k
                             elif any(b.contains(p) for b in bassi) and h[q] > T['lo'](x, z) * 20: y = round(T['lo'](x, z) * 20)
                             if y is not None and y != h[q]: v['h'].setdefault(str(q), h[q]); h[q] = y; n += 1
-                    sa = t.setdefault('sa', dict(r=[], c={}, m=[], g=[])); base = len(sa['r'])
+                    sa = t.setdefault('tz', dict(r=[], c={}, m=[], g=[])); base = len(sa['r'])
                     for g, _, s in R: sa['r'].append([round(e, 3) for p in g.exterior.coords[:-1] for e in p])
                     for r in range(80):
                         for c in range(80):
@@ -126,7 +126,7 @@ def main():
                         q = b['r']; c = Polygon(list(zip(q[::2], q[1::2]))).buffer(0)
                         if not A.contains(c.centroid) or c.intersection(A).area < .9 * c.area: continue
                         v['b'][b['id']] = dict(y0=b['y0'], y1=b['y1'], rv=list(b['rv'])); u = round(T['y'](c.centroid.x, c.centroid.y) - b['y0'], 2); b['y0'] = round(b['y0'] + u, 2); b['y1'] = round(b['y1'] + u, 2); b['rv'] = [round(e + u, 2) if q % 5 == 1 else e for q, e in enumerate(b['rv'])]
-        print('terrazzamenti', len(TERRAZZE), 'punti', n, 'celle tagliate', sum(len(t.get('sa', {}).get('c', {})) for t in D.values()), 'palazzi alzati', sum(len(v['b']) for v in pr.values()))
+        print('terrazzamenti', len(TERRAZZE), 'punti', n, 'celle tagliate', sum(len(t.get('tz', {}).get('c', {})) for t in D.values()), 'palazzi alzati', sum(len(v['b']) for v in pr.values()))
     for (i, j), t in D.items(): json.dump(t, open(f_(i, j), 'w'), separators=(',', ':'), ensure_ascii=False)
     json.dump(pr, open(PRIMA, 'w'), separators=(',', ':'))
 if __name__ == '__main__': main()

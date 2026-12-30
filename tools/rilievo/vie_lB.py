@@ -277,8 +277,7 @@ def ALTRO(V):
            ('sbarra', 1.0, dietro('s', 383.8, 388.8, .2)), ('guardrail', .7, dietro('s', 393, 562, .35)), ('cemento', .35, dietro('s', 393, 562, .8)), ('ringhiera', 1.0, dietro('s', 393, 562, .85)), ('guardrail', .7, dietro('s', 567, 619, .35)), ('siepe', 2.5, dietro('s', 575, 618.6, 1.0)),
            ('cancello', 2.3, dietro('s', 619.4, 623, .6)), ('guardrail', .7, dietro('s', 623.4, 636.6, .35)), ('ringhiera', 1.0, dietro('s', 638, 655.4, .15)), ('siepe', 2.6, dietro('s', 638, 655, .7)), ('muretto', 1.0, [*dietro('s', 657, 665.6, .3), *[tuple(map(float, po.p(s, -4.3))) for s in (8, 12, 17)]]),
            ('guardrail', .7, dietro('s', 845, 1071, .35)),
-           # ponte per Grana: parapetti
-           ('muretto+ringhiera', .3, bordo(po, 18, 73, -3.55)), ('muretto+ringhiera', .3, bordo(po, 18, 73, 3.4)),
+           # ponte per Grana: i parapetti li disegna js/luoghi_luceto.js
            # lato monte
            ('muretto+siepe', 1.6, pt((97, 15.5), (107, 15.3), (117.5, 14.9))), ('muretto', .8, pt((60, 20.6), (52, 22.6), (35, 21.0), (24, 19.9))), ('muretto+ringhiera', .6, pt((164.4, 11.8), (175.6, 9.2))), ('muretto+ringhiera', .6, dietro('d', 190.4, 205, .1)),
            ('muretto+siepe', 1.5, dietro('d', 233, 252, .2)), ('muretto+siepe', 1.8, dietro('d', 257.6, 284.6, .2)), ('cancello', 2.0, pt((285, 9.6), (288.4, 9.9))), ('muretto', 2.3, pt((288.4, 9.9), (293, 8.9), (302, 8.1), (304, 4.9))),

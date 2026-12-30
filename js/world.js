@@ -974,7 +974,7 @@ export class World {
     } }
     yield; if (t.dead) return; const idx = [];
     const hole = t.ho, velo = new Set(); let fill = d.tu && d.tu.length ? yield* tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
-    if (d.sa) fill = riempi(d, fill, velo, C, n, pos, col, suv);
+    if (d.tz) fill = riempi(d, fill, velo, C, n, pos, col, suv);
     if (fill) { yield; if (t.dead) return; }
     for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if ((hole && hole.has(jj * C + ii)) || velo.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
     // le celle aperte per le gallerie si richiudono fuori dal tubo: resta aperta solo la parte sopra la carreggiata e i
@@ -995,7 +995,7 @@ export class World {
       const hu = jj > 0 ? h[q - n] : this.groundAtOr(x, z - GS, h[q]), hd = jj < C ? h[q + n] : this.groundAtOr(x, z + GS, h[q]);
       let nx_ = hl - hr, ny_ = 2 * GS, nz_ = hu - hd; const L = Math.hypot(nx_, ny_, nz_); nor[q * 3] = nx_ / L; nor[q * 3 + 1] = ny_ / L; nor[q * 3 + 2] = nz_ / L;
     } }
-    if (fill && fill.n) { const N2 = new Float32Array((n * n + fill.n) * 3); N2.set(nor); for (let q = 0; q < fill.n; q++) { const a = fill.k[q * 3], b = fill.k[q * 3 + 1], w = fill.k[q * 3 + 2]; for (let e = 0; e < 3; e++) N2[(n * n + q) * 3 + e] = nor[a * 3 + e] * (1 - w) + nor[b * 3 + e] * w; } if (d.sa) normali(fill, N2, n * n); tg.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); }
+    if (fill && fill.n) { const N2 = new Float32Array((n * n + fill.n) * 3); N2.set(nor); for (let q = 0; q < fill.n; q++) { const a = fill.k[q * 3], b = fill.k[q * 3 + 1], w = fill.k[q * 3 + 2]; for (let e = 0; e < 3; e++) N2[(n * n + q) * 3 + e] = nor[a * 3 + e] * (1 - w) + nor[b * 3 + e] * w; } if (d.tz) normali(fill, N2, n * n); tg.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); }
     else tg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     tg.computeBoundingSphere(); yield; if (t.dead) return;
     const splat = new THREE.Texture(im); splat.needsUpdate = true; splat.flipY = true; splat.colorSpace = THREE.NoColorSpace;

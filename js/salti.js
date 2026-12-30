@@ -1,19 +1,19 @@
 // Terrazzamenti (gt87): dove un piazzale rialzato finisce con un muro il terreno si taglia di netto, invece di scendere a scarpata nelle maglie da 2,5 m. I dati li scrive
-// tools/salti.py in d.sa: r = contorni delle zone, c = celle tagliate [[zona (-1 il terreno di sotto), quattro quote, triangoli], …], m = facce dei muri, g = scale.
+// tools/salti.py in d.tz: r = contorni delle zone, c = celle tagliate [[zona (-1 il terreno di sotto), quattro quote, triangoli], …], m = facce dei muri, g = scale.
 import { asse } from './luoghi_centro.js?v=gt87';
 import { TR } from './trame.js?v=gt87';
 
 const dentro = (x, z, r) => { let k = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
 const quota = (c, fi, fj) => (fi + fj <= 1 ? c[1] + (c[2] - c[1]) * fi + (c[3] - c[1]) * fj : c[4] + (c[3] - c[4]) * (1 - fi) + (c[2] - c[4]) * (1 - fj)) / 20;   // stessi triangoli della maglia
-export function tagli(d) { if (!d.sa) return null; const m = new Map(); for (const k in d.sa.c) m.set(+k, d.sa.c[k]); return { m, r: d.sa.r }; }
+export function tagli(d) { if (!d.tz) return null; const m = new Map(); for (const k in d.tz.c) m.set(+k, d.tz.c[k]); return { m, r: d.tz.r }; }
 // quota del terreno in una cella tagliata: conta la zona in cui cade il punto
 export function salto(sa, P, x, z, fi, fj) { for (const c of P) if (c[0] < 0 || c === P[P.length - 1] || dentro(x, z, sa.r[c[0]])) return quota(c, fi, fj); }
 // le celle tagliate escono dalla maglia e si aggiungono in fondo, ognuna coi triangoli dei suoi pezzi; le normali ai due lati del salto non si mescolano
 export function riempi(d, fill, velo, C, n, pos, col, suv) {
   const o = fill || { p: [], c: [], u: [], k: [], n: 0 }, GS = pos[3] - pos[0]; o.da = o.n; o.nn = []; o.vn = [];
-  for (const key in d.sa.c) {
+  for (const key in d.tz.c) {
     const cell = +key, jj = Math.floor(cell / C), ii = cell - jj * C, a = jj * n + ii, V = [a, a + 1, a + n, a + n + 1]; if (velo.has(cell)) continue; velo.add(cell);
-    for (const c of d.sa.c[key]) {
+    for (const c of d.tz.c[key]) {
       const gx = (c[2] - c[1] + c[4] - c[3]) / 40 / GS, gz = (c[3] - c[1] + c[4] - c[2]) / 40 / GS, l = Math.hypot(gx, 1, gz), N = [-gx / l, 1 / l, -gz / l], t = c[5];
       V.forEach((v, q) => { if (Math.abs(c[q + 1] / 20 - pos[v * 3 + 1]) < 0.02) o.vn.push(v, N); });
       for (let q = 0; q < t.length; q += 6) {
@@ -44,7 +44,7 @@ function rete(S, a, b, ya, yb, h) {   // paletti e fili: la rete dietro le auto
   S.coll.push({ seg: [...a, ...b], y: Math.min(ya, yb) - 0.4, h: h + 0.4, ya: ya + h, yb: yb + h, hw: 0.06 });
 }
 export function muriSalto(S) {
-  const { sa } = S.d, l = S.lin, C = { pietra: [l(0x8c8372), TR.pietra], cemento: [l(0xa9a394), TR.consumato] };
+  const sa = S.d.tz, l = S.lin, C = { pietra: [l(0x8c8372), TR.pietra], cemento: [l(0xa9a394), TR.consumato] };
   for (const [st, su, hs, p] of sa.m) {
     const [c, tr] = C[st];
     for (let q = 0; q + 7 < p.length; q += 4) {

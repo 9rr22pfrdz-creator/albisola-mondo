@@ -97,7 +97,7 @@ function passeggiata(S) {
   for (let i = 0; i + 1 < Q.length; i++) {
     S.trama(TR.lastre); S.quad(V(i, -hw, .03), V(i + 1, -hw, .03), V(i + 1, hw, .03), V(i, hw, .03), PAV); S.quad(V(i, -hw, -.3), V(i + 1, -hw, -.3), V(i + 1, -hw, .03), V(i, -hw, .03), PAV);
     const f = (j) => { const q = V(j, hw + .02); return S.ground(q[0], q[2]) - 1.2 - q[1]; }, a = V(i, hw), b = V(i + 1, hw), F = asse(S, [a[0], a[2]], [b[0], b[2]], [a[0], a[2] + 50]), y = (q) => a[1] + (b[1] - a[1]) * q / F.L;
-    S.trama(TR.consumato); S.quad(V(i, hw, f(i)), V(i + 1, hw, f(i + 1)), V(i + 1, hw, .16), V(i, hw, .16), CEM); S.trama(0); let da = 0; const T = []; for (const g of (S.d.sa && S.d.sa.g || []).map((g) => [(g.c[0] - a[0]) * F.u[0] + (g.c[1] - a[2]) * F.u[1], g.w / 2 + .1]).filter((g) => g[0] > 0 && g[0] < F.L).sort((x, z) => x[0] - z[0])) { T.push([da, g[0] - g[1]]); da = g[0] + g[1]; } T.push([da, F.L]);   // aperto dove scende una scala
+    S.trama(TR.consumato); S.quad(V(i, hw, f(i)), V(i + 1, hw, f(i + 1)), V(i + 1, hw, .16), V(i, hw, .16), CEM); S.trama(0); let da = 0; const T = []; for (const g of (S.d.tz && S.d.tz.g || []).map((g) => [(g.c[0] - a[0]) * F.u[0] + (g.c[1] - a[2]) * F.u[1], g.w / 2 + .1]).filter((g) => g[0] > 0 && g[0] < F.L).sort((x, z) => x[0] - z[0])) { T.push([da, g[0] - g[1]]); da = g[0] + g[1]; } T.push([da, F.L]);   // aperto dove scende una scala
     for (const [u, v] of T) { trave(F, y, u, v, -.26, .06, .0, .2, sc(CEM, 1.08)); parapetto(F, (q) => y(q) + .18, u + .05, v - .05, -.1, GR, BL); } S.coll.push({ seg: [a[0], a[2], b[0], b[2]], y: 0, h: Math.min(a[1], b[1]) - .2, hw: .15 });
   }
 }

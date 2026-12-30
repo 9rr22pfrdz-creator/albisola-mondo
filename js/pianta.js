@@ -34,7 +34,10 @@ const V2 = (p) => new THREE.Vector2(p[0], p[1]);
 // riempie P e A (vedi marciapiediA in js/suoli.js) e la griglia t.pvGrid per sapere quanto è alto il suolo in un punto
 export function* piantaA(t, pv, quota, P, A) {
   t.pvGrid = null; if (!pv || !pv.a) return; const { ox, oz } = t, G = new Map(), T = []; let fatti = P.length;
-  const tri = (a, b, c, m, g) => { if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0) [b, c] = [c, b]; for (const p of [a, b, c]) { P.push(p[0], quota(p[0], p[1]) + p[2], p[1]); A.push(m, g, 9); } reg(a, b, c); };
+  // (gt87) bocche dei sottopassi pedonali: dove il terreno sale di colpo sopra l'arco i pezzi di pavimentazione posati sul salto chiuderebbero il passaggio
+  const PD = (t.tunnels || []).filter((u) => u.ped).map((u) => [u.p, u.w / 2 + 1.05]);
+  const chiude = (a, b, c) => { for (const [p, hw] of PD) for (let k = 0; k + 3 < p.length; k += 3) { const dx = p[k + 3] - p[k], dz = p[k + 5] - p[k + 2], L = Math.hypot(dx, dz) || 1, x = (a[0] + b[0] + c[0]) / 3 - p[k], z = (a[1] + b[1] + c[1]) / 3 - p[k + 2], s = (x * dx + z * dz) / L; if (s < -1.5 || s > L + 1.5 || Math.abs(x * dz - z * dx) / L > hw) continue; const y = p[k + 1] + (p[k + 4] - p[k + 1]) * Math.min(1, Math.max(0, s / L)), q = [a, b, c].map((v) => quota(v[0], v[1])); if (Math.max(...q) > y + 0.4 && Math.min(...q) < y + 2.6) return true; } return false; };
+  const tri = (a, b, c, m, g) => { if (PD.length && chiude(a, b, c)) return; if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0) [b, c] = [c, b]; for (const p of [a, b, c]) { P.push(p[0], quota(p[0], p[1]) + p[2], p[1]); A.push(m, g, 9); } reg(a, b, c); };
   const reg = (a, b, c) => { const id = T.length; T.push([a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]]); const n = (v, o) => Math.floor((v - o) / PASSO); for (let i = n(Math.min(a[0], b[0], c[0]), ox); i <= n(Math.max(a[0], b[0], c[0]), ox); i++) for (let j = n(Math.min(a[1], b[1], c[1]), oz); j <= n(Math.max(a[1], b[1], c[1]), oz); j++) { const k = i * 1000 + j; G.has(k) ? G.get(k).push(id) : G.set(k, [id]); } };
   for (const [m, g, h, p] of pv.a) {
     if (P.length - fatti > 9000) { fatti = P.length; yield; }

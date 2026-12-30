@@ -3,7 +3,7 @@
 const H = 2.45, IMP = 1.5, FR = 1.02, N = 10, PIATTO = 3.2, PEN = -0.5;   // altezza, imposta dell'arco, freccia, spicchi, lunghezza del pezzo quadrato, quanto le pareti scendono
 export const ALTO = H;
 export function pedonale(tu, mine, push, E, coll) {
-  const p = tu.p, np = p.length / 3, hw = tu.w / 2 + 1, MU = [0.60, 0.57, 0.51], ZO = [0.40, 0.385, 0.35], VO = [0.66, 0.63, 0.57], PA = [0.36, 0.35, 0.33], S = [0];
+  const p = tu.p, np = p.length / 3, hw = tu.w / 2 + 1, MU = [0.60, 0.57, 0.51], ZO = [0.40, 0.385, 0.35], VO = [0.66, 0.63, 0.57], PA = [0.25, 0.235, 0.21], S = [0];
   for (let k = 1; k < np; k++) S.push(S[k - 1] + Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 2] - p[k * 3 - 1])); const tot = S[np - 1];
   const arco = Array.from({ length: N + 1 }, (_, i) => { const a = Math.PI * (1 - i / N); return [Math.cos(a) * hw, IMP + Math.sin(a) * FR]; });
   for (let k = 0; k + 1 < np; k++) {
