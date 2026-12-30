@@ -24,7 +24,7 @@ PONTI = {
     (32, 18, 62021659): dict(p=asse((-318.08, 917.51), (-395.58, 948.91), lambda s: 4.55 + .17 * math.sin(math.pi * min(1, s / 83.6)) - .12 * s / 83.6), w=12.4, mano=1, mr=[4.2, 4.2, .14], pl=[], pa=[]),
     (32, 18, 66825022): dict(p=asse((-304.5, 937.72), (-384.2, 969.87), lambda s: 6.3 + .1 * s / 86), w=5.6, mano=1, pl=[], pa=[], cm=1),
 }
-NUOVI = {(32, 18): [dict(id=66825023, hw='cycleway', w=4.4, p=P([(x, piano(x), z) for x, z in LineString(MURO[1:]).parallel_offset(2.1, 'left').coords]), pl=[], pa=[], mano=1, cm=1, sl=.2)]}
+NUOVI = {(32, 18): [dict(id=66825023, hw='cycleway', w=5.6, p=P([(x, piano(x), z) for x, z in LineString(MURO[1:]).parallel_offset(2.7, 'right').coords]), pl=[], pa=[], mano=1, cm=1, sl=.2)]}
 VIA = [((32, 18), (-299.8, 925.3), 4.2)]
 def centro(e): q = next((v for v in e if isinstance(v, list)), e); n = len(q) // 2 * 2; return sum(q[:n:2]) / (n / 2), sum(q[1:n:2]) / (n / 2)
 def main():
