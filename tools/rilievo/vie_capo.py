@@ -98,12 +98,12 @@ NODI = {3368: ('corso', 26.2, 0), 3374: ('corso', 68.8, 0), 3310: ('corso', 90.9
 TRATTI = {
  3768: ('Via Nino Bixio', [('bixio', 12, -1.75), ('bixio', 35, -1.7)]), 3769: ('Via Nino Bixio', []), 3770: ('Via Nino Bixio', [('bixio', 62, -1.0), ('bixio', 78, -1.0)]), 3871: ('Via Nino Bixio', [], dict(hw=2.6)),
  3771: ('', [('privata', 10, 0), ('privata', 43, 0)]), 3772: ('', [('traversa', 6, 0), ('traversa', 24, 0)]),
- 3655: ('Via Giuseppe Garibaldi', [('mille', 12, 6.7), ('mille', 4, 6.4)]), 3658: ('Via Giuseppe Garibaldi', [('garibaldi', 11.5, -1.2), ('garibaldi', 39, -1.3)]), 3869: ('Via Giuseppe Garibaldi', [('garibaldi', 54, -1.0), ('garibaldi', 85, -1.0)]),
+ 3655: ('Via Giuseppe Garibaldi', [(-166.3, 765.6), (-174.5, 768.7)]), 3658: ('Via Giuseppe Garibaldi', [('garibaldi', 11.5, -1.2), ('garibaldi', 39, -1.3)]), 3869: ('Via Giuseppe Garibaldi', [('garibaldi', 54, -1.0), ('garibaldi', 85, -1.0)]),
  3809: ('Via dei Sciaccarama', [('sciacc', 5, .1), ('sciacc', 24, .2)]),
  3776: ('Piazza dei Mille', [('mille', 58, 4.7), ('mille', 28, 4.7)]), 3860: ('Piazza dei Mille', [('mille', 30, -4.6), ('mille', 62, -4.6)], dict(classe=5, bandiere=128, limite=50)), 4257: ('Piazza dei Mille', [('mille', 87.5, 2.35), ('mille', 76.5, 2.45), ('mille', 72, 3.2)]),
  4269: ('Via dei Conradi', [('conradi', 8, .7), ('conradi', 15, 1.1), ('conradi', 22, 1.3)]), 4270: ('Via dei Conradi', [('conradi', 36, 1.75), ('conradi', 61, 1.75)]), 4271: ('Via dei Conradi', []),
  4158: ('Via dei Grosso', [('grosso', 5.5, -.1), ('grosso', 13, -.1)]), 4159: ('Via dei Grosso', [('grosso', 24, .7), ('grosso', 47, .7)]), 4160: ('Via dei Grosso', [('grosso', 60, -.3), ('grosso', 66, -.9), ('grosso', 84, -.9)]),
  4199: ('Via dei Seirullo', [('seirullo', 7.5, .4), ('seirullo', 13, .35), ('seirullo', 29, .1)]), 4200: ('Via dei Seirullo', []), 4205: ('Via dei Seirullo', [('seirullo', 48, 1.3), ('seirullo', 53, 2.4), ('seirullo', 70, 2.4)]),
  4206: ('Via dei Seirullo', [('terzo', -1.2, .5), ('terzo', 2.5, .1), ('terzo', 9, .05)]), 4207: ('Via dei Seirullo', [('terzo', 17, .1)]), 4328: ('Via dei Seirullo', [('seir2', 6.5, -.5), ('seir2', 21.5, -.5)]),
- 4161: ('Via dei Capello', [('c_e1', 5, .2), ('c_e1', 13.5, .2), (-37.2, 536.0)]), 4247: ('Via dei Piccone', [('c_e3', 3, 0), ('c_e3', 11.5, 0), (-18.3, 610.5)]),
+ 4161: ('Via dei Capello', [('c_e1', 5, .2), ('c_e1', 13.5, .2), (-37.2, 536.0)]), 4247: ('Via dei Piccone', [('c_e3', 3, 0), (-42, 622.4), (-12, 611.0)]),
  **{i: ('Corso Giuseppe Mazzini', [], dict(hw=3.1)) for i in range(4228, 4237)}}

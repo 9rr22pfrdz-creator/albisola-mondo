@@ -217,7 +217,7 @@ def principale(togli=False):
     S, alti, OUT, cord, quota, H = prepara(Q, case, vie); sal = alti.buffer(-.04); ps = prep(sal); Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in ([l] if not ps.intersects(l) or l.intersection(sal).length > .75 * l.length else tratti(l.difference(sal)))]; reg = Q.reg; r1 = reg.buffer(.4); tot = dict(); rp = prep(reg); ins = lambda L: [e for d in DD.values() for e in d.get(L) or [] if rp.contains(Point(e[0], e[1]))]
     PR, TR = arreda(Q, K, SP, ALTI, ins('props'), ins('trees'), vie, alti, unary_union([g for k, g in S if k[0] == 'A']).difference(unary_union(case)), [c for d in DD.values() for c in d.get('ca') or []])
     # dove c'è una riga o un'auto in sosta si passa: lì sotto è asfalto anche se il fondo di prima era prato
-    asf = unary_union([l for _, _, _, l in Q.righe] + [LineString([(x - 1.7 * math.sin(a), z - 1.7 * math.cos(a)), (x + 1.7 * math.sin(a), z + 1.7 * math.cos(a))]).buffer(.9) for x, z, a, *_ in Q.auto]).buffer(2).buffer(-1.6).difference(unary_union([alti, *case]))
+    asf = unary_union([l for _, _, _, l in Q.righe] + [LineString([(x - 1.7 * math.sin(a), z - 1.7 * math.cos(a)), (x + 1.7 * math.sin(a), z + 1.7 * math.cos(a))]).buffer(.9) for x, z, a, *_ in Q.auto]).buffer(2).buffer(-1.6).union(Q.carr.buffer(.4)).difference(unary_union([alti, *case]))   # Q.carr: le carreggiate delle vie a sezioni dritte
     for k in sorted(tocca):
         d = DD[k]; d.pop('pv', None); ox, oz = d['ox'], d['oz']; B = box(ox, oz, ox + T, oz + T); su = d.get('su') or {}; pv = dict(a=[], k=[], dec=[], sg=[], z=[], tr=[], pr=[], cars=[], wl=[]); qui = lambda x, z: ox <= x < ox + T and oz <= z < oz + T
         for m, an, h, g in OUT:
@@ -278,6 +278,7 @@ def principale(togli=False):
         for c, m in ((0, A1), (1, P1)):
             u = m.astype(np.uint8); dd = np.where(m, cv2.distanceTransform(u, cv2.DIST_L2, 5) - .5, .5 - cv2.distanceTransform(1 - u, cv2.DIST_L2, 5)) * T / N; v = np.clip(128 + dd.reshape(TPX, 4, TPX, 4).mean((1, 3)) * 127 / SDR, 0, 255).round().astype(np.uint8)
             z = cv2.dilate(gr.astype(np.uint8), np.ones((13, 13), np.uint8)).reshape(TPX, 4, TPX, 4).max((1, 3)) > 0; new[..., c] = np.where(z, v, a0[..., c])
+        z = gr.reshape(TPX, 4, TPX, 4).any((1, 3)); new[..., 2] = np.where(z & (new[..., 2] < 128), 128, new[..., 2])   # canale B a zero = porfido della vecchia rete: nella zona rilevata il porfido lo mettono i pezzi 'F'
         scrivi(k, a0, so, new); json.dump(d, open(os.path.join(D, 't', k + '.json'), 'w'), separators=(',', ':'))
         for a, b in pv.items(): tot[a] = tot.get(a, 0) + len(b)
     print('pannelli', len(Q.rett), 'riquadri', len(tocca), tot, 'byte', sum(len(json.dumps(d['pv'], separators=(',', ':'))) for d in DD.values()))
