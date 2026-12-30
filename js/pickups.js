@@ -4,9 +4,9 @@
 // fino all'asfalto). Quale riquadro ne ha uno, e quale arma, lo decide un numero legato al riquadro: sempre gli stessi posti.
 // Presi, tornano dopo un paio di minuti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt82';
-import { armMesh } from './weapons.js?v=gt82';
-import { quota, speso } from './lavori.js?v=gt82';
+import { polyPush } from './car.js?v=gt83';
+import { armMesh } from './weapons.js?v=gt83';
+import { quota, speso } from './lavori.js?v=gt83';
 
 const BACK = 150;      // secondi prima che una raccolta torni
 const SEE = 90;        // si vedono entro questa distanza

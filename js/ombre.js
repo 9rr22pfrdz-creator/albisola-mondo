@@ -5,8 +5,8 @@
 // Fra le ruote è quasi nera (gt64): è la striscia scura che nelle foto stacca ogni auto dalla strada.
 // La luce sotto la scocca (js/tunelook.js) si disegna dopo, sommata: dove è accesa l'ombra si fa più leggera e non la spegne.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt82';
-import { manda } from './risparmi.js?v=gt82';
+import { VEHICLES } from './vehicles.js?v=gt83';
+import { manda } from './risparmi.js?v=gt83';
 
 const MAX = 110, RP = 50, RT = 75;            // quante insieme; fin dove quelle in sosta e quelle in marcia
 const EX = 1.46, EZ = 1.2;                     // la macchia è un po' più grande della pianta

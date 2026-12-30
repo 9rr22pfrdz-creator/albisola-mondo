@@ -89,3 +89,23 @@ Ricalcare il mosaico di foto (gt81) dà bordi che ondeggiano, righe storte e aut
 | Portico letto come colonne staccate | Pannello del piano terra rientrato più `pilastri` nella scheda: `muri.py` ne ricava la pianta percorribile |
 | Mezzi del traffico che toccano le moto in sosta: 978 punti in tutta la zona | Posizioni a mano solo sulle vie nuove, centratura automatica sul resto: 1 punto nelle vie nuove, 155 nel resto (vie ancora ricalcate: spariranno rifacendole a sezioni) |
 | Strisce pedonali che si incrociano e sembrano un errore | Guardare l'ortofoto prima di togliere: davanti alla pizzeria sono così davvero |
+
+### Estensione a una zona intera (gt83)
+
+Divisa in 7 settori, un agente ciascuno (circa 200 mila gettoni e 35-40 minuti l'uno), un file `vie_*.py` per settore. Prima si preparano tutti i fogli delle foto (pochi minuti), dopo si controlla ogni disegno sopra la carta **prima** di posarlo. Guida per chi scrive: `GUIDA_VIE.md`; strumenti: `vie_aiuto.py` (`fronti`, `mappa`, `cose`, `controlla`).
+
+| Problema | Soluzione |
+|---|---|
+| Mezza via dritta e mezza ricalcata: è lì che si vedono le storture | Mai lasciare una via a metà: si pubblica solo quando il settore è finito |
+| Due file sulla stessa via o sullo stesso incrocio | Assi sovrapposti di 4-5 m con le stesse misure; l'angolo lo scrive uno solo dei due |
+| Ortofoto fuori posto | In questa zona vero = ortofoto + (1,2; -0,5) m; i tetti di più. Va rimisurato zona per zona |
+| Foto che accorciano le distanze del 7-17% | Si riscala col passo delle strisce pedonali (1 m) e con la larghezza sulla carta |
+| Isole e marciapiedi più stretti di 4,8 m che spariscono | La chiusura delle carreggiate li mangia: si scrivono come `isole` o `aiuole` |
+| Sabbia o prato in mezzo a una strada nuova | `pianta.py` ora mette asfalto sotto ogni carreggiata scritta |
+| Chiazze di porfido vecchio sull'asfalto | Il porfido della vecchia rete si azzera nella zona rilevata: lo mettono solo i pezzi `filo_strada` |
+| Terrazze basse sopra i portici bianche e bucate dagli alberi | Pavimento aggiunto in `js/world.js`; `pianta.py` toglie gli alberi sotto ogni tetto |
+| Traffico che gira nei cortili fra le auto in sosta | Tratti segnati come corsia di parcheggio in `vie_rete.py` |
+| Corsia troppo stretta per due sensi (3,5 m) | Guardare da che parte puntano le auto a spina: dicono il senso unico |
+| Fasce grigie di traverso che sembrano un errore | Guardare la foto prima di togliere: in piazza Papa Giulio sono lastre vere nel porfido |
+
+Traffico, in tutta la zona: da 156 punti di contatto (gt82) a 22, quasi tutti di pochi centimetri. Con le strade a sezioni il centraggio automatico basta quasi ovunque: a mano sono serviti circa 20 tratti.

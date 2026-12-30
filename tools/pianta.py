@@ -208,15 +208,17 @@ def principale(togli=False):
         elif os.path.exists(f := os.path.join(D, 't', k + '.json')) and '"pv":' in open(f).read(): fuori.append(k)
     for k in fuori: d = json.load(open(os.path.join(D, 't', k + '.json'))); d.pop('pv', None); a, su = leggi(k); scrivi(k, a, su, a); json.dump(d, open(os.path.join(D, 't', k + '.json'), 'w'), separators=(',', ':'))
     if not tocca: print('niente pannelli' if not togli else 'tolta', 'riquadri rimessi', len(fuori)); return
-    DD = {k: json.load(open(os.path.join(D, 't', k + '.json'))) for k in tocca}; case, vie = [], []
+    DD = {k: json.load(open(os.path.join(D, 't', k + '.json'))) for k in tocca}; case, vie, tetti = [], [], []
     for d in DD.values():
         for b in d['b']:
             r = b['r']; r = list(zip(r[::2], r[1::2])) if not isinstance(r[0], list) else r
+            if len(r) > 2: tetti.append(Polygon(r).buffer(0))
             if len(r) > 2 and b.get('y1', 9) - b.get('y0', 0) > 2.2: case.append(Polygon(r).buffer(0))
         for r in d['rd']: vie.append(LineString(list(zip(r[4][::2], r[4][1::2]))))
     S, alti, OUT, cord, quota, H = prepara(Q, case, vie); sal = alti.buffer(-.04); ps = prep(sal); Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in ([l] if not ps.intersects(l) or l.intersection(sal).length > .75 * l.length else tratti(l.difference(sal)))]; reg = Q.reg; r1 = reg.buffer(.4); tot = dict(); rp = prep(reg); ins = lambda L: [e for d in DD.values() for e in d.get(L) or [] if rp.contains(Point(e[0], e[1]))]
     PR, TR = arreda(Q, K, SP, ALTI, ins('props'), ins('trees'), vie, alti, unary_union([g for k, g in S if k[0] == 'A']).difference(unary_union(case)), [c for d in DD.values() for c in d.get('ca') or []])
     # dove c'è una riga o un'auto in sosta si passa: lì sotto è asfalto anche se il fondo di prima era prato
+    te = prep(unary_union(tetti).buffer(.3)); TR = [o for o in TR if not te.contains(Point(o[0], o[1]))]   # niente alberi che bucano terrazze e tettoie
     asf = unary_union([l for _, _, _, l in Q.righe] + [LineString([(x - 1.7 * math.sin(a), z - 1.7 * math.cos(a)), (x + 1.7 * math.sin(a), z + 1.7 * math.cos(a))]).buffer(.9) for x, z, a, *_ in Q.auto]).buffer(2).buffer(-1.6).union(Q.carr.buffer(.4)).difference(unary_union([alti, *case]))   # Q.carr: le carreggiate delle vie a sezioni dritte
     for k in sorted(tocca):
         d = DD[k]; d.pop('pv', None); ox, oz = d['ox'], d['oz']; B = box(ox, oz, ox + T, oz + T); su = d.get('su') or {}; pv = dict(a=[], k=[], dec=[], sg=[], z=[], tr=[], pr=[], cars=[], wl=[]); qui = lambda x, z: ox <= x < ox + T and oz <= z < oz + T

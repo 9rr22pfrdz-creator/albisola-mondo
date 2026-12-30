@@ -8,11 +8,11 @@
 // (o rasoio, o pennello), un attimo di nero, phon, si paga e l'aspetto nuovo è salvato. Uscendo prima si torna com'eri.
 // Agganci con js/interior.js (tutti facoltativi, li usa solo chi li dà): update, menuOpen, menuClosed, view, pose.
 import * as THREE from 'three';
-import { euro } from './hud.js?v=gt82';
-import { Geo } from './workshop.js?v=gt82';
-import { Room, Person, rng, pick, span, shade, plant, board, apron, vest } from './rooms.js?v=gt82';
-import { HAIR, HAIRC, BEARD, item, normLook, randomLook, withItem, withColor } from './look.js?v=gt82';
-import { Mirror } from './mirror.js?v=gt82';   // lo specchio vero, lo stesso dei negozi di vestiti
+import { euro } from './hud.js?v=gt83';
+import { Geo } from './workshop.js?v=gt83';
+import { Room, Person, rng, pick, span, shade, plant, board, apron, vest } from './rooms.js?v=gt83';
+import { HAIR, HAIRC, BEARD, item, normLook, randomLook, withItem, withColor } from './look.js?v=gt83';
+import { Mirror } from './mirror.js?v=gt83';   // lo specchio vero, lo stesso dei negozi di vestiti
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

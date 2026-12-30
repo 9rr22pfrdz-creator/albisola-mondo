@@ -1,12 +1,12 @@
 // Modelli low-poly costruiti in codice (gli alberi sono in js/alberi.js): arredo urbano, auto parcheggiate, ombrelloni, auto del giocatore.
-import { Uniti, fondi } from './uniti.js?v=gt82';
+import { Uniti, fondi } from './uniti.js?v=gt83';
 import * as THREE from 'three';
-import { fontiProps } from './fonti.js?v=gt82';
-import { arredoProps } from './arredo.js?v=gt82';
-import { cabinMesh, HERO_P } from './cabin.js?v=gt82';
-import { DN, LAMPS } from './daynight.js?v=gt82';
-import { aspetto } from './tinte.js?v=gt82';
-import { proiettore } from './proietta.js?v=gt82';
+import { fontiProps } from './fonti.js?v=gt83';
+import { arredoProps } from './arredo.js?v=gt83';
+import { cabinMesh, HERO_P } from './cabin.js?v=gt83';
+import { DN, LAMPS } from './daynight.js?v=gt83';
+import { aspetto } from './tinte.js?v=gt83';
+import { proiettore } from './proietta.js?v=gt83';
 
 const lin = (hex) => new THREE.Color(hex);   // THREE.Color porta già i colori in lineare: niente seconda conversione (fino a gt55 usciva tutto più scuro, i verdi quasi neri)
 // unisce geometrie colorandole (vertex color); ognuna: [geometry, hex]
