@@ -89,3 +89,22 @@ def completa(Q, zona, strade, case, auto, caso):
     Q.reg = unary_union([reg0, *(g.difference(reg0) for g in nuovo), *(l.buffer(w, cap_style='flat').difference(reg0) for _, _, w, l in T if w < 1.7)]); nz = prep(Q.reg.difference(reg0))
     Q.auto += [[a[0], a[1], a[2], a[3], a[4] if len(a) > 4 else 0] for a in auto if nz.contains(Point(a[:2])) and not mar.contains(Point(a[:2]))]
     return fatti
+
+def cortili(Q, zona, strade, case, duro, occupati, caso):
+    """I cortili fra i palazzi, che dalla strada non si vedono: dove il suolo e' tutto cemento, alberi in aiuola, fioriere e qualche panchina, lontani dai muri, dai passaggi e dalle auto ferme.
+    duro(x, z): il suolo di prima e' asfalto o cemento; occupati [(x, z)] alberi, arredi e auto che ci sono gia'. Torna quanti ne ha messi"""
+    casa = unary_union(case); V = zona.difference(Q.reg).difference(casa).buffer(-2.5); fuori = prep(V); assi = unary_union([l for _, _, _, l in strade]); vic = lambda x, z, L, r: any(abs(a - x) < r and abs(b - z) < r and math.hypot(a - x, b - z) < r for a, b in L); messi, nuovo = [], []
+    x0, z0, x1, z1 = zona.bounds; muri = unary_union([c.boundary for c in case])
+    for x in np.arange(x0, x1, 1.7):
+        for z in np.arange(z0, z1, 1.7):
+            p = Point(x, z)
+            if not fuori.contains(p) or not duro(x, z) or vic(x, z, messi, 8.5) or vic(x, z, occupati, 3.6) or p.distance(assi) < 4.6: continue
+            d = p.distance(muri)
+            if d > 16: continue   # piazzali grandi: non sono cortili
+            messi.append((x, z)); h = caso('cortile', round(x), round(z)); c = min(case, key=lambda c: c.distance(p)); r = np.array(c.exterior.coords); e = np.diff(r, axis=0); e = e[np.argmax(np.hypot(*e.T))]; u = e / np.hypot(*e); n = np.array([-u[1], u[0]]); P = np.array([x, z])
+            if h < .72:
+                a = 1.0 if h < .4 else 2.0; g = Polygon([P + u * a + n * .9, P - u * a + n * .9, P - u * a - n * .9, P + u * a - n * .9]); Q.p.setdefault(('A', 20 if a > 1.5 else 12, 14), []).append(g); nuovo.append(g.buffer(.3, join_style='mitre'))
+                for s in ((0,) if a < 1.5 else (-1.1, 1.1)): Q.og.append(['albero', *(P + u * s), 0, {'h': 4.5 + 3 * caso(h, s), 'sp': ('pero', 'latifoglia', 'leccio', 'oleandro')[int(caso(h, s, 's') * 4)]}])
+                if a > 1.5: Q.og.append(['panchina', *(P + n * 1.7), math.atan2(*n), {}])
+            else: Q.og.append(['fioriera' if h < .88 else 'vaso', *P, math.atan2(*n), {}])
+    Q.reg = unary_union([Q.reg, *nuovo]); return len(messi)

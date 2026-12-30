@@ -24,7 +24,7 @@ import glob, hashlib, json, lzma, math, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rilievo'))
 import campo as rilievo, giunte
 from arredi import arreda
-from vie import completa
+from vie import completa, cortili
 import cv2, numpy as np, shapely
 from PIL import Image, PngImagePlugin
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
@@ -182,13 +182,17 @@ def principale(togli=False):
     Q = carica(); fuori = []; tocca = set()
     if not togli:   # le vie della zona che nessuno ha percorso
         for z in json.load(open(os.path.join(ROOT, 'tools', 'rilievo', 'zona.json')))['zone']:
-            z = Polygon(z); st, ca, au = [], [], []
+            z = Polygon(z); st, ca, au, oc, PNG = [], [], [], [], {}
             for i, j, *_ in META['tiles']:
                 if not z.buffer(30).intersects(box(X0 + i * T, Z0 + j * T, X0 + (i + 1) * T, Z0 + (j + 1) * T)): continue
-                d = json.load(open(os.path.join(D, 't', f'{i}_{j}.json'))); au += (d.get('cars') or []) + ((d.get('su') or {}).get('cars') or [])
+                d = json.load(open(os.path.join(D, 't', f'{i}_{j}.json'))); au += (d.get('cars') or []) + ((d.get('su') or {}).get('cars') or []); oc += [e[:2] for e in (d.get('trees') or []) + (d.get('props') or [])]; PNG[i, j] = leggi(f'{i}_{j}')[0]
                 st += [(r[0], r[1], r[2], LineString(list(zip(r[4][::2], r[4][1::2])))) for r in d['rd'] if len(r[4]) > 3]
                 ca += [Polygon(list(zip(b['r'][::2], b['r'][1::2]))).buffer(0) for b in d['b'] if len(b['r']) > 4 and b.get('y1', 9) - b.get('y0', 0) > 2.2]
-            print('vie completate', round(completa(Q, z, st, ca, au, caso)), 'm')
+            def duro(x, z_):
+                i, j = int((x - X0) // T), int((z_ - Z0) // T); a = PNG.get((i, j))
+                if a is None: return False
+                u, v = int((x - X0 - i * T) / T * TPX), int((z_ - Z0 - j * T) / T * TPX); return max(a[v, u][:2]) >= 128
+            print('vie completate', round(completa(Q, z, st, ca, au, caso)), 'm; cortili', cortili(Q, z, st, ca, duro, oc + [a[:2] for a in au], caso), 'pezzi')
     for i, j, *_ in META['tiles']:
         k = f'{i}_{j}'; b = box(X0 + i * T, Z0 + j * T, X0 + (i + 1) * T, Z0 + (j + 1) * T)
         if not togli and Q.reg.intersects(b.buffer(25)) and Q.reg.intersection(b).area > .5: tocca.add(k)
