@@ -38,7 +38,7 @@ export function pompa(nome) {
   return null;
 }
 // tutte le attività di un riquadro: [nome, posizione, colore, tipo] sui lati dei palazzi
-const negozi = (d) => (d.b || []).flatMap((b) => (b.ed || []).flatMap((e) => (e && e[3]) || []));
+const negozi = (d) => (d.b || []).flatMap((b) => [...(b.ed || []), ...Object.values((b.fa && b.fa.o && b.fa.o.ne) || {})].flatMap((e) => (e && e[3]) || []));   // anche i lati di prima messi da parte da tools/muri.py (gt81)
 const ascii = (s) => JSON.stringify(s).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));   // come li scrive Python
 
 function applica(prova) {

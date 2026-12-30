@@ -23,17 +23,18 @@ function shops(d, t, out) {
 const near = (L, s) => L.some((o) => o.k === s.k && o.n === s.n && Math.hypot(o.x - s.x, o.z - s.z) < 60);
 const js = (s) => `${s.n || '(senza nome)'} · ${s.k} · ${Math.round(s.x)}, ${Math.round(s.z)}`;
 
-const now = [], shut = [], gs = JSON.parse(fs.readFileSync(path.join(root, 'data/meta.json'))).gs; let doors = 0;
+const now = [], shut = [], gs = JSON.parse(fs.readFileSync(path.join(root, 'data/meta.json'))).gs; let doors = 0; const rilevati = new Set();   // palazzi coi negozi letti sulle fotografie (tools/muri.py): lì l'elenco vecchio non vale più
 for (const f of fs.readdirSync(path.join(root, 'data/t'))) if (f.endsWith('.json')) {
-  const d = JSON.parse(fs.readFileSync(path.join(root, 'data/t', f))), L = shops(d, f, []), G = d.b ? findGarages(d, gs) : []; now.push(...L); doors += G.length;
+  const d = JSON.parse(fs.readFileSync(path.join(root, 'data/t', f))); for (const b of d.b || []) if (b.fa && b.fa.o && b.fa.o.ne) rilevati.add(b.id);
+  const L = shops(d, f, []), G = d.b ? findGarages(d, gs) : []; now.push(...L); doors += G.length;
   if (L.filter((s) => GKIND[s.k]).length > G.length) shut.push(`${f}: ${L.filter((s) => GKIND[s.k]).map((s) => s.n || s.k).join(', ')} (portoni ${G.length})`);
 }
 const files = git('ls-tree', '--name-only', ref, 'data/t/').toString().split('\n').filter((f) => f.endsWith('.json')), was = [];
 // un solo processo git per tutti i riquadri
 const buf = execFileSync('git', ['cat-file', '--batch'], { cwd: root, input: files.map((f) => ref + ':' + f).join('\n') + '\n', maxBuffer: 1 << 30 });
 for (let p = 0, i = 0; i < files.length; i++) { const e = buf.indexOf(10, p), n = +buf.toString('utf8', p, e).split(' ')[2]; shops(JSON.parse(buf.toString('utf8', e + 1, e + 1 + n)), files[i], was); p = e + 2 + n; }
-const lost = was.filter((s) => !near(now, s)), bad = [];
-console.log(`negozi: ${was.length} in ${ref}, ${now.length} adesso; spariti ${lost.length}`);
+const persi = was.filter((s) => !near(now, s)), lost = persi.filter((s) => !rilevati.has(s.b) || AUTO.has(s.k)), bad = [];
+console.log(`negozi: ${was.length} in ${ref}, ${now.length} adesso; spariti ${lost.length}, sostituiti da quelli veri ${persi.length - lost.length}`);
 for (const s of lost.slice(0, 60)) console.log('  -', js(s));
 for (const k of AUTO) console.log(' ', k.padEnd(11), was.filter((s) => s.k === k).length, '→', now.filter((s) => s.k === k).length);
 const neg = JSON.parse(fs.readFileSync(path.join(root, 'data/negozi.json'))), old = JSON.parse(git('show', ref + ':data/negozi.json'));
