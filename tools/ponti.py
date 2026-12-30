@@ -47,6 +47,41 @@ NUOVI = {(32, 18): [dict(id=66825023, hw='cycleway', w=5.6, p=P([(x, piano(x), z
 PEDONALI = [dict(id=399964798, n='Sottopasso pedonale', a=(-46.75, 254.45), b=(-23.1, 361.35), w=.8, q=[(0, 5.7), (3.2, 5.66), (32, 3.4), (58, 2.4), (66, 2.4), (106, 3.72), (109.5, 3.72)])]
 GALLERIE = {61985450: 4}   # portali: stile di js/autostrada.js (4 = pietra coi merli), la galleria verso Celle
 VIA = [((32, 18), (-299.8, 925.3), 4.2)]
+# ---- Luceto (gt87): ponte grande sul Sansobbia, ponte strallato per Grana, prato e scalinata della chiesa (js/luoghi_luceto.js)
+_pt = lambda c: [round(v, 2) for x, y, z in c for v in (x, y, z)]
+def _lungo(a, b, q, n=20):   # q = [(s, y), ...] lungo un asse dritto; un vertice ogni L/n e in ogni punto di q
+    L = math.hypot(b[0] - a[0], b[1] - a[1]); S = sorted({*(round(L * k / n, 2) for k in range(n + 1)), *(s for s, y in q if 0 <= s <= L)})
+    def y(s):
+        for (s0, y0), (s1, y1) in zip(q, q[1:]):
+            if s <= s1: return y0 + (y1 - y0) * max(0, s - s0) / (s1 - s0)
+        return q[-1][1]
+    return _pt([(a[0] + (b[0] - a[0]) * s / L, y(s), a[1] + (b[1] - a[1]) * s / L) for s in S])
+# prato in pendenza fra il muretto della strada e il sagrato, e aiuola a ponente della scalinata (quote dei muri nella carta regionale)
+_MU = LineString([(-1141, -915.5), (-1148.4, -918.9), (-1157.6, -922.1), (-1174, -927.2), (-1184, -930.3)])
+def _prato(x, z): return 14.8 + 1.65 * min(1, _MU.distance(Point(x, z)) / 9)
+def _aiuola(x, z): return 14.35 + 2.0 * min(1, max(0, (-(x + 1137.4) * .937 + (z + 905.9) * .348) / 11))
+RIALZI += [
+    dict(area=[(-1140.5, -912), (-1142, -914.6), (-1148.4, -918.1), (-1157.6, -921.3), (-1174, -926.4), (-1181, -928.4), (-1181.5, -911), (-1177, -909), (-1172, -910.8), (-1158, -905.4), (-1152, -905)], y=_prato, scarpa=.45, muri=[], fuori=[], sotto=1),
+    dict(area=[(-1139.5, -905), (-1149, -901.5), (-1152, -900), (-1149, -891), (-1145, -891.5), (-1141, -893.5), (-1139, -897)], y=_aiuola, scarpa=.7, muri=[], fuori=[], sotto=1),
+]
+def _imbocco(x, z): return 19.72 + (((x + 1573) * .295 + (z + 1004.4) * .955)) * .095   # salita verso il ponte per Grana: 18,6 a z -1016, 19,3 a z -1009 (carta)
+RIALZI.append(dict(area=[(-1583.2, -1015.8), (-1571.6, -1019.4), (-1567.9, -1007.2), (-1579.4, -1003.6)], y=_imbocco, scarpa=.55, muri=[], fuori=[]))
+def _fascia(a, b, s0, s1, w, y):   # rettangolo lungo un asse, per ABBASSA
+    L = math.hypot(b[0] - a[0], b[1] - a[1]); u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); return dict(area=[(a[0] + u[0] * s - u[1] * o, a[1] + u[1] * s + u[0] * o) for s, o in ((s0, -w), (s1, -w), (s1, w), (s0, w))], y=y)
+_G = ((-1575.15, -1011.4), (-1554.52, -944.68))   # asse del ponte per Grana (carta regionale), lungo 69,8
+ABBASSA += [_fascia(*_G, 52, 64.5, 4.6, 19.95), _fascia(*_G, 64.5, 67.6, 4.6, 20.3)]   # la sponda di la' e' piu' alta dell'impalcato: spuntava dalla carreggiata
+_PE = dict(p=_lungo((-771.79, -377.88), (-881.09, -309.66), [(0, 13.05), (7.2, 13.36), (14.6, 13.44), (64.6, 13.5), (116.6, 13.5), (123.6, 13.44), (128.85, 13.2)], 24), w=10.2, mano=1, mr=[2.5, 3.7, .25], pl=[], pa=[])
+_ST = dict(p=_lungo(*_G, [(0, 19.16), (3, 19.45), (7.3, 19.77), (35, 20.05), (63.5, 20.24), (66, 20.45), (69.8, 20.95)], 16), w=6.4, mano=1, pl=[], pa=[])
+PONTI.update({(29, 12, 28306424): _PE, (30, 12, 28306424): _PE, (26, 8, 114407014): _ST, (26, 9, 114407014): _ST, (29, 10, 114407027): dict(p=[-903.28, 13.876, -667.03, -906.28, 13.848, -670.84, -909.29, 13.812, -674.64], w=7.0, pa=[])})
+NUOVI.setdefault((28, 9), []).extend([dict(id='luceto_scala', hw='steps', w=5.0, p=_pt([(-1136.9, 14.4, -908.5), (-1149.6, 16.66, -903.8), (-1151, 16.68, -903.3)]), pl=[], pa=[], mano=1, cm=1, sl=.2),
+                   dict(id='luceto_sagrato', hw='footway', w=13.4, p=_pt([(-1157.7, 16.68, -906.6), (-1151.4, 16.68, -888.2)]), pl=[], pa=[], mano=1, cm=1, sl=.2)])
+# ---- La Pace (gt87): terreno davanti al santuario e ponti disegnati da js/luoghi_pace.js
+ABBASSA += [
+           dict(area=[(-98.0, -1766.2), (-99.6, -1761.6), (-105.0, -1761.4), (-110.0, -1761.2), (-114.3, -1762.9), (-117.4, -1766.0), (-119.6, -1769.9), (-120.9, -1774.0), (-121.4, -1778.4), (-121.2, -1782.2), (-119.9, -1786.2), (-117.6, -1788.6), (-112.6, -1788.0), (-107.0, -1786.0), (-101.0, -1782.0), (-97.0, -1774.0)], y=25.5),   # gt87: piazza e portico del santuario, dove il terreno saliva fin dentro le arcate
+           dict(area=[(-82.5, -1774.6), (-80.5, -1756.0), (-71.0, -1757.0), (-65.0, -1759.5), (-66.0, -1768.0), (-71.5, -1774.6)], y=24.75),   # gt87: davanti alla facciata dipinta
+]
+PACE = {(31, 3, 299925606): 9.9, (32, 3, 299925606): 9.9, (32, 3, 114406922): 9.9, (32, 4, 114406922): 9.9, (32, 4, 114407000): 9.9,   # i tre ponti della via
+        (34, 5, 312921570): 5, (33, 4, 561821884): 3, (33, 5, 561821884): 3, (33, 9, 1487105664): 3}   # ponticello a valle, staccionate del santuario, passerella privata
 def centro(e): q = next((v for v in e if isinstance(v, list)), e); n = len(q) // 2 * 2; return sum(q[:n:2]) / (n / 2), sum(q[1:n:2]) / (n / 2)
 def main():
     pr = json.load(open(PRIMA)) if os.path.exists(PRIMA) else dict(h={}, br={}, dec={}); D = {}
@@ -71,7 +106,7 @@ def main():
                             x, z = t['ox'] + c * 2.5, t['oz'] + r * 2.5
                             if not (b[0] < x < b[2] and b[1] < z < b[3]): continue
                             p = Point(x, z); g = A.distance(p)
-                            if any(f.contains(p) for f in F) or any(m.distance(p) < 2.55 for m in M) or (K is not None and K.contains(p)): continue
+                            if any(f.contains(p) for f in F) or any(m.distance(p) < 2.55 for m in M) or (K is not None and not R.get('sotto') and K.contains(p)): continue
                             if g > 0 and any(LineString([(x, z), A.exterior.interpolate(A.exterior.project(p)).coords[0]]).buffer(.05).intersects(m) for m in M): continue   # dall'altra parte del muro
                             y = R['y'](x, z) - R['scarpa'] * g; v = round(y * 20)
                             if v > h[r * 81 + c]: pr['h'].setdefault(f'{i}_{j}', {}).setdefault(str(r * 81 + c), h[r * 81 + c]); h[r * 81 + c] = v; n += 1
@@ -85,6 +120,8 @@ def main():
                         if h[q] > v and A.contains(Point(t['ox'] + q % 81 * 2.5, t['oz'] + q // 81 * 2.5)): pr['h'].setdefault(f'{i}_{j}', {}).setdefault(str(q), h[q]); h[q] = v; n += 1
         for (i, j, k), v in PONTI.items():
             t = d(i, j); pr['br'].setdefault(f'{i}_{j}', json.loads(json.dumps(t['br']))); [b.update(v) for b in t['br'] if b['id'] == k]
+        for (i, j, k), w in PACE.items():
+            t = d(i, j); pr['br'].setdefault(f'{i}_{j}', json.loads(json.dumps(t['br']))); [b.update(w=w, mano=1, pl=[], pa=[]) for b in t['br'] if b['id'] == k]
         for (i, j, k), v in PONTI.items():   # righe a terra di prima lungo il ponte: le ridisegna js/ponti.js
             if 'p' not in v: continue
             t = d(i, j); q = v['p']; l = LineString([(q[0], q[2]), (q[-3], q[-1])]).buffer(v['w'] / 2, cap_style=2); K = [e for e in t['dec'] if not l.contains(LineString(list(zip(e[5][::2], e[5][1::2]))).centroid)]
