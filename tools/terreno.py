@@ -19,6 +19,8 @@ ZONE = [(-1700, -1900, 800, 1000)]   # le zone gia' rilevate; le altre quando si
 LUNG = 15.; TAGLIO = .002; MAX = 16.   # ritorno a zero; quanto passa attraverso un muro; oltre MAX non e' una correzione ma un'altra cosa (ponte, galleria)
 # posti da lasciare come sono: (x, z, raggio, perche')
 FERMI = [(-140, 890, 130, 'piazzale Marinetti, tools/salti.py')] + [(x, z, 15, 'passeggiata a levante, tools/salti.py') for x, z in ((172, 872), (190, 868), (210, 863), (230, 857), (250, 853), (270, 849), (290, 846), (310, 841), (330, 837), (350, 832), (370, 827), (390, 823), (410, 820), (430, 817))]
+# muri della carta la cui quota e' la testa di un muro di cinta o di una scala, non il terreno di sopra: (x, z, raggio, perche')
+FALSI = [(269, 820, 4, "cinta fra via Balbi e il cortile: le quote al suolo li' attorno sono 3-4,5 m"), (294, 809, 4, 'scala della casa sul giardino')]
 f_ = lambda i, j: os.path.join(ROOT, 'data', 't', f'{i}_{j}.json')
 def autostrada(Z):
     P = []
@@ -55,7 +57,7 @@ def muri(Z, terra=True):
             q = [(*I.mx(a[0], a[1]), a[2]) for a in r]; q = [a for k, a in enumerate(q) if not k or math.dist(a[:2], q[k - 1][:2]) > .05]
             if len(q) < 2 or not any(Z[0] < a[0] < Z[2] and Z[1] < a[1] < Z[3] for a in q): continue
             l = LineString([a[:2] for a in q])
-            if len(A.query(l, predicate='intersects')) or any(l.distance(Point(a, b)) < R for a, b, R, _ in FERMI): continue
+            if len(A.query(l, predicate='intersects')) or any(l.distance(Point(a, b)) < R for a, b, R, _ in FERMI + FALSI): continue
             L.append((q, t))
     return unisci(L)
 class Muri:   # le linee dei muri: chi vede chi

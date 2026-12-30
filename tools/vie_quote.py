@@ -45,10 +45,23 @@ class Vie:
                 k = max(2, round(l.length) + 1); d = np.linspace(0, l.length, k); p = shapely.get_coordinates(shapely.line_interpolate_point(l, d)); y = quota(p[:, 0], p[:, 1])
                 if not np.isfinite(y).all(): continue
                 m = min(12, k - 1); e = np.concatenate([2 * y[0] - y[m:0:-1], y, 2 * y[-1] - y[-2:-m - 2:-1]]); y = ndimage.gaussian_filter1d(e, 3.5)[m:m + k]
-                if prima is not None and (abs(np.diff(y)) > RIPIDA * d[1]).any():   # pendenza impossibile: una misura presa dal livello sbagliato. Si taglia la gobba (o si colma il buco), dalla parte del terreno di prima
-                    P = RIPIDA * abs(d[:, None] - d); giu, su = (y + P).min(1), (y - P).max(1); o = prima(p[:, 0], p[:, 1]); y = giu if np.nanmean(abs(giu - o)) < np.nanmean(abs(su - o)) else su
                 s.L.append(l); s.w.append(r[2]); s.q.append((d, y)); s.n.append(r[0]); s.k.append(f'{k_} {n_}')
         s.T = STRtree(s.L)
+        if prima is not None and s.L: s.spiana(prima)
+    def spiana(s, prima):
+        """Pendenze impossibili = misure prese dal livello sbagliato. Il limite vale su tutta la rete insieme, incroci compresi, se no due vie che si toccano finiscono a quote diverse (scalino).
+        giu e su sono le due superfici piu' vicine che rispettano il limite, sotto e sopra; fra le due si sta dalla parte del terreno di prima. Dove la pendenza andava bene non cambia niente."""
+        ini = np.r_[0, np.cumsum([len(d) for d, _ in s.q])]; Y = np.concatenate([y for _, y in s.q]); XZ = np.concatenate([shapely.get_coordinates(shapely.line_interpolate_point(l, d)) for l, (d, _) in zip(s.L, s.q)])
+        a = np.concatenate([np.arange(i, j - 1) for i, j in zip(ini, ini[1:])]); b = a + 1; D = np.hypot(*(XZ[a] - XZ[b]).T); capi = np.unique(np.r_[ini[:-1], ini[1:] - 1]); via = np.repeat(np.arange(len(s.L)), np.diff(ini)); T_ = STRtree(shapely.points(XZ)); u, v = T_.query(shapely.points(XZ[capi]), predicate='dwithin', distance=.8); u = capi[u]; k = via[u] != via[v]; u, v = u[k], v[k]
+        a, b, D = np.r_[a, u], np.r_[b, v], np.r_[D, np.hypot(*(XZ[u] - XZ[v]).T)] * RIPIDA
+        def busta(y, op, g):
+            y = y.copy()
+            for _ in range(400):
+                p = y.copy(); op.at(y, a, p[b] + g * D); op.at(y, b, p[a] + g * D)
+                if abs(y - p).max() < .005: break
+            return y
+        giu, su = busta(Y, np.minimum, 1), busta(Y, np.maximum, -1); o = prima(XZ[:, 0], XZ[:, 1]); o = np.where(np.isfinite(o), o, Y); o = (busta(o, np.minimum, 1) + busta(o, np.maximum, -1)) / 2; y = np.minimum(su, np.maximum(giu, o))
+        s.q = [(d, y[i:j]) for (d, _), i, j in zip(s.q, ini, ini[1:])]
     def piano(s, x, z, R=9., sopra=None, sotto=None):   # (quota della via piu' vicina, quanto se ne sta fuori) o None
         p = Point(x, z); C = []
         for k in s.T.query(p, predicate='dwithin', distance=R + 3.5):
