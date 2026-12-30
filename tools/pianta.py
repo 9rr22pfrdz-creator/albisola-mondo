@@ -22,7 +22,7 @@ no {sw dec zeb sg wl: indici, trees props cars: [x, z]} da non disegnare, tr, pr
 """
 import glob, hashlib, json, lzma, math, os, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rilievo'))
-import campo as rilievo, giunte
+import campo as rilievo, giunte, vie_capo, vie_dritte
 from arredi import arreda
 from vie import completa, cortili
 import cv2, numpy as np, shapely
@@ -37,7 +37,7 @@ K = {k: 60 + i for i, k in enumerate(['cilindro', 'cilindro2', 'alto', 'ghisa', 
 K.update(lampione=60, panchina=1, cestino=2, stop=3, precedenza=4, strisce=5, divieto=6, parcheggio=7, senso_unico=8, divieto_sosta=9, fermata=11, semaforo=12, rastrelliera=16, parchimetro=21, cassonetti=27, tricolore=29, palina=59, panca=88)
 SP = dict(latifoglia=0, pino=1, palma=2, cipresso=3, leccio=4, arbusto=5, olivo=6, oleandro=7, platano=8, pero=9, cedro=10, magnolia=11); ALTI = [8.4, 11, 9.6, 11, 7.6, 1.5, 4.8, 2.7, 14, 7.9, 14, 9.5]
 SIMB = {'freccia': ('FRE', 128, 256), 'freccia_destra': ('FRC', 192, 256), 'freccia_sinistra': ('FRC-', 192, 256), 'freccia_dritta_destra': ('FRM', 192, 256), 'freccia_dritta_sinistra': ('FRM-', 192, 256), 'pedone': ('PED', 160, 256), 'disabili': ('DIS', 224, 256)}   # simbolo, larghezza e altezza nel foglio di js/suoli.js
-MURI = {'muretto': 0, 'ringhiera': 1, 'siepe': 2, 'muretto+ringhiera': 3, 'muretto+siepe': 4}
+MURI = vie_dritte.MURI
 CARCOL = [0xe8e8e8, 0x2a2c30, 0x9a9da1, 0xc4c8cc, 0x3a6aa0, 0xb02a2a, 0xf4f4ee, 0x6d7d55, 0xd8c49a, 0x4a86c0, 0xb4b4b4, 0x7a3a3a, 0xf0f0f0, 0xdedede, 0x8e9296, 0xf2f2f2, 0x4c4f54, 0x3a3d42]
 def caso(*k): return int.from_bytes(hashlib.md5('|'.join(map(str, k)).encode()).digest()[:6], 'big') / 2 ** 48
 
@@ -124,6 +124,8 @@ def carica():
     # le righe si fermano mezzo metro prima delle strisce pedonali che attraversano (non quelle di arresto, che ci corrono accanto)
     zz = unary_union([Polygon(z[:4]).convex_hull for z in Q.zeb if len(z) > 3]) if Q.zeb else None
     if zz is not None: zb = zz.buffer(.3); pz = prep(zz); Q.righe = [(c, w, tr, q) for c, w, tr, l in Q.righe for q in (tratti(l.difference(zb)) if pz.intersects(l) and l.intersection(zz).length > .6 else [l])]
+    # (gt82) le vie a sezioni dritte prendono il posto del ricalco nel loro pezzo di strada
+    D, *_ = vie_dritte.applica(Q, vie_capo.VIE, vie_capo.ALTRO); Q.no = [g.difference(D) for g in Q.no]
     Q.reg = unary_union(Q.rett).difference(unary_union(Q.no)) if Q.rett else Polygon(); return Q
 
 def prepara(Q, case, vie):
