@@ -1,35 +1,35 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt81';
-import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt81';
-import { buildScale } from './scale.js?v=gt81';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt82';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt82';
+import { buildScale } from './scale.js?v=gt82';
 import * as THREE from 'three';
-import { solidaA } from './solida.js?v=gt81';
-import { gemella, viaGemella } from './uniti.js?v=gt81';
-import { Sosta } from './sosta.js?v=gt81';
-import { propGeos, umbrellaGeos } from './models.js?v=gt81';
-import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt81';
-import { VEHICLES, RARE, vehHi, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt81';
-import { autoDi } from './auto.js?v=gt81';
-import { tintaIstanza } from './tinte.js?v=gt81';
-import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt81';
-import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt81';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt81';
-import { garageRoom } from './workshop.js?v=gt81';
-import { pendenza } from './ombre.js?v=gt81';
-import { campione } from './provini.js?v=gt81';
-import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt81';
-import { Lontano } from './lontano.js?v=gt81';
-import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt81';
-import { buildCaselli } from './caselli.js?v=gt81';
-import { matMuri, TR as TRAMA } from './trame.js?v=gt81';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt81';
-import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt81';
-import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt81';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt81';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt81';
+import { solidaA } from './solida.js?v=gt82';
+import { gemella, viaGemella } from './uniti.js?v=gt82';
+import { Sosta } from './sosta.js?v=gt82';
+import { propGeos, umbrellaGeos } from './models.js?v=gt82';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt82';
+import { VEHICLES, RARE, vehHi, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt82';
+import { autoDi } from './auto.js?v=gt82';
+import { tintaIstanza } from './tinte.js?v=gt82';
+import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt82';
+import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt82';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt82';
+import { garageRoom } from './workshop.js?v=gt82';
+import { pendenza } from './ombre.js?v=gt82';
+import { campione } from './provini.js?v=gt82';
+import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt82';
+import { Lontano } from './lontano.js?v=gt82';
+import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt82';
+import { buildCaselli } from './caselli.js?v=gt82';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt82';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt82';
+import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt82';
+import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt82';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt82';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt82';
 
-const V = 'gt81';
+const V = 'gt82';
 const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -1322,7 +1322,9 @@ export class World {
       for (const c of FC.corpi || []) this.fac.registra(t, { ...FC, sd: c.sd, y1: c.y1, lati: [c.l] });
       // yr = colmo del tetto: chi arriva a piedi da monte, col terreno alto come la gronda, si ferma contro la falda
       let yr = b.y1; for (let q = 1; q < b.rv.length; q += 5) if (b.rv[q] > yr) yr = b.rv[q];
-      t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0, yr, ed: senza ? null : b, par: ytop - b.y1 });   // ed, par: tetto vero e parapetto, per chi ci sale (js/parkour.js, gt60)
+      const PO = b.fa && b.fa.P;   // (gt82) portico vero: al piano terra il muro sta dietro ai pilastri, sopra c'è tutto il palazzo
+      if (PO) { const giro = (r, y0, y1) => { const X = r.filter((v, i) => i % 2 < 1), Z = r.filter((v, i) => i % 2); t.coll.push({ r, bb: [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], y0, y1, yr: y1 }); }; giro(PO.r, b.y0, b.y1); for (const p of PO.p) giro(p, b.y0, b.y0 + PO.h); }
+      t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: PO ? b.y0 + PO.h : b.y0, yr, ed: senza ? null : b, par: ytop - b.y1, ...(PO ? { lin: true } : {}) });   // ed, par: tetto vero e parapetto, per chi ci sale (js/parkour.js, gt60)
       if (b.lf && !pz) {   // corpo sospeso sopra un passaggio (portico carrabile): soffitto visto da sotto
         const ctr = []; for (let q = 0; q < n; q++) ctr.push(new THREE.Vector2(r[q * 2], r[q * 2 + 1]));
         for (const [a, bq, c] of THREE.ShapeUtils.triangulateShape(ctr, [])) for (const v of [a, bq, c]) SP.push(ctr[v].x, b.y0 - 0.4, ctr[v].y);

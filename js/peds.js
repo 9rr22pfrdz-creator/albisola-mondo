@@ -10,12 +10,12 @@
 // I corpi li disegna js/gente.js: una mesh sola per tutta la folla, con ossa e mosse vere. Finché i suoi file non arrivano (o se non
 // arrivano) restano quelli a blocchi, in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { quota, speso } from './lavori.js?v=gt81';
-import { makeHero } from './foot.js?v=gt81';
-import { polyPush } from './car.js?v=gt81';
-import { GENTE, genteReady, Folla, Anima, lookPed, lookOutfit, placeScale } from './gente.js?v=gt81';
-import { manda } from './risparmi.js?v=gt81';
-import { Passi, PAV, BORDO, STR, ASF, CARR, TERRA, PRATO, SAB, VIET, CHIUSO, MURO, STRETTO } from './passi.js?v=gt81';
+import { quota, speso } from './lavori.js?v=gt82';
+import { makeHero } from './foot.js?v=gt82';
+import { polyPush } from './car.js?v=gt82';
+import { GENTE, genteReady, Folla, Anima, lookPed, lookOutfit, placeScale } from './gente.js?v=gt82';
+import { manda } from './risparmi.js?v=gt82';
+import { Passi, PAV, BORDO, STR, ASF, CARR, TERRA, PRATO, SAB, VIET, CHIUSO, MURO, STRETTO } from './passi.js?v=gt82';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];

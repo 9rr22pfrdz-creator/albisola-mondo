@@ -14,8 +14,8 @@
 //   j: [sbalzo dei piani alti sul terreno, di quanto si allunga o si accorcia ai due capi per incontrare il lato vicino, 1 se lì si vede il fianco (due volte), piano da cui comincia] } } }
 // misure in centimetri, tinte come interi, -1 = nessuna
 import * as THREE from 'three';
-import { GLSL as FGLSL, U as FU } from './facciate.js?v=gt81';
-import { planMuri } from './signs.js?v=gt81';
+import { GLSL as FGLSL, U as FU } from './facciate.js?v=gt82';
+import { planMuri } from './signs.js?v=gt82';
 
 const LETTERE = '.fFpPvVbslgcaAod', CV = 9, AP = [   // per lettera: davanzale e architrave (metri dal pavimento, per un piano di 3,05), profondità del vano, prima casella dell'atlante
   [0, 0, 0, 0], [1.08, 2.48, 0.2, 0], [0.18, 2.5, 0.2, 4], [1.08, 2.48, 0.2, 0], [0.18, 2.5, 0.2, 4], [1.08, 2.48, 0.17, 0], [0.18, 2.55, 0.17, 4], [1.5, 2.35, 0.17, 23],
@@ -288,7 +288,10 @@ export class Muri {
     }
     if (M.f) for (let f = 0; f < nu; f++) if (f * fh < tetto) this.listello(FQ(f * fh), f * fh > yj - 0.1 ? -e0 - 0.05 : -0.05, f * fh > yj - 0.1 ? L + e1 + 0.05 : L + 0.05, f * fh - 0.13, f * fh + 0.13, 0.05, M.f, T0);
     for (const x of M.extra) if (x[0] === 'spalla') { const s = x[3] / 100, y = (x[1] - 1) * fh; if (y < su) this.listello(FQ(y), s - 0.09, s + 0.09, y, Math.min(su, x[2] * fh), x[4] / 100, x[5] < 0 ? m[0] : x[5], T0); }   // muro che chiude di fianco i balconi
-    else if (x[0] === 'luce') { const y = quota(Q, piede, x[1]), s = x[2] / 100, w = x[3] / 200, h = x[4] / 100, Fq = FQ(y), t = (x[5] ?? -1) < 0 ? 0xe4e1d8 : x[5]; this.listello(Fq, s - w - 0.06, s + w + 0.06, y - 0.06, y + h + 0.05, 0.05, t, T0); this.listello(Fq, s - w, s + w, y, y + h, 0.06, 0x5b6b76, T0, x[6] ? 2 : 1); if (!x[6] && w > 0.45) this.listello(Fq, s - 0.025, s + 0.025, y, y + h, 0.075, t, T0); }   // finestrella della scala, a mezzo piano
+    else if (x[0] === 'pilastri') {   // portico vero: pilastri quadrati, quattro facce, dietro al filo del muro
+      const s = x[2] / 100, w = x[3] / 200, z = quota(Q, piede, x[1]) + 0.02, T = { B: base(false, 0), C: [0, 0, 0, 0], D: [0, 0, seme + 1024 * x[5], 0], k: [...cw, ...cl(x[4]), ...cw, ...cn] }, P = (a, t) => [F.xa + F.ux * a + F.ox * t, F.za + F.uz * a + F.oz * t], u = [F.ux, F.uz], o = [F.ox, F.oz], g = (v) => [-v[0], -v[1]];
+      for (const [[px, pz], [a, b], [c, d]] of [[P(s - w, 0), u, o], [P(s + w, -2 * w), g(u), g(o)], [P(s + w, 0), g(o), u], [P(s - w, -2 * w), o, g(u)]]) this.pezzo({ ...F, xa: px, za: pz, ux: a, uz: b, ox: c, oz: d }, 0, 2 * w, y0, z, [], [], w, 0, T);
+    } else if (x[0] === 'luce') { const y = quota(Q, piede, x[1]), s = x[2] / 100, w = x[3] / 200, h = x[4] / 100, Fq = FQ(y), t = (x[5] ?? -1) < 0 ? 0xe4e1d8 : x[5]; this.listello(Fq, s - w - 0.06, s + w + 0.06, y - 0.06, y + h + 0.05, 0.05, t, T0); this.listello(Fq, s - w, s + w, y, y + h, 0.06, 0x5b6b76, T0, x[6] ? 2 : 1); if (!x[6] && w > 0.45) this.listello(Fq, s - 0.025, s + 0.025, y, y + h, 0.075, t, T0); }   // finestrella della scala, a mezzo piano
     else if (x[0] === 'pali') { const y = (x[1] - 1) * fh + 0.1, z = Math.min(tetto, x[2] * fh), a = x[3] / 100, b = x[4] / 100, n = Math.max(1, Math.round((b - a) / (x[6] / 100))), FP = { ...FQ(y) }; FP.xa += F.ox * (x[5] / 100 - 0.05); FP.za += F.oz * (x[5] / 100 - 0.05); for (let i = 0; i <= n && z > y; i++) { const s = a + (b - a) * i / n; this.listello(FP, s - 0.04, s + 0.04, y, z, 0.08, x[7] < 0 ? 0xe9e8e2 : x[7], T0); } }   // montanti sul filo dei balconi
     else if (x[0] === 'veranda') for (let f = x[1]; f <= x[2] && f * fh <= tetto + 0.3; f++) {   // balcone chiuso a vetri: specchio scuro e telaio
       const a = x[3] / 100, b = x[4] / 100, D = x[5] / 100, y = (f - 1) * fh + 0.19, z = Math.min(tetto, f * fh - 0.02), t = x[6] < 0 ? 0xe9e8e2 : x[6], n = Math.max(1, Math.round((b - a) / 0.95)); this.listello(FQ(y), a, b, y, z, D, 0x5b6b76, T0, 1);

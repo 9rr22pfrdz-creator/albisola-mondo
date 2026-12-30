@@ -70,3 +70,22 @@ Chi legge le facciate (prova su 13 lati): Opus e Sonnet contano uguale piani e c
 | Agenti che chiedono il permesso a ogni foto sul Mac | Le letture dalla cartella di lavoro non chiedono niente in modalità automatica; con «accetta modifiche» chiedono tutte |
 | Righe di parcheggio e auto sul prato | Il fondo di prima era erba: `tools/pianta.py` mette asfalto sotto ogni riga e ogni auto ricalcata. Prima di pubblicare guardare la zona anche **dall'alto**, a riquadri da 60 m: ad altezza d'uomo non si vedono |
 | Zona copiata più pesante della vecchia (il doppio delle auto in sosta, arredo vero) | Le auto coperte dai palazzi non si disegnano più, una per una (`quante` in `js/sosta.js`), e i rilievi di pochi centimetri dei muri solo da vicino. Misurare col taglio di `js/vista.js` acceso (`VISTA.disegna()`), non con `renderer.render`: i numeri senza taglio sono il doppio del vero |
+
+## Metodo giusto per il suolo: vie a sezioni dritte (gt82)
+
+Ricalcare il mosaico di foto (gt81) dà bordi che ondeggiano, righe storte e auto in mezzo alla strada: **non rifarlo**. Si fa così:
+
+1. Fronti dei palazzi e larghezza totale della via dalla carta tecnica regionale: concorda con le piante di partenza entro circa 10 cm. I palazzi non si spostano sui piedi dei muri letti nel mosaico.
+2. Misure da **una foto per volta**, mai cucite: distanza facciata-cordolo, fondo dei parcheggi, corsie, e il punto lungo la via dove cambia qualcosa.
+3. Si scrive ogni via come sezioni in `tools/rilievo/vie_capo.py` (asse, fronti, cordoli, sosta, righe, strisce, stop, scivoli): la larghezza cambia solo dove cambia davvero. `vie_dritte.py` disegna e toglie il ricalco sotto.
+4. Si guarda il disegno sopra la carta e l'ortofoto **prima** di metterlo nel gioco, poi dall'alto e ad altezza d'uomo.
+5. Traffico: nodi e tratti in `vie_capo.py`, poi `tools/corsie.py`; `--controlla` conta i punti dove un'auto tocca qualcosa.
+
+| Problema | Soluzione |
+|---|---|
+| `piante.py` si ferma con un errore di indice | Prima `muri.py --togli`, poi piante, muri, pianta, corsie, lontano, mappa3d, mappa3d_luoghi, controlla |
+| Marciapiede che gira tutto attorno a un palazzo: spariva | Un anello chiuso riempie l'interno: il cordolo si spezza in due |
+| Muretti bianchi con ringhiera mai esistiti | Quelli dedotti si tolgono nelle vie nuove, tinta dell'intonaco più scura altrove; muri veri di cemento e cancelli hanno tipi loro (14 e 15; il 6 è la sbarra bianca e rossa) |
+| Portico letto come colonne staccate | Pannello del piano terra rientrato più `pilastri` nella scheda: `muri.py` ne ricava la pianta percorribile |
+| Mezzi del traffico che toccano le moto in sosta: 978 punti in tutta la zona | Posizioni a mano solo sulle vie nuove, centratura automatica sul resto: 1 punto nelle vie nuove, 155 nel resto (vie ancora ricalcate: spariranno rifacendole a sezioni) |
+| Strisce pedonali che si incrociano e sembrano un errore | Guardare l'ortofoto prima di togliere: davanti alla pizzeria sono così davvero |

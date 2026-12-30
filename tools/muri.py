@@ -200,7 +200,9 @@ def lati(s, b, terra=None):   # una scheda -> { lato: elementi in centimetri }, 
         elif t == 'tettoia': [O[q]['x'].append([t, c[1], cm(a), cm(z), cm(min(2, c[4])), tinta(s, c[5] if len(c) > 5 else None)]) for q, a, z in pezzi(F(c[2]), F(c[3]), 0.5)]
         elif t == 'pannello':
             if c[2] <= c[1]: avviso(s, 'pannello con le quote rovesciate', c); continue
-            [O[q]['x'].append([t, cm(c[1]), cm(c[2]), cm(a), cm(z), max(0, tinta(s, c[5], intonaco)), c[6] if len(c) > 6 and c[6] is not None else -1] + ([cm(max(-1.5, min(2, c[7])))] if len(c) > 7 and c[7] else [])) for q, a, z in pezzi(F(c[3]), F(c[4]), 0.15)]
+            [O[q]['x'].append([t, cm(c[1]), cm(c[2]), cm(a), cm(z), max(0, tinta(s, c[5], intonaco)), c[6] if len(c) > 6 and c[6] is not None else -1] + ([cm(max(-1.5, min(2 if c[2] > s['terra'] else 3, c[7])))] if len(c) > 7 and c[7] else [])) for q, a, z in pezzi(F(c[3]), F(c[4]), 0.15)]
+        elif t == 'pilastri':   # portico vero: pilastri quadrati sul filo del muro, davanti a un pannello rientrato: altezza, centri, lato, tinta, materiale
+            for v in c[2]: D = dove(F(v)); D and O[D[0]]['x'].append([t, cm(c[1]), cm(max(c[3] / 2, min(D[2] - c[3] / 2, D[1]))), cm(c[3]), tinta(s, c[4], intonaco), c[5]])
         else: avviso(s, 'extra sconosciuto', t)
     if s.get('sbalzo') and (s['sbalzo'][0] if isinstance(s['sbalzo'], list) else 1):
         for q in Q: O[q]['j'] = (min(1.3, s['sbalzo'][0]), min(max(1, piani), s['sbalzo'][1])) if isinstance(s['sbalzo'], list) else (min(1.3, s['sbalzo']), 1)
@@ -262,21 +264,25 @@ def sbalzi(b, l):   # i capi dei piani a sbalzo: fin dove incontrano il lato vic
         if D[q]: a, z = (q - 1) % n, (q + 1) % n; v['j'] = [round(100 * x) for x in (D[q], capo(q, a, -1), capo(q, z, 1))] + [int(D.get(a, 0) < D[q] - .05), int(D.get(z, 0) < D[q] - .05), v['j'][1]]
 
 
-def angoli(b, l):   # logge che arrivano allo spigolo: aperte anche di fianco. Al pannello si aggiungono i due capi: -1 chiuso, altrimenti il rientro della loggia vicina in cm
+def angoli(b, l, terra=0):   # logge che arrivano allo spigolo: aperte anche di fianco. Al pannello si aggiungono i due capi: -1 chiuso, altrimenti il rientro della loggia vicina in cm
     r, n = b['r'], len(b['r']) // 2; R = [(r[2 * i], r[2 * i + 1]) for i in range(n)]; ar = sum(R[i][0] * R[(i + 1) % n][1] - R[(i + 1) % n][0] * R[i][1] for i in range(n)); LL = [100 * ((R[(q + 1) % n][0] - R[q][0]) ** 2 + (R[(q + 1) % n][1] - R[q][1]) ** 2) ** .5 for q in range(n)]
     logge = lambda q: [x for x in l.get(q, {'x': []})['x'] if x[0] == 'pannello' and len(x) > 7 and x[7] > 30 and x[2] - x[1] > 150]; buchi = []
     for q in list(l):
         for x in logge(q):
             capi = [-1, -1]
             for i, vicino_, capo in ((0, (q - 1) % n, x[3] < 50), (1, (q + 1) % n, x[4] > LL[q] - 50)):
-                if not capo or vicino_ not in l or LL[vicino_] < x[7] + 40: continue
+                if not capo or vicino_ not in l: continue
+                terra_ = x[2] <= terra + 10; sue = next((p for p in logge(vicino_) if terra_ and p[7] == x[7] and p[2] == x[2] and (p[4] > LL[vicino_] - 50 if i == 0 else p[3] < 50)), None)
                 a, c, e = (R[vicino_], R[q], R[(q + 1) % n]) if i == 0 else (R[q], R[vicino_], R[(vicino_ + 1) % n]); u, v = (c[0] - a[0], c[1] - a[1]), (e[0] - c[0], e[1] - c[1]); m = (u[0] ** 2 + u[1] ** 2) ** .5 * (v[0] ** 2 + v[1] ** 2) ** .5
-                if (u[0] * v[1] - u[1] * v[0]) / m * (1 if ar > 0 else -1) < .8: continue   # solo spigoli sporgenti, quasi retti
+                if (u[0] * v[1] - u[1] * v[0]) / m * (1 if ar > 0 else -1) < .8:
+                    if sue and u[0] * v[0] + u[1] * v[1] > .95 * m: capi[i] = 0   # il portico continua sul lato dopo
+                    continue   # solo spigoli sporgenti, quasi retti
+                if LL[vicino_] < x[7] + 40: continue
                 V = l[vicino_]; j = V.get('j') or [0, 0, 0]; ce = lambda s, w: s > LL[vicino_] - w if i == 0 else s < w
                 sua = next((p for p in logge(vicino_) if min(p[2], x[2]) - max(p[1], x[1]) > .7 * (x[2] - x[1]) and ce(p[4] if i == 0 else p[3], 50)), None)
                 if sua: capi[i] = sua[7]; continue
-                w = x[7] - (j[2] if i == 0 else j[1])   # quanto muro del vicino, dallo spigolo, sta di fianco alla loggia
-                if any(ce(p[0] + (p[1] / 2 if i == 0 else -p[1] / 2), w + 12) for p in V['c']): continue
+                w = x[7] - (0 if terra_ else j[2] if i == 0 else j[1])   # quanto muro del vicino, dallo spigolo, sta di fianco alla loggia
+                if any(ce(p[2] if i == 0 else p[1], w) for p in V['g']) if terra_ else any(ce(p[0] + (p[1] / 2 if i == 0 else -p[1] / 2), w + 12) for p in V['c']): continue
                 capi[i] = 0; buchi.append((vicino_, ['buco', x[1], x[2]] + ([round(LL[vicino_] - w), round(LL[vicino_]) + 300] if i == 0 else [-300, round(w)])))
             if capi != [-1, -1]:
                 if capi[0] >= 0: x[3] = 0
@@ -286,6 +292,20 @@ def angoli(b, l):   # logge che arrivano allo spigolo: aperte anche di fianco. A
                     if capi[0] >= 0 and c[2] < 60: c[2] = 3
                     if capi[1] >= 0 and c[3] > LL[q] - 60: c[3] = round(LL[q])
     for q, x in buchi: l[q]['x'].append(x)
+
+
+def portico(b, l):   # la pianta del piano terra dietro ai pilastri: ci si cammina sotto (js/world.js)
+    r, n = b['r'], len(b['r']) // 2; R = [(r[2 * i], r[2 * i + 1]) for i in range(n)]; ar = sum(R[i][0] * R[(i + 1) % n][1] - R[(i + 1) % n][0] * R[i][1] for i in range(n))
+    P = {q: v for q, v in l.items() if any(x[0] == 'pilastri' for x in v['x'])}
+    if not P: return None
+    from shapely.geometry import Polygon; from shapely.ops import unary_union; via, pil, h = [], [], 0
+    for q, v in P.items():
+        (ax, az), (bx, bz) = R[q], R[(q + 1) % n]; L = ((bx - ax) ** 2 + (bz - az) ** 2) ** .5; u = ((bx - ax) / L, (bz - az) / L); o = (u[1], -u[0]) if ar > 0 else (-u[1], u[0]); K = lambda s, t: (ax + u[0] * s + o[0] * t, az + u[1] * s + o[1] * t)
+        x = next(x for x in v['x'] if x[0] == 'pannello' and x[1] < 50 and len(x) > 7); d = x[7] / 100; c = x[8] if len(x) > 8 else [-1, -1]; h = x[2] / 100; e = [.4 if k >= 0 else 0 for k in c]; via.append(Polygon([K(-e[0], .4), K(L + e[1], .4), K(L + e[1], -d), K(-e[0], -d)]))
+        for y in v['x']:
+            if y[0] == 'pilastri': s, w = y[2] / 100, y[3] / 200; pil.append([round(k, 2) for t in ((-w, 0), (w, 0), (w, -2 * w), (-w, -2 * w)) for k in K(s + t[0], t[1])])
+    g = Polygon(R).buffer(0).difference(unary_union(via)); g = max(getattr(g, 'geoms', [g]), key=lambda k: k.area)
+    return {'r': [round(k, 2) for p in list(g.exterior.coords)[:-1] for k in p], 'h': round(h, 2), 'p': pil}
 
 
 def triangoli(R):   # triangoli di un poligono semplice, a orecchie
@@ -363,7 +383,7 @@ def palazzo(b, d, S, luoghi):
     if sum(1 for x in sb if x) > .6 * len(sb) and not any(s.get('sbalzo_altri') == 0 for s in S):   # quasi tutti i lati visti sono a sbalzo: lo sono anche gli altri
         for q, v in l.items():
             if q not in visti: v['j'] = sorted(x for x in sb if x)[sum(1 for x in sb if x) // 2]
-    sbalzi(b, l); angoli(b, l); T = next((tetti(s, b, o, l) for s in S if s.get('tetto')), None)
+    sbalzi(b, l); angoli(b, l, 100 * terra); po = portico(b, l); T = next((tetti(s, b, o, l) for s in S if s.get('tetto')), None)
     if T and T[1]:   # la gronda gira tutt'attorno, oltre lo sbalzo
         g = {q: {'j': (((v.get('j') or [0])[0] + T[1]) / 100, 1)} for q, v in l.items()}; sbalzi(b, g)
         for q, v in l.items(): v['t'] = g[q]['j'][1:3]
@@ -376,7 +396,7 @@ def palazzo(b, d, S, luoghi):
     for v in l.values():
         for k in 'cbgx':
             if not v[k]: del v[k]
-    b['fa'] = {**({'a': 1} if par else {}), 'm': M, 't': round(terra * 100), 'p': piani, 'r': rif, 'k': K, 'f': F, 'v': V, **({'T': T} if T else {}), **({'z': 1} if b['id'] in luoghi else {}), 'o': o, 'l': {str(q): l[q] for q in sorted(l)}}
+    b['fa'] = {**({'a': 1} if par else {}), 'm': M, 't': round(terra * 100), 'p': piani, 'r': rif, 'k': K, 'f': F, 'v': V, **({'T': T} if T else {}), **({'z': 1} if b['id'] in luoghi else {}), **({'P': po} if po else {}), 'o': o, 'l': {str(q): l[q] for q in sorted(l)}}
     return True
 
 

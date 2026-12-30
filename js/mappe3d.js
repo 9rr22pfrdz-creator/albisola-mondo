@@ -1,7 +1,7 @@
 // Le due mappe del gioco sul disegno 3D di js/mappa3d.js (gt73): la grande sulla tela del gioco (a mappa aperta la città non si disegna)
 // e la minimappa tonda sotto la sua tela 2D, che resta trasparente e porta solo i segni. Qui sta solo il raccordo: quando si prepara,
 // quando si ridisegna, dov'è sullo schermo. MAP (js/main.js) resta il padrone di centro e scala: x, z, s.
-import { Mappa3D, Vista } from './mappa3d.js?v=gt81';
+import { Mappa3D, Vista } from './mappa3d.js?v=gt82';
 
 const TETTO = 2.2e6;   // pixel al massimo della mappa grande su telefoni, tablet e in qualità bassa, se il gioco non ne usa già di più: una tela smussata pesa 36 byte a pixel
 const MINC = 0.78;   // minimappa inclinata: un po' meno della mappa grande (39°), la strada davanti non si schiaccia
