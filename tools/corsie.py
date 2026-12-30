@@ -13,15 +13,20 @@ F = os.path.join(ROOT, 'data', 'net.json')
 
 def lung(p): return float(np.hypot(*np.diff(np.array(p)[:, :2], axis=0).T).sum())
 
-PRIMA = os.path.join(ROOT, 'tools', 'rilievo', 'net_prima.json'); ZONA = (-330, 335, 245, 925)
+PRIMA = os.path.join(ROOT, 'tools', 'rilievo', 'net_prima.json'); RETT = json.load(open(os.path.join(ROOT, 'tools', 'rilievo', 'zona.json')))['rett']   # riquadri delle zone rilevate: x0, z0, x1, z1
+ZONA = (min(r[0] for r in RETT), min(r[1] for r in RETT), max(r[2] for r in RETT), max(r[3] for r in RETT))
+def zona(x, z, m=0): return any(a - m < x < c + m and b - m < z < d + m for a, b, c, d in RETT)
 
 def carica():
     net = json.load(open(F)); N, E = net['nodes'], net['edges']
-    if os.path.exists(PRIMA):
-        p = json.load(open(PRIMA)); [N.__setitem__(int(i), v) for i, v in p['nodi'].items()]; [E.__setitem__(int(i), v) for i, v in p['tratti'].items()]
-    else:
-        q = lambda x, z: ZONA[0] - 60 < x < ZONA[2] + 60 and ZONA[1] - 60 < z < ZONA[3] + 60; J = {i for i, n in enumerate(N) if q(*n[:2])}
-        json.dump(dict(nodi={i: N[i] for i in sorted(J)}, tratti={i: e for i, e in enumerate(E) if e[0] in J or e[1] in J}), open(PRIMA, 'w'), separators=(',', ':')); return carica()
+    p = json.load(open(PRIMA)) if os.path.exists(PRIMA) else dict(nodi={}, tratti={}, rett=[])
+    if p.get('rett') != RETT:   # zona nuova: si mette via la rete com'e' prima di toccarla; quello che c'era gia' non cambia
+        J = {i for i, n in enumerate(N) if zona(*n[:2], 60)}
+        for i in sorted(J): p['nodi'].setdefault(str(i), N[i])
+        for i, e in enumerate(E):
+            if e[0] in J or e[1] in J: p['tratti'].setdefault(str(i), e)
+        p['rett'] = RETT; json.dump(p, open(PRIMA, 'w'), separators=(',', ':'))
+    [N.__setitem__(int(i), v) for i, v in p['nodi'].items()]; [E.__setitem__(int(i), v) for i, v in p['tratti'].items()]
     return net
 
 def rimetti(net, i, X):
@@ -50,7 +55,7 @@ def applica():
 def ostacoli():
     """cordoli, auto in sosta e palazzi scritti nei riquadri"""
     from shapely.geometry import Polygon
-    A, K = [], []; T = [(i, j) for i in range(31, 36) for j in range(14, 20)]
+    A, K = [], []; T = sorted({(i, j) for a, b, c, d in RETT for i in range(int((a - 40 + 6800) // 200), int((c + 40 + 6800) // 200) + 1) for j in range(int((b - 40 + 2800) // 200), int((d + 40 + 2800) // 200) + 1)})
     for i, j in T:
         f = os.path.join(ROOT, 'data', 't', f'{i}_{j}.json')
         if not os.path.exists(f): continue
@@ -77,7 +82,7 @@ def centra(net, A, fermi):
             if p.geom_type == 'Polygon' and not p.is_empty: cv2.fillPoly(I, [np.round((np.array(p.exterior.coords) - (x0, z0)) * R).astype(np.int32)], 0)
     G = cv2.distanceTransform(I, cv2.DIST_L2, 5) / R
     def largo(P): P = np.asarray(P); i = np.clip(((P[..., 0] - x0) * R).astype(int), 0, W - 1); j = np.clip(((P[..., 1] - z0) * R).astype(int), 0, H - 1); return G[j, i]
-    N, E = net['nodes'], net['edges']; q = lambda x, z: ZONA[0] < x < ZONA[2] and ZONA[1] < z < ZONA[3]
+    N, E = net['nodes'], net['edges']; q = zona
     Z = [i for i, e in enumerate(E) if e[3] >= 3 and i not in fermi and not e[7] & (1 | 2 | 4) and (q(*N[e[0]][:2]) or q(*N[e[1]][:2]))]; att = {}
     for i, e in enumerate(E): att.setdefault(e[0], set()).add(i); att.setdefault(e[1], set()).add(i)
     g = np.arange(-4.5, 4.51, .5); K = np.array([(a, b) for a in g for b in g if a * a + b * b <= 20.3]); mossi = 0; dentro = lambda c: np.minimum(c, 2.6)
@@ -112,7 +117,7 @@ def controlla(net, A, quali=None, soglia=0.0):
     for i, e in enumerate(net['edges']):
         if e[3] < 4 or e[7] & (8 | 64) or (quali is not None and i not in quali): continue
         p = np.array(e[9]).reshape(-1, 3)[:, :2]; l = LineString(p)
-        if not (-330 < p[:, 0].mean() < 245 and 335 < p[:, 1].mean() < 925): continue
+        if not zona(p[:, 0].mean(), p[:, 1].mean()): continue
         of = scarto(e); R = [l] if not of else [l.parallel_offset(of, s) for s in ('left', 'right')]
         for r in R:
             if r.is_empty: continue
