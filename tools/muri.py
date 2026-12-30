@@ -22,15 +22,18 @@ i metri letti dove comincia e dove finisce la facciata: qui si riporta tutto all
             ["lesena", 8.2, 0.5, "#ccc"], ["fascia", 3.9, 0.3, "#ccc"],        piano 0 = terreno; fascia: quota dal marciapiede, altezza
             ["spalla", 1, 3, 14.0, 1.3, "salmone"],                            muro pieno in fuori che chiude di fianco i balconi: dal piano, al piano, s, sporgenza, tinta
             ["veranda", 2, 2, 14.0, 17.0, 1.2, "bianco"],                      balcone chiuso a vetri a filo della ringhiera: dal piano, al piano, s0, s1, sporgenza, tinta del telaio
-            ["luce", 5.4, 9.0, 1.1, 0.5],                                      finestrella che non sta al passo dei piani (scala): quota dal marciapiede del bordo basso, centro, larghezza, altezza
+            ["luce", 5.4, 9.0, 1.1, 0.5, "bianco", "vetrocemento"],            finestrella che non sta al passo dei piani (scala): quota dal marciapiede del bordo basso, centro, larghezza, altezza; facoltativi: tinta del telaio, "vetrocemento"
+            ["pali", 1, 4, 14.0, 20.0, 1.2, 4.0, "bianco"],                    montanti sottili sul filo dei balconi: dal piano, al piano, s0, s1, sporgenza, distanza fra uno e l'altro, tinta
             ["pannello", 4.2, 16.4, 9.0, 14.0, "bianco", 0, 1.2],               muro di altra tinta e materiale: da quota, a quota (dal marciapiede), s0, s1; fasce, strisce, riquadri. L'ultimo numero, facoltativo,
                                                                                e' il rientro in metri: loggia col fondo piu' indietro (negativo: corpo che sporge). Vince l'ultimo scritto.
                                                                                Una loggia che arriva a meno di mezzo metro dallo spigolo si apre anche sul fianco
             ["tettoia", 3, 14.0, 17.0, 1.3, "paglia"]],                        lastra fissa inclinata sopra il balcone di quel piano
   "sbalzo": [1.0, 1],                  facoltativa: di quanto i piani alti sporgono sul terreno, in metri, e da quale piano (2 se sotto c'è l'ammezzato)
   "sbalzo_altri": 0,                   facoltativa: i lati senza scheda restano a filo anche se quasi tutti gli altri sporgono
-  "tetto": ["piano", 0.8, "bianco", "nero"],   facoltativa, basta su un lato: piano, falde, basse (falde che dalla strada quasi non si vedono) o capanna (sul lato che mostra il timpano); sporgenza della gronda in metri (0 =
-                                       parapetto), sua tinta, tinta della ringhiera attorno al terrazzo (solo se c'e')
+  "tetto": ["piano", 0.8, "bianco", "nero", "cotto", 0.6],   facoltativa, basta su un lato: piano, falde, basse (falde che dalla strada quasi non si vedono) o capanna (sul lato che mostra il timpano); sporgenza della gronda in metri (0 =
+                                       parapetto: "gronda" e' la sua cima), sua tinta, tinta della ringhiera attorno al terrazzo (null se non c'e'), tinta del manto (cotto, bruno,
+                                       ardesia o #hex; null = quella dell'ortofoto), altezza della fascia di gronda in metri (0,2 se non si scrive)
+  "negozi": [[3.1, 6.4, "farmacia", "bianco", "verde"]],   insegne viste: da, a, genere (GENERI qui sotto), tinta del fondo, tinta della scritta. Mai il nome vero: lo inventa il programma
   "luogo": 1,                          solo se deve vincere su un luogo simbolo (js/luoghi*.js), che altrimenti comanda
   "certo": 0.9, "nota": "" }
 Lettere: . muro | f F finestra e portafinestra con tapparella | p P con persiane | v V di solo vetro | b bagno | s scale, continua | l veranda | g lamelle |
@@ -40,7 +43,60 @@ import glob, hashlib, json, os, re, statistics, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T = os.path.join(ROOT, 'data', 't'); t0 = time.time()
 NOMI = {k: int(v, 16) for k, v in (x.split(':') for x in '''bianco:f1ede2 panna:efe6d0 crema:f0e2bc avorio:f2ead2 giallo:f0d27e paglia:efdca0 ocra:dfae5e arancio:e6a05e pesca:efbf94 salmone:e8a583 rosa:e9b8a8
 mattone:b0654a rosso:a8483a bruno:7a5240 marrone:6e4630 legno:9a6638 cuoio:b98a5a rame:8a5a3c sabbia:d9c5a1 beige:d8caa8 tortora:beaf92 cemento:b9b5aa grigio:9a9b98 grigiochiaro:c4c4be grigioscuro:5c5f60 antracite:3a3c3e
-nero:26272a verde:3f6b46 verdescuro:2c4a38 verdechiaro:7d9c78 acqua:cfe0cf azzurro:8fb4c9 celeste:b9d0da blu:35567a viola:7d6c8c alluminio:b9bcbc bronzo:5b4a3a'''.split())}
+nero:26272a verde:3f6b46 verdescuro:2c4a38 verdechiaro:7d9c78 acqua:cfe0cf azzurro:8fb4c9 celeste:b9d0da blu:35567a viola:7d6c8c alluminio:b9bcbc bronzo:5b4a3a cotto:a85c42 ardesia:5d6266'''.split())}
+# generi scritti nelle schede -> mestiere di js/signs.js e nomi inventati (in fila: prima parola del genere che combacia). Niente officine: quelle con la stanza le decide js/garages.js
+GENERI = [(k.split('|'), m, n.split('|')) for k, m, n in [x.split(' = ') for x in '''agenzia viaggi = travel_agency = Viaggi Mal di Mare|Partenze Rimandate
+agenzia|immobiliare|studio = estate_agent = Immobiliare Vista Muro|Tetto e Mezzo|Quattro Mura Case|Casa Dolce Mutuo|Immobiliare Bilocale|Chiavi in Tasca|Due Vani e Servizi
+gommista = car_parts = Gomme a Terra|Pneumatici Bucalossi|Convergenza Gomme
+elettrauto|accessori auto = car_parts = Ricambi Marmitta|Elettrauto Scintilla
+officina = car_parts = Officina Bulloni
+autosalone = car = Auto Quasi Nuove
+autoscuola = driving_school = Autoscuola Frizione|Autoscuola Retromarcia
+biciclette = bicycle = Cicli Salita|Pedala Pedala
+banca = bank = Banca del Salvadanaio|Cassa di Rispiarmio
+assicurazioni = insurance = Assicurazioni Speriamobene|Polizze Tranquille
+bollette = energy_supplier = Luce e Bollette
+compro oro = jewelry = Compro Oro Colato
+gioielleria = jewelry = Gioielli Caratino|Oro e Orologi
+farmacia = pharmacy = Farmacia
+profumeria = perfumery = Profumeria Essenza|Profumi Sottovento
+integratori = health_food = Muscoli e Pillole
+pubblica assistenza = association = Pubblica Assistenza
+telefonia = mobile_phone = Pronto Chi Parla
+elettronica = electronics = Spina e Presa
+sartoria = tailor = Sartoria Mezzopunto
+abbigliamento bimbi = baby_goods = Calzoncini Corti
+abbigliamento = clothes = Taglie Comode|La Gruccia|Bottoni e Asole|Moda Quasi Nuova
+toelettatura = pet_grooming = Pelo e Contropelo
+barbiere = hairdresser = Barba e Baffi
+parrucchiere = hairdresser = Permanente Gina|Forbici d'Oro
+estetica|solarium = beauty = Sole in Scatola|Bellezza Spontanea
+macelleria = butcher = Macelleria Bistecca|Carni Tagliafino
+pescheria = seafood = Pescheria La Lisca
+panificio|panetteria|focacceria = bakery = Panificio Crosta|Farina e Focaccia
+cioccolateria = chocolate = Cacao Meravigliao
+formaggi = cheese = La Crosta Buona
+salumi = deli = Salumi Fettafina
+alimentari = convenience = Alimentari Dispensa|La Bottega di Sotto
+supermercato = supermarket = Spesa Lesta|Mercatino Grande
+enoteca = wine = Enoteca Il Tappo|Vino Sfuso Bene
+caffè in capsule = coffee = La Capsula
+bar|caffe = cafe = Bar Tramontana|Bar Libeccio|Caffè Ristretto|Bar dell'Angolo
+kebab|tavola calda = fast_food = Tavola Calda Fumante|Boccone Svelto
+pizzeria = pizzeria = Pizzeria Quattro Fette
+ristorante = restaurant = Ristorante Lo Scoglio Piatto|Trattoria Forchettone
+tabacchi = tobacco = Tabacchi
+edicola = newsagent = Edicola
+scommesse = betting = Scommesse Perdibene
+lavanderia = laundry = Lavanderia Bollicina
+marmi = stonemason = Marmi Lastrone
+casalinghi|negozio = houseware = Casalinghi Pentolone|Pentole e Coperchi
+colorificio = paint = Colori Pennellessa
+ferramenta = hardware = Ferramenta Vite Storta
+serramenti = houseware = Serramenti Spiffero
+mobili = furniture = Mobili Comodino
+cucine = kitchen = Cucine Fornello
+articoli da regalo|regali = gift = Regali e Pensierini|Il Fiocco'''.split('\n')]]
 LETTERE, TIPI = '.fFpPvVbslgcaAod', ['muro', 'portone', 'androne', 'porta', 'vetrina', 'serranda', 'basculante', 'garage', 'finestra', 'grata', 'vetrata', 'passaggio']
 ALTI = [0, 2.6, 2.7, 2.3, 2.7, 2.7, 2.2, 2.3, 1.3, 1.3, 2.7, 3.2]; RING = ['bacchette', 'ricci', 'pieno', 'vetro', 'colonnine', 'misto']
 SOLETTA = [0xd8d3c8, 0xe8ab78, 0xd98f78, 0xe5c983, 0xeeeae1, 0xbb9b82]   # le sei tinte di js/facciate.js (sd)
@@ -74,14 +130,17 @@ def rimetti(d):   # via quel che c'è di un lancio di prima
     for b in d['b']:
         if 'fa' not in b: continue
         for k, v in b.pop('fa')['o'].items():
-            if k == 'dy': b['rv'][1::5] = v   # la quota di gronda di prima; se il tetto e' stato rifatto c'e' rv intero
+            if k == 'ne':
+                for q, e in v.items(): b['ed'][int(q)] = e   # le insegne di prima
+            elif k == 'dy': b['rv'][1::5] = v   # la quota di gronda di prima; se il tetto e' stato rifatto c'e' rv intero
             elif v is None: b.pop(k, None)
             else: b[k] = v
         n += 1
     return n
 
 
-def lati(s, b):   # una scheda -> { lato: elementi in centimetri }, già riportati alla lunghezza vera
+def lati(s, b, terra=None):   # una scheda -> { lato: elementi in centimetri }, già riportati alla lunghezza vera; terra: altezza del terreno del palazzo, se la scheda ne ha letta un'altra
+    if terra is not None and terra != s['terra'] and s['piani'] > 1: d = terra - s['terra']; su = lambda v: v + d if v >= s['terra'] - 0.3 else v; s = dict(s, terra=terra, extra=[[e[0], su(e[1])] + ([su(e[2])] if e[0] == 'pannello' else [e[2]]) + e[3:] if e[0] in ('pannello', 'fascia', 'luce') else e for e in s.get('extra') or []])
     r, n = b['r'], len(b['r']) // 2; Q = s['q'] if isinstance(s['q'], list) else [s['q']]
     if any(q < 0 or q >= n for q in Q): avviso(s, 'il palazzo ha solo', n, 'lati'); return {}
     if any(Q[i + 1] != (Q[i] + 1) % n for i in range(len(Q) - 1)): avviso(s, 'i lati della fila non sono consecutivi'); return {}
@@ -136,7 +195,8 @@ def lati(s, b):   # una scheda -> { lato: elementi in centimetri }, già riporta
         elif t == 'fascia': [O[q]['x'].append([t, cm(c[1]), cm(c[2]), tinta(s, c[3] if len(c) > 3 else None, intonaco)]) for q in Q]
         elif t == 'spalla': D = dove(F(c[3])); D and O[D[0]]['x'].append([t, c[1], min(c[2], piani), cm(max(0.09, min(D[2] - 0.09, D[1]))), cm(min(2, c[4])), tinta(s, c[5] if len(c) > 5 else None, intonaco)])
         elif t == 'veranda': [O[q]['x'].append([t, c[1], min(c[2], piani), cm(a), cm(z), cm(min(2, c[5])), tinta(s, c[6] if len(c) > 6 else None)]) for q, a, z in pezzi(F(c[3]), F(c[4]), 0.5)]
-        elif t == 'luce': D = dove(F(c[2])); D and O[D[0]]['x'].append([t, cm(c[1]), cm(D[1]), cm(c[3] * k), cm(c[4])])
+        elif t == 'luce': D = dove(F(c[2])); D and O[D[0]]['x'].append([t, cm(c[1]), cm(D[1]), cm(c[3] * k), cm(c[4])] + ([tinta(s, c[5], serramento)] if len(c) > 5 else []) + ([1] if len(c) > 6 and c[6] else []))
+        elif t == 'pali': [O[q]['x'].append([t, c[1], min(c[2], piani), cm(a), cm(z), cm(min(2, c[5])), cm(max(0.8, c[6] if len(c) > 6 else 4)), tinta(s, c[7] if len(c) > 7 else None)]) for q, a, z in pezzi(F(c[3]), F(c[4]), 0.5)]
         elif t == 'tettoia': [O[q]['x'].append([t, c[1], cm(a), cm(z), cm(min(2, c[4])), tinta(s, c[5] if len(c) > 5 else None)]) for q, a, z in pezzi(F(c[2]), F(c[3]), 0.5)]
         elif t == 'pannello':
             if c[2] <= c[1]: avviso(s, 'pannello con le quote rovesciate', c); continue
@@ -145,6 +205,34 @@ def lati(s, b):   # una scheda -> { lato: elementi in centimetri }, già riporta
     if s.get('sbalzo') and (s['sbalzo'][0] if isinstance(s['sbalzo'], list) else 1):
         for q in Q: O[q]['j'] = (min(1.3, s['sbalzo'][0]), min(max(1, piani), s['sbalzo'][1])) if isinstance(s['sbalzo'], list) else (min(1.3, s['sbalzo']), 1)
     return O
+
+
+PORTE = set()   # (palazzo, lato, nome) dei negozi in cui si entra: restano come sono
+def insegne(b, S):   # i negozi letti sulle fotografie al posto di quelli dei dati, sui lati dove ce ne sono; torna i lati di prima
+    r, n = b['r'], len(b['r']) // 2; N = []; via = {}
+    for s in S:
+        Q = s['q'] if isinstance(s['q'], list) else [s['q']]; LL = [((r[(q + 1) % n * 2] - r[q * 2]) ** 2 + (r[(q + 1) % n * 2 + 1] - r[q * 2 + 1]) ** 2) ** .5 for q in Q]; Lt = sum(LL); A, B = s.get('A', 0), s.get('B') or Lt; k = Lt / (B - A)
+        for g in s.get('negozi') or []:
+            a, z = max(0, (g[0] - A) * k), min(Lt, (g[1] - A) * k); G = next((G for G in GENERI if any(str(g[2]).lower().startswith(p) for p in G[0])), None)
+            if not G: avviso(s, 'genere di negozio sconosciuto', g[2]); continue
+            x = 0
+            for q, L in zip(Q, LL):   # sul lato dove ne sta di più
+                p, t = max(a, x) - x, min(z, x + L) - x; x += L
+                if t - p > max(.8, .4 * (z - a)): N.append((q, p, t, L, G, tinta(s, str(g[3]).split('/')[0]) if len(g) > 3 and g[3] else -1, tinta(s, str(g[4]).split('/')[0]) if len(g) > 4 and g[4] else -1)); break
+    if not N: return None
+    fisso = lambda q, h: (b['id'], q, h[0]) in PORTE or str(h[3]).rstrip('!') in ('car_repair', 'tyres') or str(h[3]).endswith('!'); vecchi = [(q, h) for q, e in enumerate(b['ed']) if len(e) > 3 and e[3] for h in e[3]]; gen = {x[4][1] for x in N}; lati_ = {x[0] for x in N}
+    famiglia = lambda m: {'cafe': 'bar', 'bakery': 'pane', 'pastry': 'pane', 'chemist': 'perfumery', 'variety_store': 'houseware', 'tyres': 'car_parts', 'car_repair': 'car_parts', 'fast_food': 'pizzeria'}.get(m, m); nomi = {}
+    for q, h in vecchi:
+        if h[0]: nomi.setdefault(famiglia(str(h[3]).rstrip('!')), h[0])
+    for q in range(n):
+        e = b['ed'][q] if q < len(b['ed']) else None
+        if e is None: continue
+        prima = e[3] if len(e) > 3 and e[3] else []; dopo = [h for h in prima if fisso(q, h) or not (q in lati_ or famiglia(str(h[3])) in {famiglia(g) for g in gen})]
+        for q2, p, t, L, G, c, f in N:
+            if q2 != q or any(fisso(q, h) and p - .5 < h[1] * L < t + .5 for h in prima): continue   # lì c'è una porta in cui si entra: comanda lei
+            nome = nomi.get(famiglia(G[1])) or G[2][int(caso(b['id'], G[1]) * len(G[2]))]; dopo.append([nome, round((p + t) / 2 / L, 3), c if c >= 0 else 0x8a8a8a, G[1], 0, 0, round(100 * (t - p)), c, f])
+        if dopo != prima: via[str(q)] = e; e = list(e); e += [0] * (4 - len(e)); e[3] = dopo or 0; b['ed'][q] = e
+    return via or None
 
 
 def nascosti(b, fa, l, piani):   # i lati che nessuno ha fotografato: stessa mano, stessi serramenti, colonne ogni 3-3,6 metri, niente negozi inventati
@@ -213,6 +301,7 @@ def triangoli(R):   # triangoli di un poligono semplice, a orecchie
 def tetti(s, b, o, l):   # il tetto della scheda: piano, a falde o a capanna; o tiene quelli di prima
     t = s['tetto'] if isinstance(s['tetto'], list) else [s['tetto']]; tipo = t[0]; sp = min(1.6, max(0, t[1])) if len(t) > 1 and t[1] else 0; r, n = b['r'], len(b['r']) // 2; R = [(r[2 * i], r[2 * i + 1]) for i in range(n)]; y = b['y1']
     if tipo not in ('piano', 'falde', 'basse', 'capanna'): avviso(s, 'tetto sconosciuto', tipo); return
+    if len(t) > 4 and t[4] and tinta(s, t[4]) >= 0: o['rc'] = b.get('rc'); b['rc'] = tinta(s, t[4])   # manto
     def metti(T, rk):   # T: triangoli di punti (x, y, z, u, v)
         dy = o.pop('dy', None); vecchio = list(b['rv'])
         if dy: vecchio[1::5] = dy
@@ -236,7 +325,7 @@ def tetti(s, b, o, l):   # il tetto della scheda: piano, a falde o a capanna; o 
                 k = min(c - a, f - e) / 2; h = H(k); m = (e + f) / 2; w = min(k, (c - a) / 2 - .01); sl = (k * k + h * h) ** .5; A, B, C, D, E, F = P(a, e, 0, a, 0), P(c, e, 0, c, 0), P(c, f, 0, c, 0), P(a, f, 0, a, 0), P(a + w, m, h, a + w, sl), P(c - w, m, h, c - w, sl)
                 metti(quad(A, B, F, E) + quad(C, D, E, F) + [[D[:3] + (e, 0), A[:3] + (f, 0), E[:3] + (m, sl)], [B[:3] + (e, 0), C[:3] + (f, 0), F[:3] + (m, sl)]], 1)
     if tipo == 'basse' and b.get('rk') == 1 and 'rv' not in o: metti([[(*b['rv'][i + 5 * p:i + 5 * p + 1], y + (b['rv'][i + 5 * p + 1] - y) * .55, *b['rv'][i + 5 * p + 2:i + 5 * p + 5]) for p in range(3)] for i in range(0, len(b['rv']), 15)], 1)
-    return [int(b.get('rk') != 0), round(100 * sp), max(0, tinta(s, t[2] if len(t) > 2 and t[2] else 'panna', intonaco)), tinta(s, t[3]) if len(t) > 3 and t[3] else -1]
+    return [int(b.get('rk') != 0), round(100 * sp), max(0, tinta(s, t[2] if len(t) > 2 and t[2] else 'panna', intonaco)), tinta(s, t[3]) if len(t) > 3 and t[3] else -1] + ([round(100 * min(1.2, t[5]))] if len(t) > 5 and t[5] else [])
 
 
 def terreno(d, x, z):   # quota del suolo (griglia 81 x 81 del riquadro, ventesimi di metro)
@@ -254,7 +343,7 @@ def palazzo(b, d, S, luoghi):
     cor, fas = lambda s: max(0, tinta(s, s.get('cornici'), intonaco)), lambda s: 0 if not s.get('fasce') else 0xdcd4c2 if s['fasce'] in (1, '1') else max(0, tinta(s, s['fasce'], intonaco))
     sot = lambda s: max(0, tinta(s, s.get('sotto'), intonaco)); M, K, F, V = muro(s0), cor(s0), fas(s0), sot(s0); l = {}
     for s in S:
-        for q, o in lati(s, b).items():
+        for q, o in lati(s, b, s0['terra']).items():
             if q in l: avviso(s, 'lato', q, 'già scritto da un\'altra scheda'); continue
             if muro(s) != M: o['m'] = muro(s)
             if cor(s) != K: o['k'] = cor(s)
@@ -262,11 +351,14 @@ def palazzo(b, d, S, luoghi):
             if sot(s) != V: o['v'] = sot(s)
             l[q] = o
     if not l: return False
-    r, n, q = b['r'], len(b['r']) // 2, next(iter(l)); z = (q + 1) % n; suolo = max(b['y0'], (terreno(d, r[q * 2], r[q * 2 + 1]) + terreno(d, r[z * 2], r[z * 2 + 1])) / 2) if not b.get('pz') else b['y0']
+    r, n, q = b['r'], len(b['r']) // 2, next(iter(l)); rif, z = q, (q + 1) % n; suolo = max(b['y0'], (terreno(d, r[q * 2], r[q * 2 + 1]) + terreno(d, r[z * 2], r[z * 2 + 1])) / 2) if not b.get('pz') else b['y0']
     o = {k: b.get(k) for k in ('c', 'g', 's', 'u', 'sd', 'gm')}; terra = s0['terra']; fh = (b['y1'] - suolo - terra) / (piani - 1) if piani > 1 else 3
     gr = sorted(s['gronda'] for s in S if s.get('gronda')); gr = gr[len(gr) // 2] if gr else 0; gr = gr if gr and (piani < 2 or 2.65 <= (gr - terra) / (piani - 1) <= 4.3) else 0
-    if gr and abs(suolo + gr - b['y1']) > .25 or not gr and not 2.7 <= fh <= 3.6:
+    par = 0.7 if gr and any((s['tetto'] if isinstance(s['tetto'], list) else [s['tetto']])[0] == 'piano' and not (isinstance(s['tetto'], list) and len(s['tetto']) > 1 and s['tetto'][1]) for s in [next((s for s in S if s.get('tetto')), {'tetto': ['']})]) else 0; gr -= par   # tetto piano col parapetto: la cima misurata è la sua, il solaio sta sotto
+    if gr and abs(suolo + gr - b['y1']) > (.02 if par else .25) or not gr and not 2.7 <= fh <= 3.6:
         y = round(suolo + (gr or terra + 3.05 * (piani - 1)), 2); avviso(s0, f"altezza dei piani {fh:.2f} m: la cima passa da {b['y1']} a {y}"); o['y1'], o['dy'] = b['y1'], b['rv'][1::5]; b['rv'][1::5] = [round(v + y - b['y1'], 2) for v in b['rv'][1::5]]; b['y1'] = y
+    ne = insegne(b, S)
+    if ne: o['ne'] = ne
     sb = [v.get('j') for v in l.values()]; visti = set(l); nascosti(b, None, l, piani - 1)
     if sum(1 for x in sb if x) > .6 * len(sb) and not any(s.get('sbalzo_altri') == 0 for s in S):   # quasi tutti i lati visti sono a sbalzo: lo sono anche gli altri
         for q, v in l.items():
@@ -284,7 +376,7 @@ def palazzo(b, d, S, luoghi):
     for v in l.values():
         for k in 'cbgx':
             if not v[k]: del v[k]
-    b['fa'] = {'m': M, 't': round(terra * 100), 'p': piani, 'r': q, 'k': K, 'f': F, 'v': V, **({'T': T} if T else {}), **({'z': 1} if b['id'] in luoghi else {}), 'o': o, 'l': {str(q): l[q] for q in sorted(l)}}
+    b['fa'] = {**({'a': 1} if par else {}), 'm': M, 't': round(terra * 100), 'p': piani, 'r': rif, 'k': K, 'f': F, 'v': V, **({'T': T} if T else {}), **({'z': 1} if b['id'] in luoghi else {}), 'o': o, 'l': {str(q): l[q] for q in sorted(l)}}
     return True
 
 
@@ -294,6 +386,8 @@ if __name__ == '__main__':
     for s in schede: per.setdefault(s['id'], []).append(s)
     luoghi = set()
     for f in glob.glob(os.path.join(ROOT, 'js', 'luoghi*.js')): luoghi |= set(re.findall(r"'((?:\d+_\d+|osm\d+)(?:_k\d+)?)'\s*:", open(f).read()))
+    for f in ('negozi', 'armerie'):
+        for o in json.load(open(os.path.join(ROOT, 'data', f + '.json'))): PORTE.add((o.get('b'), o.get('q'), o.get('n') or ''))
     fatti, via, scritti = 0, 0, 0
     for f in sorted(glob.glob(os.path.join(T, '*.json'))):
         txt = open(f).read()

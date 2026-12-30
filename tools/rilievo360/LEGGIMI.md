@@ -60,3 +60,11 @@ Chi legge le facciate (prova su 13 lati): Opus e Sonnet contano uguale piani e c
 | Tinte più spente che in fotografia | In `muri.py` si sbianca molto meno la tinta letta (le viste sono già col cielo coperto) |
 | Luoghi disegnati a mano senza foto: in gran parte inventati | Vince la scheda (`"luogo": 1`); a mano restano solo quelli più ricchi del formato, corretti sulle quote rilevate |
 | Come controllare centinaia di facciate | `tools/rilievo/ritratti.cjs` + `ritratti.py`: ogni lato fotografato nel gioco di fronte e in scala, da mettere accanto alla vista raddrizzata |
+| Secondo confronto foto/gioco: 177 palazzi, 474 lati ritoccati su 645, 2,3 milioni di gettoni e 18 minuti (9 agenti Opus) | Voto medio prima dei ritocchi 3,4 su 5. Metà dei difetti era del **motore**, non delle letture: sulla mappa intera prima si fa una prova su 20 palazzi e si correggono quelli, poi si leggono gli altri |
+| Fasce e pannelli tagliavano le finestre sulle vie in salita; un revisore li aveva compensati a mano | Dal primo piano in su le quote si contano dal primo piano del palazzo (`quota` in `js/muri.js`): niente compensazioni nelle schede |
+| Palazzi con la gronda coi piani fuori posto anche di 1,2 m | In `muri.py` il lato di riferimento veniva sovrascritto da un ciclo: chi scrive le quote e chi le legge deve usare lo **stesso** lato |
+| Corpi sospesi sui portici coi piani stirati (3,85 m invece di 3,1) | Si misurano dalla loro base (`b.y0`) da tutte e due le parti |
+| Insegne inventate o del mestiere sbagliato | Il campo `negozi` delle schede ora comanda: posto, larghezza e tinte vere, nome inventato; restano com'erano i negozi in cui si entra |
+| Tetti rossi che nel gioco erano grigi | L'ortofoto sbaglia fra rosso e grigio: tinta del manto nella scheda (quinta voce di `tetto`) |
+| Vetrine che sparivano a caso | Un ciclo su numeri non interi si fermava per arrotondamento: contare sempre con un margine |
+| Agenti che chiedono il permesso a ogni foto sul Mac | Le letture dalla cartella di lavoro non chiedono niente in modalità automatica; con «accetta modifiche» chiedono tutte |

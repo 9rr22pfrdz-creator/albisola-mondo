@@ -1243,7 +1243,7 @@ export class World {
         const swap = !(ox * -dz + oz * dx > 0);
         const gfam = e[0] | 0;
         // lati con negozi: una striscia per campata, ognuna con la sua vetrina e il colore dei suoi serramenti
-        const mu = fa && fa.l[q] && L >= 0.6 ? leggiMuro(b, q, e, L, ge, QM, dq, gd, pz) : null;
+        const mu = fa && fa.l[q] && L >= 0.6 ? leggiMuro(b, q, e, L, pz ? b.y0 : ge, QM, dq, gd, pz) : null;
         const plan = mu ? (mu.plan.items.length ? mu.plan : null) : (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb, dq) : null;
         if (plan && gd) {   // davanti al portone niente tende, targhe o vetrine finte
           const yr = gd.yTop - ge + 0.05, suoi = new Set((e[3] || []).map((sh) => sh[0]).filter(Boolean));
@@ -1279,7 +1279,7 @@ export class World {
         // ogni negozio sul marciapiede davanti alla sua porta, col suo tipo (farmacia, bar, …): per raccolte e servizi
         if (!pz && e[3]) for (const sh of e[3]) { const f = Math.max(0.1, Math.min(0.9, +sh[1] || 0.5)); (t.pois || (t.pois = [])).push([xa + dx * f + ox * 1.4, za + dz * f + oz * 1.4, String(sh[3] || '').replace('!', ''), Math.atan2(ox, oz)]); }
         if (plan && plan.items.length && !pz && (e.length > 3 || gfam === 1 || gfam === 4)) (t.shops || (t.shops = [])).push([(xa + xb) / 2 + ox * 0.9, (za + zb) / 2 + oz * 0.9, Math.atan2(-ox, -oz), L]);   // davanti alla vetrina (per chi passeggia)
-        if (mu) (MU || (MU = new Muri())).lato(mu, { xa, za, ux: dx / L, uz: dz / L, ox, oz, L, q, swap, ybot, yt, y1: b.y1, sd: seed, gd });
+        if (mu) (MU || (MU = new Muri())).lato(mu, { xa, za, ux: dx / L, uz: dz / L, ox, oz, L, q, swap, ybot, yt, y1: QM.cima, sd: seed, gd });
         if (senza !== 'tutto' && (mu || ufam < 4)) FC.lati.push({ a: [xa, za], u: [dx / L, dz / L], n: [ox, oz], L, nb, ge, fh, yt, mu, fam: mu ? 2 : ufam, gm: mu ? 0 : b.gm || 0, vetrine: gfam === 1 || gfam === 4, chiuse: [...dq.map((o) => [o.f * L - o.w / 2 - 0.3, o.f * L + o.w / 2 + 0.3]), ...(gd ? [[gd.s0 - 0.35, gd.s1 + 0.35]] : [])],
           alte: [...(gd ? [[gd.s0, gd.s1, gd.yTop]] : []), ...(plan ? plan.items.filter((it) => it.yc !== undefined).map((it) => [it.s0 ?? it.s - (it.maxW || 0.9) / 2, it.s1 ?? it.s + (it.maxW || 0.9) / 2, ge + it.yc + (it.h || 0.5) / 2]) : [])] });
         for (let k = 0, nk = plan ? nb : 1; k < nk; k++) {

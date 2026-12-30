@@ -10,18 +10,20 @@
 // b.fa = { m: [muro, materiale, terra, materiale, sporco], t altezza del terreno (cm), p piani, r lato dove t è stata misurata, k tinta delle cornici o 0,
 //   f tinta dei marcapiani o 0, v tinta del muro sotto le finestre, z 1 se vince sul luogo simbolo, l: { lato: { c: [[centro, larghezza, 'lettere', tinta, tinta di lamelle, verande, scale e porte se è diversa]], b: [[dal piano, al piano, s0, s1,
 //   sporgenza, ringhiera, soletta, ferro]], g: [[tipo, s0, s1, altezza, tinta, soglia]], x: [[che cosa, …]], m: muro suo,
+//   a 1 se la cima misurata comprende il parapetto (b.y1 sta 70 cm sotto),
 //   j: [sbalzo dei piani alti sul terreno, di quanto si allunga o si accorcia ai due capi per incontrare il lato vicino, 1 se lì si vede il fianco (due volte), piano da cui comincia] } } }
 // misure in centimetri, tinte come interi, -1 = nessuna
 import * as THREE from 'three';
 import { GLSL as FGLSL, U as FU } from './facciate.js?v=gt80';
 import { planMuri } from './signs.js?v=gt80';
 
-const LETTERE = '.fFpPvVbslgcaAod', CV = 12, AP = [   // per lettera: davanzale e architrave (metri dal pavimento, per un piano di 3,05), profondità del vano, prima casella dell'atlante
+const LETTERE = '.fFpPvVbslgcaAod', CV = 9, AP = [   // per lettera: davanzale e architrave (metri dal pavimento, per un piano di 3,05), profondità del vano, prima casella dell'atlante
   [0, 0, 0, 0], [1.08, 2.48, 0.2, 0], [0.18, 2.5, 0.2, 4], [1.08, 2.48, 0.2, 0], [0.18, 2.5, 0.2, 4], [1.08, 2.48, 0.17, 0], [0.18, 2.55, 0.17, 4], [1.5, 2.35, 0.17, 23],
   [0, 3.05, 0.1, 10], [0.18, 2.75, 0.03, 11], [0.32, 2.75, 0.12, 27], [0.3, 2.7, 0.16, -1], [1, 2.75, 0.2, 24], [0.18, 2.85, 0.2, 25], [1.3, 2.2, 0.16, 26], [0.18, 2.35, 0.1, 17]];
 export const TERRA = ['muro', 'portone', 'androne', 'porta', 'vetrina', 'serranda', 'basculante', 'garage', 'finestra', 'grata', 'vetrata', 'passaggio'];
 const VANO = [0, 0.26, 0.3, 0.16, 0.14, 0.14, 0.12, 0.14, 0.2, 0.2, 0.12, 3], VETRINA = 4, VETRATA = 10;   // profondità per tipo
 const cl = (c) => [Math.pow(((c >> 16) & 255) / 255, 2.2), Math.pow(((c >> 8) & 255) / 255, 2.2), Math.pow((c & 255) / 255, 2.2)];
+const FERRO = [0x2b2c2e, 0x5b4030, 0x2f4a3a, 0x7d7f80, 0xa87642, 0xb9bcba, 0x8fb4c9, 0xe9e8e2].map(cl);   // dalla quinta in poi, sul vetro, sono lastre opaline
 const f1 = (x) => (Number.isInteger(x) ? x + '.0' : String(x));
 const caso = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -32,8 +34,10 @@ const PARS = `
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }${FGLSL}
   const vec4 MAP[16] = vec4[16](${AP.map((a) => `vec4(${a.map(f1).join(',')})`).join(',')});
   const float MVA[12] = float[12](${VANO.map(f1).join(',')});
-  float mCod(float j) { if (j < -0.5 || j > 11.5) return 0.0; int k = int(j / 3.0 + 0.01); float v = floor(vC[k] + 0.5), e = j - 3.0 * float(k); return mod(floor(v / (e < 0.5 ? 1.0 : e < 1.5 ? 32.0 : 1024.0) + 0.0001), 32.0); }
-  bool mBit(float j) { return j > -0.5 && j < 11.5 && mod(floor(floor(vD.x + 0.5) / exp2(j) + 0.0001), 2.0) > 0.5; }
+  float mCod(float j) { if (j < -0.5 || j > 8.5) return 0.0; int k = int(j / 3.0 + 0.01); float v = floor(vC[k] + 0.5), e = j - 3.0 * float(k); return mod(floor(v / (e < 0.5 ? 1.0 : e < 1.5 ? 32.0 : 1024.0) + 0.0001), 32.0); }
+  vec3 m555(float n) { vec3 t = vec3(mod(n, 32.0), mod(floor(n / 32.0), 32.0), floor(n / 1024.0)) / 31.0; return t * t; }
+  const vec3 FERRI[8] = vec3[8](${FERRO.map((c) => `vec3(${c.map((v) => f1(+v.toFixed(4))).join(',')})`).join(',')});
+  bool mBit(float j) { return j > -0.5 && j < 8.5 && mod(floor(floor(vD.x + 0.5) / exp2(j) + 0.0001), 2.0) > 0.5; }
   float mBox(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 q = smoothstep(a - w, a + w, p) * (1.0 - smoothstep(b - w, b + w, p)); return q.x * q.y; }
   // distanza dal bordo del vano (negativa dentro): rettangolo, arco, oblò
   float mVano(vec2 p, vec2 a, vec2 b, float forma) {
@@ -58,7 +62,7 @@ const PARS = `
 // col: colore; mMu quanto è muro nudo, mVe quanto è vetro
 const CORPO = `
   vec3 nGlow = vec3(0.0), col; float mMu = 1.0, mVe = 0.0;/*R0*/
-  { float fB = floor(vB.w + 0.5), zD = floor(vD.z + 0.5), verso = mod(fB, 2.0) * 2.0 - 1.0, k0 = mod(floor(fB / 4.0), 4.0) * 12.0, spo = mod(floor(fB / 32.0), 4.0), seme = mod(zD, 1024.0), px;
+  { float fB = floor(vB.w + 0.5), zD = floor(vD.z + 0.5), verso = mod(fB, 2.0) * 2.0 - 1.0, k0 = mod(floor(fB / 4.0), 4.0) * 9.0, spo = mod(floor(fB / 32.0), 4.0), seme = mod(zD, 1024.0), px;
     bool alto = mod(floor(fB / 2.0), 2.0) > 0.5, corn = mod(floor(fB / 16.0), 2.0) > 0.5;
     vec2 P = vA.xy, dx = dFdx(P), dy = dFdy(P), aa = (abs(dx) + abs(dy)) * 0.5 + 0.0005; px = max(aa.x, aa.y) * 2.0; float fh = vB.x, cima = vB.y, piede = vB.z, w = vA.w, dist = length(vViewPosition), mat = alto ? floor(fB / 128.0) : floor(zD / 1024.0);
     // sguardo e sole nel piano del muro: di quanto ci si sposta (lungo il lato, in su) per ogni metro di profondità
@@ -69,7 +73,8 @@ const CORPO = `
     #endif
     vec3 muro = alto ? vCw : vCg; float nz = texture2D(tNoise, P * vec2(0.13, 0.19)).r;
     float zW = floor(vD.w + 0.5); if (zW > 0.5 && zW < 1.5) { col = vCw * (0.93 + 0.32 * nz); mat = 0.0;   // lesene e marcapiani
-      if (vC.x > 0.5) { float h = h21(vec2(floor(P.x / 0.95) * 0.37 + seme * 0.01, floor(P.y / fh + 0.02) * 0.61)), s = clamp(dot(vv, nv), 0.0, 1.0), fr = 0.06 + 0.8 * pow(1.0 - s, 4.0), up = dot(reflect(-vv, nv), su) + 0.12 * (h - 0.5); vec3 d = h > 0.55 ? vec3(0.34, 0.32, 0.28) * (0.75 + 0.25 * sin(P.x * 60.0)) : vec3(0.035, 0.04, 0.042); col = mix(d, mix(vec3(0.17, 0.16, 0.15), vec3(0.5, 0.62, 0.74), smoothstep(-0.05, 0.45, up)), fr); mMu = 0.0; mVe = 1.0; nGlow = vec3(1.0, 0.76, 0.46) * step(h21(vec2(h, 2.7)), uWin) * (h > 0.55 ? 0.3 : 0.12); }   // vetri delle verande: tende dietro qualche lastra, il cielo di sbieco
+        if (vC.x > 1.5) { vec2 f = fract(P / 0.2), e = min(f, 1.0 - f) * 0.2; float t = h21(floor(P / 0.2) * 0.37 + 0.2); col = mix(vec3(0.40, 0.48, 0.46) * (0.85 + 0.3 * t), vec3(0.62, 0.61, 0.56), 1.0 - smoothstep(0.004, 0.007 + px, min(e.x, e.y))); mMu = 0.3; nGlow = vec3(1.0, 0.8, 0.52) * step(h21(vec2(seme * 0.01, floor(P.y / fh) * 0.61)), uWin) * 0.14; }   // vetrocemento
+      else if (vC.x > 0.5) { float h = h21(vec2(floor(P.x / 0.95) * 0.37 + seme * 0.01, floor(P.y / fh + 0.02) * 0.61)), s = clamp(dot(vv, nv), 0.0, 1.0), fr = 0.06 + 0.8 * pow(1.0 - s, 4.0), up = dot(reflect(-vv, nv), su) + 0.12 * (h - 0.5); vec3 d = h > 0.55 ? vec3(0.34, 0.32, 0.28) * (0.75 + 0.25 * sin(P.x * 60.0)) : vec3(0.035, 0.04, 0.042); col = mix(d, mix(vec3(0.17, 0.16, 0.15), vec3(0.5, 0.62, 0.74), smoothstep(-0.05, 0.45, up)), fr); mMu = 0.0; mVe = 1.0; nGlow = vec3(1.0, 0.76, 0.46) * step(h21(vec2(h, 2.7)), uWin) * (h > 0.55 ? 0.3 : 0.12); }   // vetri delle verande: tende dietro qualche lastra, il cielo di sbieco
     }
     else {
       muro = col = mMuro(muro, mat, P, px, nz);
@@ -90,7 +95,7 @@ const CORPO = `
       if (!vuoto) {
         float D = mVano(p, a, b, forma), cop = 1.0 - smoothstep(-aa.x, aa.x, D), sta = h21(vec2(hb * 7.3, hb + 0.9)), chiusa = 0.0; bool davanzale = a.y > 0.6 && forma < 1.5 && cod != 10.0 && cod != 11.0 && cod != 8.0, pers = cod > 2.5 && cod < 4.5, tap = cod > 0.5 && cod < 2.5;
         if (pers && sta < (ante ? 0.45 : 0.8)) chiusa = 1.0;
-        if (zW > 1.5 && davanzale && alto && abs(p.x) < b.x + aa.x && y < a.y) { vec3 t = vec3(mod(zW - 2.0, 32.0), mod(floor((zW - 2.0) / 32.0), 32.0), floor((zW - 2.0) / 1024.0)) / 31.0; float c = mBox(p, vec2(-b.x, 0.13), vec2(b.x, a.y), aa); col = mix(col, t * t * (0.9 + 0.45 * nz) * mix(0.9, 1.0, smoothstep(-0.01, 0.02 + px, min(b.x - abs(p.x), p.y - 0.13))), c); }   // sotto la finestra, una tinta sua
+        if (zW > 1.5 && davanzale && alto && abs(p.x) < b.x + aa.x && y < a.y) { vec3 t = m555(zW - 2.0); float c = mBox(p, vec2(-b.x, 0.13), vec2(b.x, a.y), aa); col = mix(col, t * (0.9 + 0.45 * nz) * mix(0.9, 1.0, smoothstep(-0.01, 0.02 + px, min(b.x - abs(p.x), p.y - 0.13))), c); }   // sotto la finestra, una tinta sua
         // ---- attorno al vano: colature, cornice, ombre portate, davanzale, ante aperte sul muro
         if (D > -px) {
           if (spo > 0.5 && a.y > 0.6 && p.y < a.y && p.y > a.y - 1.1 && abs(p.x) < b.x + 0.16) { float r = texture2D(tNoise, vec2(P.x * 1.9, P.y * 0.07 + seme * 0.1)).r; col *= 1.0 - 0.13 * spo * smoothstep(0.21, 0.36, r) * smoothstep(b.x + 0.16, b.x - 0.02, abs(p.x)) * smoothstep(a.y - 1.1, a.y - 0.1, p.y) * step(p.y, a.y); }
@@ -121,6 +126,7 @@ const CORPO = `
             else if (tipo == 4.0 || tipo == 10.0) { acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop); wc = vec3(1.0, 0.86, 0.62); forza = 0.45; } else if (tipo == 2.0) { acc = step(0.001, uWin); wc = vec3(1.0, 0.84, 0.58); forza = 0.4; } else acc = step(st, uWin) * step(7.5, tipo);
             nGlow = wc * m.g * acc * forza * (0.3 + 2.2 * dot(el, vec3(0.3, 0.6, 0.1))) * fondo;
           }
+          if (cod == 8.0) el = mix(el, vec3(0.27, 0.32, 0.31), m.g * 0.55);   // le vetrate delle scale di giorno sono chiare
           /*R2*/
           // vetri: il cielo e le case di fronte, più forti di sbieco, ogni lastra un filo storta
           if (m.g > 0.01) { float s = clamp(dot(vv, nv), 0.0, 1.0), fr = 0.05 + 0.8 * pow(1.0 - s, 4.0), up = dot(reflect(-vv, nv), su) + 0.1 * (h21(vec2(hb + st, floor(u.x * 2.0))) - 0.5); mVe = m.g * fondo * cop; el = mix(el, mix(vec3(0.17, 0.16, 0.15), vec3(0.50, 0.62, 0.74), smoothstep(-0.05, 0.45, up)), m.g * fr); }
@@ -153,9 +159,9 @@ const CORPO = `
         if (mBit(j)) {
           col *= mix(0.8, 1.0, smoothstep(0.18, 0.9, y)); float bal = smoothstep(uBalR - 6.0, uBalR + 0.01, dist);
           if (bal > 0.0) {
-            float c = floor(vD.y + 0.5), ring = mod(c, 8.0), fe = floor(c / 8.0); vec3 fer = ring > 3.5 && ring < 4.5 ? vec3(0.8, 0.78, 0.72) : ring > 1.5 && ring < 2.5 ? vCn : FERRO[int(min(fe, 5.0))];
-            vec2 f = vec2(fract(P.x / 3.3), y / 2.95), rv = vec2((ring + f.x) / 8.0, 1.0 - (8.0 - f.y) / 16.0), rx = dx / vec2(26.4, 47.2), ry = dy / vec2(26.4, 47.2); vec4 r = textureGrad(tAtlas, rv, rx, ry); float rm = textureGrad(tTint, rv, rx, ry).r, ra = r.a * bal * step(f.y, 0.42);
-            col = mix(col, mix(r.rgb, fer * (0.35 + 1.1 * r.r), rm), ra); float so = (1.0 - smoothstep(0.18 - aa.y, 0.18 + aa.y, y)) * bal; col = mix(col, vCn * (0.94 + 0.3 * nz), so); nGlow *= (1.0 - ra) * (1.0 - so); mMu *= 1.0 - max(ra, so); mVe *= 1.0 - max(ra, so);
+            float c = floor(vD.y + 0.5), da = floor(c / 4096.0); c = mod(da > 0.5 && fl + 1.5 > da ? floor(c / 64.0) : c, 64.0); float ring = mod(c, 8.0), fe = floor(c / 8.0); vec3 sol = m555(floor(vC.w + 0.5)), fer = ring > 3.5 && ring < 4.5 ? vec3(0.8, 0.78, 0.72) : ring > 1.5 && ring < 2.5 || ring > 4.5 && y < 0.69 ? sol : FERRI[int(fe + 0.1)];
+            vec2 f = vec2(fract(P.x / 3.3), y / 2.95), rv = vec2((ring + f.x) / 8.0, 1.0 - (8.0 - f.y) / 16.0), rx = dx / vec2(26.4, 47.2), ry = dy / vec2(26.4, 47.2); vec4 r = textureGrad(tAtlas, rv, rx, ry); float rm = textureGrad(tTint, rv, rx, ry).r, ra = r.a * bal * step(f.y, 0.42); if (ring > 2.5 && ring < 3.5 && fe > 3.5) { r.rgb = mix(r.rgb, fer * vec3(0.86, 0.95, 0.97), 0.85); ra = min(ra * 1.6, bal * step(f.y, 0.42)); }   // vetro opalino: la lastra prende la tinta
+            col = mix(col, mix(r.rgb, fer * (0.35 + 1.1 * r.r), rm), ra); float so = (1.0 - smoothstep(0.18 - aa.y, 0.18 + aa.y, y)) * bal; col = mix(col, sol * (0.94 + 0.3 * nz), so); nGlow *= (1.0 - ra) * (1.0 - so); mMu *= 1.0 - max(ra, so); mVe *= 1.0 - max(ra, so);
           }
         }
       }
@@ -173,24 +179,26 @@ export function materialeMuri(muri, maschera, atlas, atlasTint, noise, DN) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + PARS).replace('#include <color_fragment>', CORPO)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
-  m.customProgramCacheKey = () => 'muri2'; return m;
+  m.customProgramCacheKey = () => 'muri3'; return m;
 }
 export const ATTRIBUTI = ' mA:s4 mB:s4 mC:h4 mD:h4 cwall:u3n cgf:u3n csh:u3n csign:u3n';   // per i campioni (js/provini.js)
 
 // ---------------------------------------------------------------- una facciata: dai dati alle strisce
 // quota del primo piano e altezza dei piani, uguali su tutti i lati: il terreno si misura dov'è stata presa la fotografia (suolo(q): quota media sotto il lato q)
-export function quoteMuri(b, suolo) {
-  const p = b.fa.p, g = suolo(b.fa.r % (b.r.length / 2)), Yf = p < 2 ? b.y1 : Math.min(b.y1 - 2.2 * (p - 1), (b.pz ? g : Math.max(b.y0, g)) + b.fa.t / 100);
-  return { Yf, fh: p < 2 ? 3 : (b.y1 - Yf) / (p - 1), nU: Math.max(0, p - 1) };
+export function quoteMuri(b, suolo) {   // a: nei tetti piani col parapetto la cima misurata è quella del parapetto; un corpo sospeso (pz) si misura dalla sua base
+  const p = b.fa.p, g = suolo(b.fa.r % (b.r.length / 2)), cima = b.y1 + (b.fa.a ? 0.7 : 0), Yf = p < 2 ? cima : Math.min(cima - 2.2 * (p - 1), (b.pz ? b.y0 : Math.max(b.y0, g)) + b.fa.t / 100);
+  return { Yf, fh: p < 2 ? 3 : (cima - Yf) / (p - 1), nU: Math.max(0, p - 1), cima, t: p < 2 ? 1e9 : b.fa.t };
 }
+// quota (cm dal marciapiede, com'è nella scheda) -> metri dal primo piano. Dal primo piano in su si conta da lì: su una via in salita ogni lato ha il suo marciapiede, le finestre no
+const quota = (Q, piede, v) => (v > Q.t - 30 ? (v - Q.t) / 100 : piede + v / 100);
 // confini fra elementi vicini: a metà del muro che li separa
 function confini(E, L) { const B = [0]; for (let i = 1; i < E.length; i++) B.push(Math.max(0, Math.min(L, (E[i - 1].c + E[i - 1].w / 2 + E[i].c - E[i].w / 2) / 2))); B.push(L); return B; }
 // il lato in metri; dq: porte in cui si entra, gd: portone dell'officina. Dove c'è una porta del gioco l'elemento rilevato lascia il posto
 export function leggiMuro(b, q, e, L, ge, Q, dq, gd, pz) {
-  const S = b.fa.l[q], m = S.m || b.fa.m, ht = Math.max(2.4, Q.Yf - ge);
+  const S = b.fa.l[q], m = S.m || b.fa.m, ht = Math.max(2.4, Q.Yf - (pz ? pz[1] : ge));
   const col = (S.c || []).map(([c, w, t, h, h2 = h]) => ({ c: c / 100, w: w / 100, t, h: h < 0 ? 0xb9b4a6 : h, h2: h2 < 0 ? 0xb9b4a6 : h2 })).sort((x, y) => x.c - y.c);
   const balc = (S.b || []).map(([p0, p1, s0, s1, D, ring, so, fe]) => ({ p0, p1, s0: s0 / 100, s1: s1 / 100, D: D / 100, ring, so, fe }));
-  const G = pz || Q.Yf - ge < 1.9 ? [] : (S.g || []).filter((g) => g[0]).map(([t, s0, s1, h, k, y]) => ({ t, s0: s0 / 100, s1: s1 / 100, h: Math.min(h / 100, ht - 0.04), y: (y || 0) / 100, k, cel: [0, 12, 14, 16, 28, 20, 18, 19, 0, 31, 22, 0][t] }));
+  const G = pz || Q.Yf - ge < 1.3 ? [] : (S.g || []).filter((g) => g[0]).map(([t, s0, s1, h, k, y]) => ({ t, s0: s0 / 100, s1: s1 / 100, h: Math.min(h / 100, ht - 0.04), y: (y || 0) / 100, k, cel: [0, 12, 14, 16, 28, 20, 18, 19, 0, 31, 22, 0][t] }));
   for (const g of G) if (g.t < 4 && g.t > 0) { const h = caso(Math.round(g.s0 * 10), b.sd || 0); if (g.t === 3) g.cel = g.k >= 0 && h < 0.4 ? 30 : 16; else if (h > 0.6) g.cel++; }
   const { giu: G1, plan } = planMuri(b, q, e, L, G, ht, dq); let giu = G1;
   for (const [a, z] of [...dq.map((o) => [o.f * L - o.w / 2 - 0.12, o.f * L + o.w / 2 + 0.12]), ...(gd ? [[gd.s0 - 0.1, gd.s1 + 0.1]] : [])]) giu = giu.flatMap((g) => {
@@ -208,8 +216,8 @@ export function fraLesene(plan, M) {
   const E = M.extra.filter((x) => x[0] === 'lesena' && !sopra(M.giu, x)).map((x) => [(x[1] - x[2] / 2) / 100 - 0.06, (x[1] + x[2] / 2) / 100 + 0.06]); if (!E.length) return;
   for (const it of plan.items) if (it.t === 'sign' && it.maxW && it.yc < M.ht) { let a = it.s - it.maxW / 2, b = it.s + it.maxW / 2; for (const [p, q] of E) if (q > a && p < b) { if ((p + q) / 2 < it.s) a = Math.max(a, q); else b = Math.min(b, p); } if (b - a > 0.7) { it.s = (a + b) / 2; it.maxW = b - a; } }
 }
-const FERRO = [0x2b2c2e, 0x8fb4c9, 0x26272a, 0x2f4a3a, 0xe9e8e2, 0x5b4030].map(cl), ferro = (c) => { if (c < 0) return 0; const a = cl(c); let k = 0, m = 9; FERRO.forEach((b, i) => { const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (d < m) { m = d; k = i; } }); return k; };
-const scala = (c, k) => [16, 8, 0].reduce((n, b) => n | Math.min(255, Math.round((c >> b & 255) * k)) << b, 0);
+const ferro = (c) => { if (c < 0) return 0; const a = cl(c); let k = 0, m = 9; FERRO.forEach((b, i) => { const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (d < m) { m = d; k = i; } }); return k; };
+const t555 = (c) => cl(c).reduce((n, v, i) => n + Math.round(Math.sqrt(v) * 31) * 32 ** i, 0);
 const PANNA = 0xd8d3c8, NIENTE = { c: -50, w: 0, t: '', h: 0, h2: 0, k: -1, y: 0, cel: 0 };
 
 // la mesh di un riquadro
@@ -236,21 +244,21 @@ export class Muri {
     const cw = cl(m[0]), cg = cl(m[2]), cn = cl(M.k || PANNA), base = (alto, k0) => [fh * 1000, cima * 100, piede * 100, (F.swap ? 0 : 1) + (alto ? 2 : 0) + k0 * 4 + (M.k ? 16 : 0) + m[4] * 32 + m[1] * 128];
     const gA = F.gd ? F.gd.s0 : 1e9, gB = F.gd ? F.gd.s1 : 1e9, gY = F.gd ? F.gd.yTop - F.Yf : 0, taglia = (B, X) => { B = [...new Set(B)]; for (const x of X) if (x > 0.05 && x < L - 0.05 && !B.some((s) => Math.abs(s - x) < 0.03)) B.push(x); return B.sort((a, b) => a - b); };
     const J = M.j, sb = J ? J[0] / 100 : 0, e0 = J ? J[1] / 100 : 0, e1 = J ? J[2] / 100 : 0, FA = J ? { ...F, xa: F.xa + F.ox * sb, za: F.za + F.oz * sb } : F, yj = J ? (J[5] - 1) * fh : 0, FQ = (y) => (y > yj - 0.1 ? FA : F);   // i piani alti a sbalzo: tutto quello che ci sta sopra si sposta con loro
-    const pan = M.extra.filter((x) => x[0] === 'pannello' || x[0] === 'buco').map((x) => { const y = [x[1], x[2]].map((v) => { v = piede + v / 100; return Math.abs(v) < 0.2 ? 0 : v > cima - 0.45 ? (x[7] > 0 || x[0] === 'buco' ? Math.min(tetto, cima - 0.4) : tetto) : v; }), o = x[8] || [-1, -1]; return x[0] === 'buco' ? { y0: y[0], y1: y[1], s0: x[3] / 100, s1: x[4] / 100, buco: true } : { y0: y[0], y1: y[1], s0: Math.max(0, x[3] / 100), s1: Math.min(L, x[4] / 100), c: x[5], m: x[6], r: (x[7] || 0) / 100, a: o[0] < 0 ? null : o[0] / 100 - e0, b: o[1] < 0 ? null : L + e1 - o[1] / 100 }; }), orli = (P) => P.flatMap((p) => [p.s0, p.s1]);
+    const pan = M.extra.filter((x) => x[0] === 'pannello' || x[0] === 'buco').map((x) => { const y = [x[1], x[2]].map((v) => { v = quota(Q, piede, v); return Math.abs(v) < 0.2 ? 0 : v > cima - 0.45 ? (x[7] > 0 || x[0] === 'buco' ? Math.min(tetto, cima - 0.4) : tetto) : v; }), o = x[8] || [-1, -1]; return x[0] === 'buco' ? { y0: y[0], y1: y[1], s0: x[3] / 100, s1: x[4] / 100, buco: true } : { y0: y[0], y1: y[1], s0: Math.max(0, x[3] / 100), s1: Math.min(L, x[4] / 100), c: x[5], m: x[6], r: (x[7] || 0) / 100, a: o[0] < 0 ? null : o[0] / 100 - e0, b: o[1] < 0 ? null : L + e1 - o[1] / 100 }; }), orli = (P) => P.flatMap((p) => [p.s0, p.s1]);
     // un pezzo di muro tagliato alle quote dei pannelli: dove ce n'è uno valgono tinta e materiale suoi
     const quoteP = [...new Set(pan.flatMap((p) => [p.y0, p.y1]))].sort((a, b) => a - b), pezzi = (Fq, s0, s1, a, b, sotto, sopra, c, w, T) => {
       const Y = [a, ...[...new Set(J && Fq === FA ? [...quoteP, yj] : quoteP)].sort((x, y) => x - y).filter((y) => y > a + 0.03 && y < b - 0.03), b], sm = (s0 + s1) / 2, su = (y) => Fq !== FA || y > yj, dentro = (p) => sm > (p.s0 < 0.01 ? -9 : p.s0) && sm < (p.s1 > L - 0.01 ? L + 9 : p.s1);
       for (let i = 0; i + 1 < Y.length; i++) { const ym = (Y[i] + Y[i + 1]) / 2, p = pan.findLast((p) => dentro(p) && ym > p.y0 && ym < p.y1); if (p && p.buco) continue; const fuori = su(ym) && !(p && p.r), Fm = su(ym) ? Fq : F, Fr = p && p.r ? { ...Fm, xa: Fm.xa - F.ox * p.r, za: Fm.za - F.oz * p.r } : Fm; this.pezzo(Fr, fuori ? s0 : Math.max(p && p.a != null ? p.a : 0, s0), fuori ? s1 : Math.min(p && p.b != null ? p.b : L, s1), Y[i], Y[i + 1], i ? [] : sotto, i + 2 < Y.length ? [] : sopra, c, w, p ? T(cl(p.c), p.m) : T()); }
     };
     const E = col.length && nu ? col : [NIENTE], Bc = confini(E, L), Bu = taglia(Bc, [...balc.flatMap((b) => [b.s0, b.s1]), ...orli(pan.filter((p) => p.y1 > 0)), ...(gY > 0 ? [gA, gB] : [])]), Eg = giu.length ? giu : [NIENTE], Cg = confini(Eg, L), Bg = taglia(Cg, [...orli(pan.filter((p) => p.y0 < 0)), ...(F.gd ? [gA, gB] : [])]), tagli = [...new Set(pan.filter((p) => p.buco).flatMap((p) => [p.s0, p.s1]))], Be = tagli.length ? [-e0, ...[...Bu.slice(1, -1), ...tagli.filter((s) => s > -e0 + 0.03 && s < L + e1 - 0.03 && !Bu.slice(1, -1).some((t) => Math.abs(t - s) < 0.03))].sort((a, b) => a - b), L + e1] : [-e0, ...Bu.slice(1, -1), L + e1], quale = (C, s) => { let e = 0; while (e + 2 < C.length && s > C[e + 1]) e++; return e; };
-    const sotto = M.v ? cl(M.v).reduce((n, c, i) => n + Math.round(Math.sqrt(c) * 31) * 32 ** i, 2) : 0;
+    const sotto = M.v ? t555(M.v) + 2 : 0;
     if (tetto > 0.01) for (let i = 0; i + 1 < Be.length; i++) {   // piani alti
       const s0 = Be[i], s1 = Be[i + 1], sm = Math.max(0.01, Math.min(L - 0.01, (s0 + s1) / 2)), e = quale(Bc, sm), o = E[e], stretta = Math.min(o.c - o.w / 2 - Bc[e], Bc[e + 1] - o.c - o.w / 2) < o.w / 2 + 0.05 ? 16 : 0;   // le ante aperte non ci stanno
-      const sua = balc.filter((b) => sm > b.s0 && sm < b.s1), bb = sua[0];
+      const sua = balc.filter((b) => sm > b.s0 && sm < b.s1).sort((x, y) => x.p0 - y.p0), bb = sua[0], tipo = (b) => b.ring + 8 * ferro(b.fe), b2 = bb && sua.find((b) => tipo(b) !== tipo(bb)), sol = !bb ? PANNA : bb.ring === 2 && bb.fe >= 0 ? bb.fe : bb.so >= 0 ? bb.so : M.k || PANNA;   // due ringhiere diverse per colonna: la seconda comincia dal suo piano
       for (let k0 = 0; k0 * CV < Math.max(1, nu); k0++) {
         const ya = k0 ? k0 * CV * fh : gY > 0 && sm > gA && sm < gB ? gY : Math.max(0, y0), yb = (k0 + 1) * CV < nu ? (k0 + 1) * CV * fh : tetto, C = [0, 0, 0, 0]; let bit = 0;
-        for (let j = 0; j < CV && k0 * CV + j < nu; j++) { const f = k0 * CV + j, t = Math.max(0, LETTERE.indexOf(o.t[f] || '.')); C[Math.floor(j / 3)] += (t && t + stretta) * 32 ** (j % 3); if (sua.some((b) => f + 1 >= b.p0 && f + 1 <= b.p1)) bit += 2 ** j; }
-        pezzi(FA, s0, s1, ya, yb, k0 || J ? [] : Bg, [], o.c, o.w, (pc, pm) => { const B = base(true, k0); if (pc && pm >= 0) B[3] += (pm - m[1]) * 128; return { B, C, D: [bit, bb ? bb.ring + 8 * ferro(bb.fe) : 0, seme, pc ? 0 : sotto], k: [...(pc || cw), ...cl(o.h2), ...cl(o.h), ...(bb && bb.ring === 2 && bb.fe >= 0 ? cl(bb.fe) : bb && bb.so >= 0 ? cl(bb.so) : cn)] }; });
+        for (let j = 0; j < CV && k0 * CV + j < nu; j++) { const f = k0 * CV + j, t = Math.max(0, LETTERE.indexOf(o.t[f] || '.')); C[Math.floor(j / 3)] += (t && t + stretta) * 32 ** (j % 3); if (sua.some((b) => f + 1 >= b.p0 && f + 1 <= b.p1)) bit += 2 ** j; } C[3] = t555(sol);
+        pezzi(FA, s0, s1, ya, yb, k0 || J ? [] : Bg, [], o.c, o.w, (pc, pm) => { const B = base(true, k0); if (pc && pm >= 0) B[3] += (pm - m[1]) * 128; return { B, C, D: [bit, bb ? tipo(bb) + (b2 ? 64 * tipo(b2) + 4096 * Math.min(15, b2.p0) : 0) : 0, seme, pc ? 0 : sotto], k: [...(pc || cw), ...cl(o.h2), ...cl(o.h), ...cn] }; });
       }
     }
     if (y0 < -0.01) for (let i = 0; i + 1 < Bg.length; i++) {   // piano terra
@@ -272,18 +280,19 @@ export class Muri {
       if (J[3]) faccia([[0, 0, yj], [-e0, sb, yj], [-e0, sb, tetto], [0, 0, tetto]], [-F.ux, 0, -F.uz], cw); if (J[4]) faccia([[L, 0, yj], [L + e1, sb, yj], [L + e1, sb, tetto], [L, 0, tetto]], [F.ux, 0, F.uz], cw);
     }
     if (M.T && M.T[1] && M.t) {   // gronda: lastra sporgente che gira tutt'attorno
-      const D = sb + M.T[1] / 100, a = -M.t[0] / 100, b = L + M.t[1] / 100, y = M.T[0] ? tetto - 0.2 : tetto - 0.04, z = M.T[0] ? tetto - 0.01 : tetto + 0.16, c = cl(M.T[2]);
+      const D = sb + M.T[1] / 100, a = -M.t[0] / 100, b = L + M.t[1] / 100, y = (M.T[0] ? tetto - 0.2 : tetto - 0.04) - Math.max(0, (M.T[4] || 0) / 100 - 0.2), z = M.T[0] ? tetto - 0.01 : tetto + 0.16, c = cl(M.T[2]);
       faccia([[a, D, y], [b, D, y], [b, D, z], [a, D, z]], [F.ox, 0, F.oz], c); faccia([[0, 0, y], [L, 0, y], [b, D, y], [a, D, y]], [0, -1, 0], chiara(c)); faccia([[0, 0, z], [L, 0, z], [b, D, z], [a, D, z]], [0, 1, 0], c.map((v) => v * 0.7));
     }
     if (M.f) for (let f = 0; f < nu; f++) if (f * fh < tetto) this.listello(FQ(f * fh), f * fh > yj - 0.1 ? -e0 - 0.05 : -0.05, f * fh > yj - 0.1 ? L + e1 + 0.05 : L + 0.05, f * fh - 0.13, f * fh + 0.13, 0.05, M.f, T0);
     for (const x of M.extra) if (x[0] === 'spalla') { const s = x[3] / 100, y = (x[1] - 1) * fh; if (y < su) this.listello(FQ(y), s - 0.09, s + 0.09, y, Math.min(su, x[2] * fh), x[4] / 100, x[5] < 0 ? m[0] : x[5], T0); }   // muro che chiude di fianco i balconi
-    else if (x[0] === 'luce') { const y = piede + x[1] / 100, s = x[2] / 100, w = x[3] / 200, h = x[4] / 100, Fq = FQ(y); this.listello(Fq, s - w - 0.07, s + w + 0.07, y - 0.07, y + h + 0.05, 0.09, scala(m[0], 0.82), T0); this.listello(Fq, s - w, s + w, y, y + h, 0.1, 0x2a3036, T0); }   // finestrella della scala, a mezzo piano
+    else if (x[0] === 'luce') { const y = quota(Q, piede, x[1]), s = x[2] / 100, w = x[3] / 200, h = x[4] / 100, Fq = FQ(y), t = (x[5] ?? -1) < 0 ? 0xe4e1d8 : x[5]; this.listello(Fq, s - w - 0.06, s + w + 0.06, y - 0.06, y + h + 0.05, 0.05, t, T0); this.listello(Fq, s - w, s + w, y, y + h, 0.06, 0x5b6b76, T0, x[6] ? 2 : 1); if (!x[6] && w > 0.45) this.listello(Fq, s - 0.025, s + 0.025, y, y + h, 0.075, t, T0); }   // finestrella della scala, a mezzo piano
+    else if (x[0] === 'pali') { const y = (x[1] - 1) * fh + 0.1, z = Math.min(tetto, x[2] * fh), a = x[3] / 100, b = x[4] / 100, n = Math.max(1, Math.round((b - a) / (x[6] / 100))), FP = { ...FQ(y) }; FP.xa += F.ox * (x[5] / 100 - 0.05); FP.za += F.oz * (x[5] / 100 - 0.05); for (let i = 0; i <= n && z > y; i++) { const s = a + (b - a) * i / n; this.listello(FP, s - 0.04, s + 0.04, y, z, 0.08, x[7] < 0 ? 0xe9e8e2 : x[7], T0); } }   // montanti sul filo dei balconi
     else if (x[0] === 'veranda') for (let f = x[1]; f <= x[2] && f * fh <= tetto + 0.3; f++) {   // balcone chiuso a vetri: specchio scuro e telaio
       const a = x[3] / 100, b = x[4] / 100, D = x[5] / 100, y = (f - 1) * fh + 0.19, z = Math.min(tetto, f * fh - 0.02), t = x[6] < 0 ? 0xe9e8e2 : x[6], n = Math.max(1, Math.round((b - a) / 0.95)); this.listello(FQ(y), a, b, y, z, D, 0x5b6b76, T0, 1);
       const FV = { ...FQ(y) }; FV.xa += F.ox * (D - 0.03); FV.za += F.oz * (D - 0.03); for (let i = 0; i <= n; i++) { const s = a + (b - a) * i / n; this.listello(FV, s - 0.03, s + 0.03, y, z, 0.06, t, T0); } for (const [p, q] of [[y, y + 0.06], [y + 0.95, y + 1.03], [z - 0.3, z]]) this.listello(FQ(y), a - 0.02, b + 0.02, p, q, D + 0.025, t, T0);
     }
     else if (x[0] === 'lesena') this.listello(FA, (x[1] - x[2] / 2) / 100, (x[1] + x[2] / 2) / 100, J ? yj : sopra(giu, x) ? 0 : Math.max(y0, piede - 0.3), su, 0.08, x[3] < 0 ? 0xded6c4 : x[3], T0); else if (x[0] === 'fascia') {
-      const alta = piede + x[1] / 100 > yj - 0.1, y = (x[1] - x[2] / 2) / 100, z = (x[1] + x[2] / 2) / 100; let T = [alta ? [-e0 - 0.06, L + e1 + 0.06] : [-0.06, L + 0.06]];
+      const yq = quota(Q, piede, x[1]), alta = yq > yj - 0.1, y = yq - piede - x[2] / 200, z = yq - piede + x[2] / 200; let T = [alta ? [-e0 - 0.06, L + e1 + 0.06] : [-0.06, L + 0.06]];
       for (const g of [...giu.filter((g) => g.y < z - 0.02 && g.y + (g.y ? g.h - g.y : g.h) > y + 0.02), ...(F.gd ? [F.gd] : [])]) if (!alta) T = T.flatMap(([a, b]) => (g.s1 <= a || g.s0 >= b ? [[a, b]] : [[a, g.s0], [g.s1, b]].filter(([a, b]) => b - a > 0.05)));   // uno zoccolo non passa davanti alle porte
       for (const [a, b] of T) this.listello(alta ? FA : F, a, b, piede + y, piede + z, 0.06, x[3] < 0 ? 0xded6c4 : x[3], T0);
     }
@@ -303,17 +312,17 @@ export class Muri {
 const su = [0, 1, 0], mul = (c, x) => [c[0] * x, c[1] * x, c[2] * x], SOTTO = cl(0xa9a196), COTTO = cl(0xb5673f), VERDE = [0x4f7a3a, 0x6b8f45, 0x5a7d4f].map(cl), CLIMA = cl(0xe4e4df);
 function* dettagli(G, R, L, { P: P0, trave: trave0, libero: libero0, nn, ns, nd, w, TM }) {
   const sb = L.mu.j ? L.mu.j[0] / 100 : 0, ya = L.mu.Q.Yf + (sb ? (L.mu.j[5] - 1) * L.mu.Q.fh : 0) - 0.25, P = sb ? (s, t, y) => P0(s, y > ya ? t + sb : t, y) : P0, trave = sb ? (s0, s1, t0, t1, y0, ...e) => trave0(s0, s1, y0 > ya ? t0 + sb : t0, y0 > ya ? t1 + sb : t1, y0, ...e) : trave0, libero = sb ? (l, a, b, D, y) => libero0(l, a, b, y > ya ? D + sb : D, y) : libero0;   // sullo sbalzo i pezzi stanno più in fuori
-  const logge = L.mu.extra.filter((x) => x[0] === 'pannello' && x[7]), loggia = (s, y) => { y = (y - L.mu.ge) * 100; return logge.findLast((x) => s * 100 > x[3] && s * 100 < x[4] && y > x[1] - 20 && y < x[2]); }, rientro = (s, y) => { const x = loggia(s, y); return x ? x[7] / 100 : 0; }, e0 = L.mu.j ? L.mu.j[1] / 100 : 0, e1 = L.mu.j ? L.mu.j[2] / 100 : 0;
+  const logge = L.mu.extra.filter((x) => x[0] === 'pannello' && x[7]), loggia = (s, y) => { y -= L.mu.Q.Yf; const q = (v) => quota(L.mu.Q, L.mu.ge - L.mu.Q.Yf, v); return logge.findLast((x) => s * 100 > x[3] && s * 100 < x[4] && y > q(x[1]) - 0.2 && y < q(x[2])); }, rientro = (s, y) => { const x = loggia(s, y); return x ? x[7] / 100 : 0; }, e0 = L.mu.j ? L.mu.j[1] / 100 : 0, e1 = L.mu.j ? L.mu.j[2] / 100 : 0;
   const M = L.mu, { Q, col, balc, giu, extra } = M, fh = Q.fh, k = fh / 3.05, Y = (f) => Q.Yf + (f - 1) * fh, CH = cl(M.k || 0xdcd6c8), yt = L.yt, n = L.n;
   for (const b of balc) {
-    const sol = cl(b.so < 0 ? (M.k || PANNA) : b.so), ring = b.ring, fer = ring === 4 ? cl(0xf0ede4) : ring === 2 && b.fe < 0 ? sol : b.fe < 0 ? FERRO[0] : cl(b.fe);
+    const sol = cl(b.so < 0 ? (M.k || PANNA) : b.so), ring = b.ring, fer = ring === 4 ? cl(0xf0ede4) : ring === 2 && b.fe < 0 ? sol : b.fe < 0 ? FERRO[0] : cl(b.fe), opalino = ring === 3 && b.fe >= 0 && ferro(b.fe) > 3;
     for (let f = b.p0; f <= Math.min(b.p1, Q.nU); f++) {
       const y0 = Y(f), ys = y0 + 0.18, yr = y0 + 1.18; if (yr > yt + 0.05) break; const lo = loggia((b.s0 + b.s1) / 2, y0 + 1), ap = lo && lo[8] || [-1, -1], ri = lo ? lo[7] / 100 : 0, piu = Math.max(0, -ri), s0 = ap[0] >= 0 && b.s0 < 0.1 ? -e0 - b.D : b.s0, s1 = ap[1] >= 0 && b.s1 > L.L - 0.1 ? L.L + e1 + b.D : b.s1;   // loggia aperta sullo spigolo: il balcone lo gira
       const raso = f < 3 && [s0, s1].some((s) => { const q = P(s, 0.6, 0); return w.groundAt(q[0], q[2]) > y0 - 2.15; }), D = raso ? 0.12 : (libero(L, b.s0, b.s1, b.D, y0) ? b.D : libero(L, b.s0, b.s1, 0.5, y0) ? Math.min(0.5, b.D) : 0.12) + piu, din = D - 0.05, rt = -ri, fi = ri > 0 ? -ri : piu;
       trave(s0, s1, rt, D, y0, ys - 0.03, sol, 11, SOTTO); trave(s0 - 0.015, s1 + 0.015, rt, D + 0.02, ys - 0.03, ys, mul(sol, 1.06), 15, SOTTO);   // soletta, col bordo di marmo che sporge un filo
-      const V = (p0, p1, un, l) => G.q(P(p0[0], p0[1], ys), P(p1[0], p1[1], ys), P(p1[0], p1[1], yr), P(p0[0], p0[1], yr), un, fer, ring, 0, l, 0, 1), gr = Math.max(1, Math.round((s1 - s0) / TM)) * TM, gd = ring === 2 ? 0.3 : Math.max(0.5, Math.round(D / TM * 2) / 2) * TM;
+      const V1 = (p0, p1, un, l, c, k, a, b) => G.q(P(p0[0], p0[1], ys + a), P(p1[0], p1[1], ys + a), P(p1[0], p1[1], ys + b), P(p0[0], p0[1], ys + b), un, c, k, 0, l, a, b), V = (p0, p1, un, l) => { if (ring === 5) { V1(p0, p1, un, l, sol, 5, 0, 0.523); V1(p0, p1, un, l, fer, 5, 0.523, 1); } else V1(p0, p1, un, l, opalino ? mul(fer, 0.95) : fer, opalino ? 2 : ring, 0, 1); }, gr = Math.max(1, Math.round((s1 - s0) / TM)) * TM, gd = ring === 2 ? 0.3 : Math.max(0.5, Math.round(D / TM * 2) / 2) * TM;
       V([s0 + 0.03, din], [s1 - 0.03, din], nn, gr); for (const [s, m, a] of [[s0 + 0.03, ns, ap[0]], [s1 - 0.03, nd, ap[1]]]) { const t = a >= 0 && a > 0 ? din : a === 0 ? fi : piu; if (t < din) V([s, t], [s, din], m, a === 0 ? Math.max(0.5, Math.round((din - t) / TM * 2) / 2) * TM : gd); }   // di fianco; se di là c'è un'altra loggia continua la sua ringhiera
-      const pieno = ring === 2 || ring === 4, hw = pieno ? 0.07 : 0.03, hh = pieno ? 0.07 : 0.035, fc = ring === 2 ? mul(fer, 1.08) : ring === 5 ? sol : fer; trave(s0 - 0.01, s1 + 0.01, din - hw, din + hw, yr - hh, yr + 0.01, fc, 7); if (D > 0.3 || ap[0] === 0 || ap[1] === 0) for (const [s, a] of [[s0 + 0.03, ap[0]], [s1 - 0.03, ap[1]]]) if (a <= 0) trave(s - hw, s + hw, a === 0 ? fi : piu, din, yr - hh, yr + 0.01, fc, 4);
+      const pieno = ring === 2 || ring === 4, hw = pieno ? 0.07 : 0.03, hh = pieno ? 0.07 : 0.035, fc = ring === 2 ? mul(fer, 1.08) : opalino ? FERRO[5] : fer; trave(s0 - 0.01, s1 + 0.01, din - hw, din + hw, yr - hh, yr + 0.01, fc, 7); if (D > 0.3 || ap[0] === 0 || ap[1] === 0) for (const [s, a] of [[s0 + 0.03, ap[0]], [s1 - 0.03, ap[1]]]) if (a <= 0) trave(s - hw, s + hw, a === 0 ? fi : piu, din, yr - hh, yr + 0.01, fc, 4);
       if (D > 0.6 && !piu && ring !== 2) for (let i = 0; i < Math.floor((s1 - s0) / 1.6); i++) {   // un vaso ogni tanto
         const h = caso(R.sd + i, f * 7 + Math.round(s0)); if (h > 0.25) continue; const x = s0 + 0.4 + i * 1.6 + h * 2, v = VERDE[Math.floor(h * 99) % 3], y1 = ys + 0.22, y2 = y1 + 0.35 + h; trave(x - 0.12, x + 0.12, din - 0.32, din - 0.08, ys, y1, COTTO, 7);
         G.q(P(x - 0.25, din - 0.2, y1 - 0.05), P(x + 0.25, din - 0.2, y1 - 0.05), P(x + 0.25, din - 0.2, y2), P(x - 0.25, din - 0.2, y2), nn, v, 7, 0.64, 1.17, 0.05, 0.95); G.q(P(x, din - 0.42, y1 - 0.05), P(x, din + 0.02, y1 - 0.05), P(x, din + 0.02, y2), P(x, din - 0.42, y2), nd, v, 7, 0.64, 1.17, 0.05, 0.95); }
@@ -331,7 +340,7 @@ function* dettagli(G, R, L, { P: P0, trave: trave0, libero: libero0, nn, ns, nd,
       const a0 = x[2] / 100, a1 = x[3] / 100, T = [cl(x[4]), cl(x[5] < 0 ? x[4] : x[5])], yA = p < 1 ? M.ge + Math.min(M.ht - 0.12, Math.max(0, ...giu.filter((g) => g.s1 > a0 + 0.1 && g.s0 < a1 - 0.1).map((g) => g.y + g.h * (g.y ? 0 : 1))) || 3.1) : Y(p) + 2.75 * k, b = balc.find((b) => p >= b.p0 && p <= b.p1 && b.s1 > a0 && b.s0 < a1), D = x[6] > 0 ? x[6] / 100 : p < 1 ? 1.2 : b ? b.D + 0.12 : 0.9, yB = yA - 0.42 * D - (p < 1 ? 0 : 0.35), nt = [n[0] * 0.6, 0.8, n[1] * 0.6], N = Math.max(2, Math.round((a1 - a0) / 0.3)); if (!libero(L, a0, a1, D, yB)) continue;
       trave(a0 - 0.03, a1 + 0.03, 0, 0.12, yA - 0.02, yA + 0.1, cl(0xd9d6cc), 15); for (let r = 0; r < N; r++) { const x0 = a0 + (a1 - a0) * r / N, x1 = a0 + (a1 - a0) * (r + 1) / N, c = T[r & 1]; G.q(P(x0, 0.05, yA), P(x1, 0.05, yA), P(x1, D, yB), P(x0, D, yB), nt, c); G.q(P(x0, D, yB - 0.2), P(x1, D, yB - 0.2), P(x1, D, yB), P(x0, D, yB), nn, mul(c, 0.95)); }
     } else if (x[0] === 'tettoia') {   // lastra traslucida inclinata, su due bracci
-      const a = x[2] / 100, b = x[3] / 100, D = x[4] / 100, y = Y(p) + 2.62 * k, c = cl(x[5] < 0 ? 0xe2d9a8 : x[5]), nt = [n[0] * 0.25, 0.97, n[1] * 0.25]; G.q(P(a, 0.02, y), P(b, 0.02, y), P(b, D, y - 0.3), P(a, D, y - 0.3), nt, c); trave(a, b, D - 0.03, D, y - 0.35, y - 0.29, FERRO[4], 15); for (const s of [a + 0.03, b - 0.03]) trave(s - 0.02, s + 0.02, 0, D, y - 0.36, y - 0.32, FERRO[0], 15);
+      const a = x[2] / 100, b = x[3] / 100, D = x[4] / 100, y = Y(p) + 2.62 * k, c = cl(x[5] < 0 ? 0xe2d9a8 : x[5]), nt = [n[0] * 0.25, 0.97, n[1] * 0.25]; G.q(P(a, 0.02, y), P(b, 0.02, y), P(b, D, y - 0.3), P(a, D, y - 0.3), nt, c); trave(a, b, D - 0.03, D, y - 0.35, y - 0.29, FERRO[7], 15); for (const s of [a + 0.03, b - 0.03]) trave(s - 0.02, s + 0.02, 0, D, y - 0.36, y - 0.32, FERRO[0], 15);
     } else if (x[0] === 'clima') {
       const s = x[2] / 100, y = p < 1 ? M.ge + 2.5 : Y(p) + 0.32; if (!balc.some((b) => p >= b.p0 && p <= b.p1 && s > b.s0 && s < b.s1) && !libero(L, s - 0.4, s + 0.4, 0.38, y)) continue; const r = p < 1 ? 0 : rientro(s, y + 0.3); trave(s - 0.4, s + 0.4, 0.05 - r, 0.35 - r, y, y + 0.56, CLIMA, 14);
       G.q(P(s - 0.4, 0.35 - r, y), P(s + 0.4, 0.35 - r, y), P(s + 0.4, 0.35 - r, y + 0.56), P(s - 0.4, 0.35 - r, y + 0.56), nn, CLIMA, 7, 0.02, 0.58, 0.12, 0.88); for (const d of [-0.28, 0.28]) trave(s + d - 0.02, s + d + 0.02, -r, 0.34 - r, y - 0.05, y, FERRO[0], 11);

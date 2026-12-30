@@ -236,17 +236,35 @@ export function planEdge(b, q, e, L, nb, porte = null) {
 }
 // (gt81) lo stesso per un lato rilevato dal vero (js/muri.js): le vetrine sono quelle misurate, ognuna con la sua larghezza e altezza. Ogni negozio dei dati va
 // sulla vetrina più vicina (due sulla stessa se è larga), o su una serranda se vetrine non ce ne sono; le altre vetrine prendono una bottega senza nome.
+// Un negozio misurato sulla fotografia ha anche larghezza (cm), tinta del fondo e della scritta: [nome, posto, tinta, mestiere, 0, 0, larghezza, fondo, scritta]; la sua insegna
+// sta dov'è dal vero, larga com'è, e le vetrine sotto sono tutte sue; niente tende o targhe inventate.
 // giu = [{ t: 4 vetrina, 5 serranda, 10 vetrata…, s0, s1, h, k: tinta, cel }]; torna lo stesso elenco con le vetrine divise in campate e la loro casella
 export function planMuri(b, q, e, L, giu, ht, porte = []) {
   const shops = e[3] || [], room = e.length > 4 ? e[4] / 10 : (e[2] ? 1.0 : 0), key = b.id + ':' + q, items = [], out = giu.filter((g) => g.t !== 4), wallL = lum(b.g ?? b.c ?? '#d8c8a8');
-  const V = giu.filter((g) => g.t === 4).map((g) => ({ g, su: [] })), S = giu.filter((g) => g.t === 5 || g.t === 10).map((g) => ({ g, su: [] })), fuori = [], lontana = (v, s) => Math.max(0, v.g.s0 - s, s - v.g.s1) + 0.1 * Math.abs((v.g.s0 + v.g.s1) / 2 - s);
+  const V = giu.filter((g) => g.t === 4).map((g) => ({ g, su: [] })), S = giu.filter((g) => g.t === 5 || g.t === 10).map((g) => ({ g, su: [] })), fuori = [], misurati = [], lontana = (v, s) => Math.max(0, v.g.s0 - s, s - v.g.s1) + 0.1 * Math.abs((v.g.s0 + v.g.s1) / 2 - s);
+  for (const sh of shops) if (sh[6]) {
+    const kind = String(sh[3] || ''), name = sh[0] || LABEL[kind] || '', w = Math.min(L, sh[6] / 100), s = Math.max(w / 2, Math.min(L - w / 2, sh[1] * L)), a = s - w / 2, z = s + w / 2;
+    const sue = [...V, ...S].filter((v) => !v.di && Math.min(v.g.s1, z) - Math.max(v.g.s0, a) > 0.5 * Math.min(w, v.g.s1 - v.g.s0)); for (const v of sue) v.di = { name, kind };
+    misurati.push({ name, kind, sh, s, w, h: Math.max(0, ...sue.map((v) => v.g.h)) || 2.7 });
+  }
   for (const sh of shops) {
+    if (sh[6]) continue;
     let kind = String(sh[3] || ''); const only = kind.endsWith('!'); if (only) kind = kind.slice(0, -1); const name = sh[0] || LABEL[kind] || '', o = porte.find((o) => o.n === name && Math.abs(o.f - sh[1]) * L < 6), u = { name, kind, s: (o ? o.f : sh[1]) * L, sh };
-    const cerca = (E, m) => E.filter((v) => (v.su.length + 1) * 1.7 <= v.g.s1 - v.g.s0 || !v.su.length).map((v) => [lontana(v, u.s), v]).filter((x) => x[0] < m).sort((x, y) => x[0] - y[0])[0], v = !only && (cerca(V, 7) || cerca(S, 4)); if (v) v[1].su.push(u); else fuori.push({ ...u, only });
+    const cerca = (E, m) => E.filter((v) => !v.di && (v.su.length + 1) * 1.7 <= v.g.s1 - v.g.s0 || !v.su.length).map((v) => [lontana(v, u.s), v]).filter((x) => x[0] < m).sort((x, y) => x[0] - y[0])[0], v = !only && (cerca(V, 7) || cerca(S, 4)); if (v) v[1].su.push(u); else fuori.push({ ...u, only });
   }
   const ctx = (g, bw) => { const y1 = Math.max(g.h + .34, Math.min(ht - .05, g.h + .75)), y0 = Math.min(g.h + .05, y1 - .34); return { key, bw, fh: Math.min(ht, 3.6), room, wallL, yWin: g.h, y0, y1: Math.min(y1, y0 + .7), bandH: Math.min(y1 - y0, .7), L, gf: 1, via: shops.length > 0, storico: b.k === 'storico' || b.k === 'centro' }; };
+  const tinta = (c) => '#' + (c & 0xffffff).toString(16).padStart(6, '0');
+  for (const m of misurati) {
+    const st = makeStyle(m.kind, m.name + '|' + key), C = ctx({ h: m.h }, m.w), n0 = items.length; st.awn = false; st.glass = 0; if (!/fascia|luce|legno|metal|pill/.test(st.type)) st.type = 'fascia';
+    if (m.sh[7] >= 0) { st.bg = tinta(m.sh[7]); st.full = true; } if (m.sh[8] >= 0) st.fg = tinta(m.sh[8]); if (Math.abs(lum(st.bg) - lum(st.fg)) < 45) st.fg = lum(st.bg) > 130 ? '#22262a' : '#f4f1e8';
+    shopItems({ k0: m.s / m.w - 0.5, k1: m.s / m.w - 0.5, name: m.name, kind: m.kind }, st, m.name, C, items); for (let k = n0; k < items.length; k++) items[k].vero = 1;
+  }
   for (const v of [...V, ...S]) {
-    const { g, su } = v, W = g.s1 - g.s0; su.sort((a, z) => a.s - z.s); if (g.t !== 4 && !su.length) continue;
+    const { g, su } = v, W = g.s1 - g.s0;
+    if (v.di) {
+      if (g.t === 4) { const st = makeStyle(v.di.kind, v.di.name + '|' + key), n = Math.max(1, Math.round(W / 3.1)), suo = CELLE[v.di.kind]; for (let k = 0; k < n; k++) { const c = pk(suo || (k && st.F.cells2) || st.F.cells, hs(key, v.di.name, k ? 'c2' : 'c')); out.push({ ...g, s0: g.s0 + W * k / n, s1: g.s0 + W * (k + 1) / n, cel: 32 + c[0] * 8 + c[1], k: g.k < 0 ? toInt(st.frame) : g.k }); } }
+      continue;
+    } su.sort((a, z) => a.s - z.s); if (g.t !== 4 && !su.length) continue;
     const m = Math.max(1, su.length); for (let i = 0; i < m; i++) {   // un pezzo di vetrina per negozio, a campate di tre metri
       const a = g.s0 + W * i / m, w = W / m, n = Math.max(1, Math.round(w / 3.1)), bw = w / n, C = ctx(g, bw), un = { k0: a / bw, k1: a / bw + n - 1, name: su[i] ? su[i].name : '', kind: su[i] ? su[i].kind : '', vetro: 1 }, celle = [], setBay = (k, c, t) => celle.push([c, t]);
       if (su[i]) { const st = makeStyle(un.kind, un.name + '|' + key), suo = CELLE[un.kind]; for (let k = 0; k < n; k++) setBay(k, pk(suo || (k && st.F.cells2) || st.F.cells, hs(key, un.name, k ? 'c2' : 'c')), st.frame); const n0 = items.length; shopItems(un, st, un.name, C, items); for (let k = n0; k < items.length; k++) items[k].vero = 1; }
@@ -296,11 +314,11 @@ function freeUnit(un, C, items, setBay, e) {
   let what = bar ? wpk([['tenda', C.via ? 14 : 40], ['mestiere', C.via ? 6 : 16], ['chiuso', 26], ['casa', 54]], u('w'))
     : wpk([['tenda', C.via ? 9 : 4], ['mestiere', C.via ? 7 : 3], ['vecchia', 7], ['chiuso', 20], ['casa', 62]], u('w'));
   const yb = (C.y0 + C.y1) / 2;
-  if (un.vetro) what = wpk([['tenda', 30], ['mestiere', 22], ['vetrina', 48]], u('w'));   // (gt81) una vetrina vista dal vero resta una vetrina
+  if (un.vetro) what = wpk([['mestiere', 12], ['vetrina', 88]], u('w'));   // (gt81) una vetrina vista dal vero resta una vetrina, quasi sempre senza insegna: se ci fosse stata, sarebbe nella scheda
   else if (C.L < 1.8) { setBay(un.k0, [13, 0], '#808080'); return; }   // lato troppo corto per una vetrina: zoccolo e muro
   const tinta = pk(SERR, hs(C.key, 'sr'));
   if (what === 'casa') {
-    for (let k = un.k0; k <= un.k1; k++) {
+    for (let k = un.k0; k <= un.k1 + 1e-6; k++) {
       const v = (t) => hs(key, k, t), c = C.bw < 2.3 ? wpk([[[11, 1], 4], [[13, 0], 3], [[11, 3], 3]], v('c')) : C.storico
         ? wpk([[[9, 6], 16], [[8, 0], 8], [[8, 3], 6], [[8, 1], 24], [[11, 2], 10], [[11, 3], 10], [[13, 1], 12], [[11, 5], 14]], v('c'))
         : wpk([[[14, 6], 20], [[11, 1], 16], [[11, 2], 14], [[11, 3], 10], [[11, 4], 13], [[11, 6], 9], [[13, 1], 10], [[11, 5], 8]], v('c'));
@@ -310,12 +328,12 @@ function freeUnit(un, C, items, setBay, e) {
   }
   const suo = CELLE[kind]; let cells = bar ? [[12, 0], [12, 1], [12, 2], [12, 3], [12, 4], [12, 5]] : suo || SHOPCELLS;
   let frame = pk(bar ? FAM.bar.frames : FRAMES, u('fr'));
-  if (C.bw < 2.3) cells = [[15, 7], [9, 3]];
+  if (C.bw < 2.3) cells = un.vetro ? [[15, 7], [9, 1]] : [[15, 7], [9, 3]];
   if (what === 'chiuso') cells = bar ? [[12, 6]] : [[9, 3], [9, 3], [9, 3], [11, 5], [15, 3]];
   if (what === 'vecchia') cells = [[9, 3], [15, 6], [15, 3], [9, 7]];
   const c0 = pk(cells, u('c')), serra = (c) => (c[0] === 9 || c[0] === 15) && c[1] === 3 || c[0] === 12 && c[1] === 6 || c[0] === 11 && c[1] === 5;
   if (c0[0] === 15 && c0[1] === 0) frame = pk(WOODS, u('wd'));
-  for (let k = un.k0; k <= un.k1; k++) { const c = k === un.k0 ? c0 : pk(cells, hs(key, k, 'c')); setBay(k, c, serra(c) ? tinta : frame); }
+  for (let k = un.k0; k <= un.k1 + 1e-6; k++) { const c = k === un.k0 ? c0 : pk(cells, hs(key, k, 'c')); setBay(k, c, serra(c) ? tinta : frame); }
   const lab = what === 'mestiere' && st.type === 'tenda' || what === 'tenda' && bar && u('bt') < .3;   // tenda con la parola del mestiere
   const sign = what === 'vecchia' || what === 'mestiere' && !lab;                                         // sopra c'è una fascia
   const ya = C.yWin + (lab ? .2 : sign ? .03 : .14), val = lab ? .27 : .15;
