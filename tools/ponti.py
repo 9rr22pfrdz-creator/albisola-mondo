@@ -17,7 +17,17 @@ RIALZI = [
     dict(area=[(-381, 965.7), (-383.4, 971.6), (-395, 976.4), (-408.5, 981.5), (-410.5, 976.7), (-397, 971.5)], y=lambda x, z: 6.4 - 3 * min(1, max(0, (-386 - x) / 22)), scarpa=.6, muri=[], fuori=[]),   # rampa verso il lungomare di Albissola
 ]
 # ---- posti dove il terreno smussato fa un dosso che non c'e': dentro l'area si abbassa alla quota data (gt85: spiazzo sotto la spalla della ferrovia in via Casarino)
-ABBASSA = [dict(area=[(-506.4, 402), (-528, 407), (-531, 421), (-528, 440), (-504, 440)], y=4.6)]
+ABBASSA = [dict(area=[(-506.4, 402), (-528, 407), (-531, 421), (-528, 440), (-504, 440)], y=4.6),
+           dict(area=[(34.8, 345.9), (64.9, 326.2), (89.2, 311.5), (100.4, 305.9), (114.3, 300.2), (131.4, 294.5), (153.4, 289.4), (151.7, 282.2), (129.5, 287.3), (111.7, 293.2), (97.4, 299.1), (85.6, 304.9), (60.9, 319.9), (30.7, 339.7)], y=5.7),   # gt86: ai piedi del muro ad archetti di via Papa Sisto Quarto, dove il terrapieno della ferrovia scivolava sulla strada
+           # sottopasso di via San Sebastiano: fuori dai muri di cemento niente punte del terrapieno
+           dict(area=[(191.8, 197.8), (193.5, 204.6), (208.4, 201.1), (206.8, 194.3)], y=8.45),
+           dict(area=[(193.5, 204.6), (195.1, 211.4), (210.0, 207.9), (208.4, 201.1)], y=8.3),
+           dict(area=[(195.1, 211.4), (196.7, 218.3), (211.7, 214.7), (210.0, 207.9)], y=8.1),
+           dict(area=[(196.7, 218.3), (198.3, 225.1), (213.3, 221.5), (211.7, 214.7)], y=7.85),
+           dict(area=[(198.3, 225.1), (199.9, 231.9), (214.9, 228.4), (213.3, 221.5)], y=7.55),
+           dict(area=[(199.9, 231.9), (201.5, 238.7), (216.5, 235.2), (214.9, 228.4)], y=7.2),
+           dict(area=[(201.5, 238.7), (203.1, 245.5), (218.1, 242.0), (216.5, 235.2)], y=6.9),
+           dict(area=[(203.1, 245.5), (206.5, 260.1), (221.5, 256.6), (218.1, 242.0)], y=6.75)]
 # ---- impalcati: id nel riquadro -> campi nuovi (w = larghezza guidabile, mano = lo disegna js/ponti.js, mr = cordoli dei marciapiedi rialzati a destra e a sinistra dell'asse e alzata)
 P = lambda c: [round(v, 2) for x, y, z in c for v in (x, y, z)]
 def asse(a, b, y, n=20):   # y(s) lungo un asse dritto

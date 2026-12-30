@@ -9,20 +9,21 @@
 // fai disegna i pezzi in più nella mesh dei muri del riquadro (colori lineari nei vertici): nessuna chiamata di disegno e
 // nessuno shader in più. S = { quad(a, b, c, d, col), tri(a, b, c, col), prism, post, ground(x, z), lin(0xrrggbb), coll, t, d,
 // lato(b, q) -> { a, b, u, n, L } (estremi, direzione lungo il lato, normale verso fuori, lunghezza), scatola(o, u, n, s0, s1, t0, t1, y0, y1, col) }
-import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt85';
-import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt85';
-import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt85';
-import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt85';
-import { CAPO, CAPO_PUNTI, CAPO_LONTANI } from './luoghi_capo.js?v=gt85';
-import { LEVANTE_PUNTI } from './luoghi_levante.js?v=gt85';
-import { PONENTE_PUNTI } from './luoghi_ponente.js?v=gt85';
-import { sopra } from './sopra.js?v=gt85';
-import { PONTI_PUNTI } from './ponti.js?v=gt85';
+import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt86';
+import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt86';
+import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt86';
+import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt86';
+import { CAPO, CAPO_PUNTI, CAPO_LONTANI } from './luoghi_capo.js?v=gt86';
+import { LEVANTE_PUNTI } from './luoghi_levante.js?v=gt86';
+import { PONENTE_PUNTI } from './luoghi_ponente.js?v=gt86';
+import { NORD_PUNTI } from './luoghi_nord.js?v=gt86';
+import { sopra } from './sopra.js?v=gt86';
+import { PONTI_PUNTI } from './ponti.js?v=gt86';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI, ...SUPERIORE, ...CAPO };
 // monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto
-const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...SUPERIORE_PUNTI, ...CAPO_PUNTI, ...PONTI_PUNTI, ...LEVANTE_PUNTI, ...PONENTE_PUNTI], LONTANI = [...SUPERIORE_LONTANI, ...PORTO_LONTANI, ...PAESI_LONTANI, ...CAPO_LONTANI];
+const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...SUPERIORE_PUNTI, ...CAPO_PUNTI, ...PONTI_PUNTI, ...LEVANTE_PUNTI, ...PONENTE_PUNTI, ...NORD_PUNTI], LONTANI = [...SUPERIORE_LONTANI, ...PORTO_LONTANI, ...PAESI_LONTANI, ...CAPO_LONTANI];
 // posti da tenere liberi: niente alberi, arredi, ombrelloni o auto ferme dentro monumenti, vasche, disegni a terra e cabine
 // (libero: metri attorno al punto; vuoti: [[x, z, r], …] quando il cerchio attorno al punto non basta; muri: funzione (w) che dice
 // quali muretti e recinzioni dei dati (d.wl) il luogo ridisegna per conto suo: finiscono in d.wlx invece che nei muri generici)

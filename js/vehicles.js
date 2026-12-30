@@ -1,18 +1,18 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { tintaStrada } from './tinte.js?v=gt85';
-import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt85';
-import { cabinGeo } from './cabin.js?v=gt85';
-import { CAR_SPEC } from './car.js?v=gt85';
-import { morbida, molle } from './molle.js?v=gt85';   // quanto è rigida la scocca (gt72)
-import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt85';
-import { segnaRuota, perTraffico } from './ruote.js?v=gt85';
-import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt85';
-import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt85';   // velivoli (gt59)
-import { VOLO } from './volo.js?v=gt85';
-import { proiettore } from './proietta.js?v=gt85';
-import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, scoccaA, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt85';   // forme disegnate a parte (gt64)
+import { tintaStrada } from './tinte.js?v=gt86';
+import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt86';
+import { cabinGeo } from './cabin.js?v=gt86';
+import { CAR_SPEC } from './car.js?v=gt86';
+import { morbida, molle } from './molle.js?v=gt86';   // quanto è rigida la scocca (gt72)
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt86';
+import { segnaRuota, perTraffico } from './ruote.js?v=gt86';
+import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt86';
+import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt86';   // velivoli (gt59)
+import { VOLO } from './volo.js?v=gt86';
+import { proiettore } from './proietta.js?v=gt86';
+import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, scoccaA, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt86';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),

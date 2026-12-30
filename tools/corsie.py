@@ -26,6 +26,8 @@ def carica():
         for i, e in enumerate(E):
             if e[0] in J or e[1] in J: p['tratti'].setdefault(str(i), e)
         p['rett'] = RETT; json.dump(p, open(PRIMA, 'w'), separators=(',', ':'))
+    if 'quanti' not in p: p['quanti'] = len(E); json.dump(p, open(PRIMA, 'w'), separators=(',', ':'))
+    del E[p['quanti']:]   # i tratti nuovi (NUOVI) stanno in coda: si rifanno ogni volta
     [N.__setitem__(int(i), v) for i, v in p['nodi'].items()]; [E.__setitem__(int(i), v) for i, v in p['tratti'].items()]
     return net
 
@@ -50,6 +52,10 @@ def applica():
         if 'bandiere' in c: e[7] = c['bandiere']
         if 'limite' in c: e[6] = c['limite']
         if 'senso' in c: e[5] = c['senso']   # 1 = senso unico nel verso del tratto
+    for q in vie_zona.NUOVI:   # seconda carreggiata di una via che la rete aveva a tratto unico: senso unico, in verso opposto ai tratti che costeggia
+        P = []
+        for i in q['indietro']: p = E[i][9]; P += [p[k:k + 3] for k in range(0, len(p), 3)][::-1]
+        e = [q['da'], q['a'], *E[q['indietro'][0]][2:9], [v for t in P for v in t], []]; e[5] = 1; e[4] = q.get('hw', e[4]); E.append(e); rimetti(net, len(E) - 1, [N[e[0]][:2], *[pt(k) for k in q['punti']], N[e[1]][:2]]); vie_zona.TRATTI[len(E) - 1] = (net['names'][e[2]], None); toccati.add(len(E) - 1)
     return net, sorted(toccati)
 
 def ostacoli():

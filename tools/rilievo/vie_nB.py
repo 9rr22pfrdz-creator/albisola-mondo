@@ -98,13 +98,13 @@ def ALTRO(V):
            # a levante: siepe a sud e a nord dell'orto (ortofoto e carta)
            muro(n, 'd', px(209), px(247), 'siepe', 1.8), ('siepe', 1.6, [(214, 170.4), (230.2, 165.0), (246.3, 159.5), (250.1, 157.0), (250.6, 155.6)]),
            # sottopasso
-           muro(b, 's', 0, 61.6, 'cemento', 4.6), muro(b, 'd', 0, 61.6, 'cemento', 4.6), ('cemento', 3.0, [(195.3, 199.0), (193.2, 196.8)]), ('cemento', 3.0, [(204.3, 196.9), (204.2, 193.4)]), muro(b, 's', 62.2, 68, 'muretto', 2.4),
+           muro(b, 's', 0, 25, 'cemento', 6.5), muro(b, 'd', 0, 25, 'cemento', 6.5), muro(b, 's', 25, 61.6, 'cemento', 5.0), muro(b, 'd', 25, 61.6, 'cemento', 5.0), ('cemento', 3.0, [(195.3, 199.0), (193.2, 196.8)]), ('cemento', 3.0, [(204.3, 196.9), (204.2, 193.4)]), muro(b, 's', 62.2, 68, 'muretto', 2.4),
            # siepe fra la curva e la casa, vista in ortofoto
            muro(b, 'd', zs(320.5), zs(355.4), 'siepe', 1.9, .5),
            # muro di pietra della ferrovia intorno allo slargo
            fila([(172, 271.55), (186.5, 268.15), (196.55, 265.85), (195.95, 262.7), (204.2, 260.75), (209.6, 259.1)], 4.2),
            # via Papa Sisto Quarto: il muro di pietra cresce andando a ponente (sopra ci corre il parapetto ad archi)
-           pezzo(178.4, 165, 1.1), pezzo(165, 150, 1.7), pezzo(150, 135, 2.3), pezzo(135, 118, 2.9), pezzo(118, 100, 3.5), pezzo(100, 86, 4.2), pezzo(86, 28, 4.8),
+           pezzo(31.6, 27.1, 3.6),   # il resto, cogli archetti in cima, e' disegnato a mano in js/luoghi_nord.js
            muro(s, 's', sx(175.6), sx(161.6), 'siepe', 1.5, .4), muro(s, 's', sx(159.6), sx(132.8), 'siepe', 1.5, .4), muro(s, 's', sx(131.2), sx(92.2), 'siepe', 1.6, .4), muro(s, 's', sx(90.6), sx(80.4), 'siepe', 1.6, .4),
            muro(o, 's', sx(68.6), sx(33), 'muretto+ringhiera', 1.4), ('siepe', 1.5, [(176.6, 288.5), (177.1, 290.4), (178.1, 292.4)]), ('muretto', .6, pt(l, (4.8, 4.35), (11, 4.35))),
            ('sbarra', 1.0, [(177.2, 286.5), (177.6, 288.2)]), ('sbarra', 1.0, pt(s, (sx(79.6), -3.6), (sx(79.0), -2.4)))],

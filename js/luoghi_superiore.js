@@ -1,8 +1,8 @@
 // Luoghi simbolo di Albisola Superiore dalle foto fatte sul posto (vedi js/luoghi.js): San Nicolò col sagrato, la casa dipinta,
 // piazza della Libertà, l'ingresso del borgo, via Turati, corso Mazzini al casello (gt62). Piante dal rilievo e dall'ortofoto;
 // statue, pannelli, meridiana e pitture sono disegni originali e generici, non copie. s = metri lungo il muro, t = verso fuori, y = quota.
-import { asse } from './luoghi_centro.js?v=gt85';
-import { lato, sc, tondo, tornio, vaso, ingombro, suolo } from './luoghi_paesi.js?v=gt85';
+import { asse } from './luoghi_centro.js?v=gt86';
+import { lato, sc, tondo, tornio, vaso, ingombro, suolo } from './luoghi_paesi.js?v=gt86';
 
 const PI = Math.PI, caso = (a, b = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 const BIANCO = 0xf1e8d6, MARMO = 0xc9c7c1, SALMONE = 0xdca182, FERRO = 0x2f3133;
@@ -412,10 +412,10 @@ const GRIGIOAZ = { c: 0xd9c795, pieno: 0x8b93a8 };
 const balconiAz = (q, m) => (b, S) => { for (const e of q) { const F = lato(S, b, e); for (let f = 1; f < m; f++) balcone(S, F, F.L * 0.12, F.L * 0.88, b.y0 + b.fh * f + 0.03, 1.1, GRIGIOAZ); F.box(-0.3, F.L + 0.3, 0, 0.4, b.y1 - 0.2, b.y1 + 0.02, S.lin(0xe6dcc0), { s: 1 }); } };
 // muro della villa: arcate cieche, cornicione, balaustra e statue di pietra sui pilastrini
 function muroVilla(b, S, lati, y1) {
-  const { lin } = S, P = lin(0xb5a68b), P2 = lin(0x9a8b72), ST = lin(0xa39c8e), BU = lin(0x5c5345);
-  for (const q of lati) { const F = lato(S, b, q), L = F.L; if (L < 1.5) continue; const n = Math.max(1, Math.round(L / 4.4)), w = L / n, g = Math.min(suolo(F, S), b.y0) - 0.2; F.box(-0.02, L + 0.02, 0, 0.12, g, b.y0 + 0.6, P2);
+  const { lin } = S, P = lin(0xb9a592), P2 = lin(0x8f8272), ST = lin(0xa39c8e), BU = lin(0xd8ab74);   // arcate cieche ocra su intonaco rosato annerito (gt86)
+  for (const q of lati) { const F = lato(S, b, q), L = F.L; if (L < 1.5) continue; const n = Math.max(1, Math.round(L / 4.15)), w = L / n, g = Math.min(suolo(F, S), b.y0) - 0.2; F.box(-0.02, L + 0.02, 0, 0.12, g, b.y0 + 0.6, P2);
     for (let i = 0; i < n; i++) if (w > 3) F.arco(w * (i + 0.5), Math.min(2.7, w - 1.4), b.y0 + 0.6, y1 - 1.5, 0.02, BU, 0.28, P, 0.14, 8); for (let i = 0; i <= n; i++) { const s = Math.min(L - 0.3, Math.max(0.3, i * w)); F.box(s - 0.3, s + 0.3, 0, 0.16, b.y0 + 0.6, y1 - 0.9, P); }
-    F.corn(0, L, 0.05, 0.4, y1 - 0.9, y1, P); F.balau(0, L, -0.05, y1, 0.95, ST, 0.36); for (let i = 0; i <= n; i++) { const s = Math.min(L - 0.28, Math.max(0.28, i * w)); F.box(s - 0.28, s + 0.28, -0.33, 0.23, y1, y1 + 1.1, ST, { d: 1 }); if (i % 2) F.statua(s, -0.05, y1 + 1.1, 1.75, ST, i % 4 > 1 ? 1 : -1); else { const p = F.P(s, -0.05, 0); vaso(S, p[0], p[2], y1 + 1.1, ST, 0.75); } } }
+    F.corn(0, L, 0.05, 0.4, y1 - 0.9, y1, P); F.balau(0, L, -0.05, y1, 0.95, ST, 0.36); for (let i = 0; i <= n; i++) { const s = Math.min(L - 0.28, Math.max(0.28, i * w)); F.box(s - 0.28, s + 0.28, -0.33, 0.23, y1, y1 + 1.1, ST, { d: 1 }); if (i % 2) F.statua(s, -0.05, y1 + 1.1, 1.35, ST, i % 4 > 1 ? 1 : -1); else { const p = F.P(s, -0.05, 0); vaso(S, p[0], p[2], y1 + 1.1, ST, 0.75); } } }
 }
 // recinto di via Turati: muretto con la copertina e stecche di ferro gialle, mangiate dalla ruggine
 function recintoGiallo(S) {
@@ -459,7 +459,7 @@ export const SUPERIORE = {
   '229074_18612': { stile: { c: 0xefd6a3, g: 0xefd6a3, s: 0x2f6b4d, rc: 0xa5482f } }, '229074_18612_k0': { stile: { c: 0xefb795, g: 0xe8c98e, s: 0x2f6b4d, rc: 0xa5482f, zoc: 0xa09a8c, pav: 6 }, fai(b, S) { for (const q of [0, 8]) { const F = lato(S, b, q); for (let f = 1; f < 4; f++) for (const k of q ? [0.5] : [0.16, 0.5, 0.82]) { const y = b.y0 + b.fh * f + 0.02, s = F.L * k; if (F.L < 3) continue; balcone(S, F, Math.max(0, s - 1.8), Math.min(F.L, s + 1.8), y, 1.1, { c: 0xf0dcb8, k: 0x2f5a44, verde: 0.35 }); } } } },
   '229074_17164': { stile: { c: 0xcfb394, g: 0xcfa673, s: 0x40372f }, fai: palazzoBeige }, '229074_17163': { stile: { c: 0xe6d4a2, g: 0xe4dfd2, s: 0x4a4036 }, fai(b, S) { const F = cornice(S, b, 3, 0xe9dcb8); bugne(F, 0, 0.5, b.y0, b.y0 + b.fh, 0.06, 0xe4dfd2); bugne(F, F.L - 0.5, F.L, b.y0, b.y0 + b.fh, 0.06, 0xe4dfd2); balcone(S, F, F.L * 0.36, F.L * 0.66, b.y0 + b.fh + 0.04, 0.9, { c: 0xe4dfd2, mens: 1 }); } },
   '229074_17162': { stile: { c: 0xe2cd98, g: 0xe2cd98, s: 0x6b6357 }, fai: balconiAz([5], 4) }, '229074_17161': { stile: { c: 0xe2cd98, g: 0xe2cd98, s: 0x6b6357 }, fai: balconiAz([8, 11], 5) },
-  '229074_17100': { stile: { c: 0xb5a68b, g: 0xb5a68b, u: 7 }, fai(b, S) { muroVilla(b, S, [3, 4, 5], b.y1); } }, '229074_17101': { stile: { c: 0xb5a68b, g: 0xb5a68b, u: 7 }, fai(b, S) { muroVilla(b, S, [4], b.y1); } },
+  '229074_17100': { stile: { c: 0xbf9a7c, g: 0xb0957c, u: 7 }, fai(b, S) { muroVilla(b, S, [3, 4, 5], b.y1); } }, '229074_17101': { stile: { c: 0xa1978a, g: 0x978d80, u: 7 }, fai(b, S) { muroVilla(b, S, [4], b.y1); } },
   // via Alessandria
   '229074_17510': { stile: { c: 0xe0a27c, g: 0x9d5a45, s: 0xd29a3c }, fai: officina }, '229074_17512': { stile: { c: 0xd8b48c, g: 0xd8b48c, rc: 0xad4f3a } },
   '229074_17509': { stile(b) { Object.assign(b, { c: 0xe9dcb4, g: 0xe9dcb4, s: 0xb98a58, rc: 0x8a5a48 }); b.ed = b.ed.map(() => [0, 0, 0]); }, fai: casaCrema },

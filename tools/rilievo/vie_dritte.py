@@ -146,9 +146,9 @@ def applica(Q, VIE, ALTRO, casa=None):
             a = nearest_points(AI, Point(o[1], o[2]))[0]; tenuti.append([o[0], a.x, a.y, *o[3:]]); NA.append((a.x, a.y))
     Q.og = tenuti + [o for o in Q.og if not (via(o[1], o[2]) and (o[0] == 'albero' or ALTRO.get('og_via', lambda o: False)(o)))] + [list(o) for o in ALTRO.get('oggetti', [])]
     # paletti, cestini, cartelli rimasti in mezzo alla strada nuova: sul marciapiede piu' vicino, a 35 cm dal cordolo (oltre 4 m si tolgono)
-    Mq = unary_union([g for k, v in P.items() if k[0] == 'M' for g in v]); Mi = Mq.buffer(-.35); pc = prep(C.buffer(.1)); og = []
+    Mq = unary_union([g for k, v in P.items() if k[0] == 'M' for g in v]); Mi = Mq.buffer(-.35); pc = prep(C.buffer(.1)); is_ = prep(unary_union([g for _, g in ISO] or [Polygon()])); og = []
     for o in Q.og:
-        if o[0] not in ('albero', 'strisce') and pc.contains(Point(o[1], o[2])) and not Mi.is_empty:
+        if o[0] not in ('albero', 'strisce') and pc.contains(Point(o[1], o[2])) and not is_.contains(Point(o[1], o[2])) and not Mi.is_empty:   # sulle isole restano dove sono
             a = nearest_points(Mi, Point(o[1], o[2]))[0]
             if math.hypot(a.x - o[1], a.y - o[2]) > 4: continue
             o = [o[0], a.x, a.y, *o[3:]]

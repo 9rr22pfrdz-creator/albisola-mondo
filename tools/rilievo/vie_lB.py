@@ -194,14 +194,16 @@ VIE = [
 # traffico: nodi e tratti in mezzo alle corsie vere. La rete ha un tratto solo a doppio senso anche dove c'e' lo spartitraffico (s 326-411): li' va sdoppiata nella rete, vedi lB_note.md
 def via_(n, *S, o=0): return [(n, s, o) for s in S]
 def _ogni(a, b, p=12.): return via_('lb_poggi', *[round(float(s), 1) for s in np.linspace(a, b, 2 + int((b - a) / p))[1:-1]])
-_NP = {2894: 31, 2892: 142.1, 2891: 166.7, 2905: 200, 2886: 226.8, 2877: 321.4, 2883: 353.2, 2919: 367.2, 2920: 419, 2907: 506.2, 2909: 614.4, 2921: 660.6, 2881: 682.9, 2922: 712.9, 2923: 716.9, 2415: 735, 2416: 844.8, 2417: 961.7, 2418: 1053.2, 2419: 1072.4}   # nodi sulla riga di mezzo
-NODI = {**{i: ('lb_poggi', s, 0) for i, s in _NP.items()}, 2880: ('lb_ponte', 18.6, 0), 2882: ('lb_ponte', 11.2, 0), 2908: ('lb_murta', 4.5, 0)}
+_NP = {2894: 31, 2892: 142.1, 2891: 166.7, 2905: 200, 2886: 226.8, 2877: 321.4, 2920: 419, 2907: 506.2, 2909: 614.4, 2921: 660.6, 2881: 682.9, 2922: 712.9, 2923: 716.9, 2415: 735, 2416: 844.8, 2417: 961.7, 2418: 1053.2, 2419: 1072.4}   # nodi sulla riga di mezzo
+_NP2 = {2883: 353.2, 2919: 367.2}   # fra lo spartitraffico: sulla carreggiata che sale
+NODI = {**{i: ('lb_poggi', s, 4.4) for i, s in _NP2.items()}, **{i: ('lb_poggi', s, 0) for i, s in _NP.items()}, 2880: ('lb_ponte', 18.6, 0), 2882: ('lb_ponte', 11.2, 0), 2908: ('lb_murta', 4.5, 0)}
 _S, _R = 'Via Lino Saettone', 'Via Riccardo Poggi'
 TRATTI = {
- **{t: (n, _ogni(_NP[a], _NP[b])) for t, n, a, b in ((3565, _S, 2894, 2892), (3566, _S, 2892, 2891), (3567, _S, 2891, 2905), (3568, _S, 2905, 2886), (3569, _S, 2886, 2877), (3570, _S, 2877, 2883), (3583, _R, 2883, 2919), (3584, _R, 2919, 2920), (3585, _R, 2920, 2907), (3586, _R, 2907, 2909),
+ **{t: (n, _ogni(_NP[a], _NP[b])) for t, n, a, b in ((3565, _S, 2894, 2892), (3566, _S, 2892, 2891), (3567, _S, 2891, 2905), (3568, _S, 2905, 2886), (3569, _S, 2886, 2877), (3585, _R, 2920, 2907), (3586, _R, 2907, 2909),
    (3587, _R, 2909, 2921), (3588, _R, 2921, 2881), (3589, _R, 2881, 2922), (3590, _R, 2922, 2923), (3591, _R, 2923, 2415), (2967, _R, 2415, 2416), (2968, _R, 2416, 2417), (2969, _R, 2417, 2418), (2970, _R, 2418, 2419))},
- 3545: ('Via Guido Rossa', [('lb_poggi', 352.0, 3.4), ('lb_poggi', 349.2, 7), *via_('lb_rossa_su', 1, 8, 16, 26, 36, o=-1.0), *via_('lb_rossa_su', 44, 52, 60, 68)], dict(hw=2.2)),
- 3601: ('Via Guido Rossa', via_('lb_rossa_giu', 2, 10, 20, 30, 40, 50, 58), dict(hw=2.0)), 3602: ('Via Guido Rossa', [('lb_poggi', 368.6, 8), ('lb_poggi', 367.6, 4)], dict(hw=2.0)),
+ 3570: (_S, via_('lb_poggi', 330, 338, 346, o=4.4), dict(senso=1, hw=2.4)), 3583: (_R, via_('lb_poggi', 360, o=4.4), dict(senso=1, hw=2.4)), 3584: (_R, [*via_('lb_poggi', 376, 386, 396, 404, o=4.4), ('lb_poggi', 411, 3)], dict(senso=1, hw=2.4)),
+ 3545: ('Via Guido Rossa', [('lb_poggi', 349.2, 7), *via_('lb_rossa_su', 1, 8, 16, 26, 36, o=-1.0), *via_('lb_rossa_su', 44, 52, 60, 68)], dict(hw=2.2)),
+ 3601: ('Via Guido Rossa', via_('lb_rossa_giu', 2, 10, 20, 30, 40, 50, 58), dict(hw=2.0)), 3602: ('Via Guido Rossa', [('lb_poggi', 368.6, 8)], dict(hw=2.0)),
  # corsia laterale davanti alla villa, vicolo di Carpineto, piazza, parcheggio e ritorno della chiesa: ci si parcheggia e basta
  3598: ('', None, CORTILE), 3599: ('', None, CORTILE), 3600: ('', None, CORTILE), 3605: ('Via Carpineto', None, CORTILE), 3607: ('', None, CORTILE), 3606: ('', via_('lb_slargo', 4, 10, 18, 28, 40, 52), CORTILE),
  3554: ('', via_('lb_parco', *[pk(s) for s in (130, 118, 106, 94, 84, 74, 64, 55, 47, 40)]), CORTILE), 3553: ('', None, CORTILE), 3595: ('', via_('lb_ritorno', 8, 16, 26, 36, 46, 56), CORTILE), 3596: ('', via_('lb_chiesa', 4, 12), CORTILE),
@@ -294,3 +296,4 @@ def ALTRO(V):
               ogg('fermata', g, 57, -10.2), ogg('fermata', g, 376, -8.7), ['fermata', -1628.4, -1006.8, 0, {}], ogg('palina', g, 296, 9.2), ogg('palina', g, 545, 7.6), ogg('panchina', g, 44, 8.0), ogg('panchina', g, 196, 7.2), ogg('panchina', g, 203, 6.8), ogg('stop', g, 45.6, -6.6), ogg('strisce', g, 187.4, 5.5), ogg('strisce', g, 182.4, -4.2), ogg('strisce', g, 396, -7.0),
               ogg('armadietto', g, 164, -5.3), ogg('armadietto', g, 302.6, 7.4), ogg('armadietto', g, 66, -22.0), ogg('armadietto', g, 67.4, -22.1), ogg('cassonetti', g, 356, 7.6), ogg('cassonetti', g, 487.6, 6.4), *[ogg('archetto', g, s, 14.95) for s in (99, 102, 105, 108)], *[ogg('archetto', g, s, 5.5) for s in (211, 213.4, 215.8)]],
      og_via=lambda o: o[0] in ('archetto', 'paletto', 'panchina', 'fermata', 'palina', 'armadietto'))
+NUOVI = [dict(da=2920, a=2877, indietro=[3584, 3583, 3570], hw=2.4, punti=[('lb_poggi', 411, -3), *via_('lb_poggi', 404, 396, 386, 376, 366, 356, 346, 338, 330, o=-4.5)])]   # ritorno verso il mare, oltre lo spartitraffico

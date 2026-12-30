@@ -94,7 +94,7 @@ VIE = [
   sosta=[('d', 'moto', 1.4, 11, 'b', dict(prof=2.2)), ('d', 'spina', 11.6, 30, 'b', dict(prof=3.9, ang=60))]),
  dict(n='nc_lib2_b', solo=1, asse=LIB2, cs=[(0, 5.4), (40, 5.4)], cd=NUDO, sosta=[('s', 'spina', 5, 28.6, 'b', dict(prof=4.0, ang=60))]),
  dict(n='nc_lib2_a', solo=1, asse=LIB2, cs=NUDO, cd=[(0, -6.6), (40, -6.6)], sosta=[('d', 'spina', 5, 28.6, 'b', dict(prof=4.0, ang=60, verso=-1))]),
- dict(n='nc_conad', solo=1, asse=[(-206, -101.3), (-192.4, -101.3)], cs=NUDO, cd=NUDO, sosta=[('s', 'pettine', .4, 12.6, 'b', dict(prof=4.6, passo=2.4))]),   # posti a nord di via Veneto, stimati
+ dict(n='nc_mercato', solo=1, asse=[(-206, -101.3), (-192.4, -101.3)], cs=NUDO, cd=NUDO, sosta=[('s', 'pettine', .4, 12.6, 'b', dict(prof=4.6, passo=2.4))]),   # posti a nord di via Veneto, stimati
  # parcheggio fra via Turati e via alla Massa. Stimata: file prese dall'ortofoto
  dict(n='nc_park_s', solo=1, asse=[(-268.5, 16.5), (-238.4, 15.0), (-206.5, 13.4)], cs=NUDO, cd=[(0, -.35), (70, -.35)], sosta=[('d', 'pettine', 3.4, 22, 'b', dict(prof=4.7, passo=2.45)), ('d', 'pettine', 30, 59.6, 'b', dict(prof=4.7, passo=2.45))]),
  dict(n='nc_park_n', solo=1, asse=[(-262, -14.2), (-207, .3)], cs=[(0, -.35), (60, -.35)], cd=NUDO, sosta=[('s', 'pettine', 3, 53, 'b', dict(prof=4.7, passo=2.5))]),

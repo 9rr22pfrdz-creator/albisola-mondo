@@ -54,7 +54,7 @@ nero:26272a verde:3f6b46 verdescuro:2c4a38 verdechiaro:7d9c78 acqua:cfe0cf azzur
 GENERI = [(k.split('|'), m, n.split('|')) for k, m, n in [x.split(' = ') for x in '''agenzia viaggi = travel_agency = Viaggi Mal di Mare|Partenze Rimandate
 agenzia|immobiliare|studio = estate_agent = Immobiliare Vista Muro|Tetto e Mezzo|Quattro Mura Case|Casa Dolce Mutuo|Immobiliare Bilocale|Chiavi in Tasca|Due Vani e Servizi
 gommista = car_parts = Gomme a Terra|Pneumatici Bucalossi|Convergenza Gomme
-elettrauto|accessori auto = car_parts = Ricambi Marmitta|Elettrauto Scintilla
+elettrauto|accessori auto|ricambi = car_parts = Ricambi Marmitta|Elettrauto Scintilla
 officina = car_parts = Officina Bulloni
 autosalone = car = Auto Quasi Nuove
 autoscuola = driving_school = Autoscuola Frizione|Autoscuola Retromarcia
@@ -81,6 +81,7 @@ macelleria = butcher = Macelleria Bistecca|Carni Tagliafino
 pescheria = seafood = Pescheria La Lisca
 panificio|panetteria|focacceria = bakery = Panificio Crosta|Farina e Focaccia
 cioccolateria = chocolate = Cacao Meravigliao
+pasticceria = bakery = Pasticceria Bignè
 formaggi = cheese = La Crosta Buona
 salumi = deli = Salumi Fettafina
 alimentari = convenience = Alimentari Dispensa|La Bottega di Sotto
@@ -90,7 +91,7 @@ caffè in capsule = coffee = La Capsula
 bar|caffe = cafe = Bar Tramontana|Bar Libeccio|Caffè Ristretto|Bar dell'Angolo
 kebab|tavola calda = fast_food = Tavola Calda Fumante|Boccone Svelto
 pizzeria = pizzeria = Pizzeria Quattro Fette
-ristorante = restaurant = Ristorante Lo Scoglio Piatto|Trattoria Forchettone
+ristorante|trattoria = restaurant = Ristorante Lo Scoglio Piatto|Trattoria Forchettone
 tabacchi = tobacco = Tabacchi
 edicola = newsagent = Edicola
 scommesse = betting = Scommesse Perdibene
@@ -100,7 +101,7 @@ casalinghi|negozio = houseware = Casalinghi Pentolone|Pentole e Coperchi
 colorificio = paint = Colori Pennellessa
 ferramenta = hardware = Ferramenta Vite Storta
 serramenti = houseware = Serramenti Spiffero
-mobili = furniture = Mobili Comodino
+mobili|mercatino = furniture = Mobili Comodino|Il Mercatino di Tutto
 cucine = kitchen = Cucine Fornello
 articoli da regalo|regali = gift = Regali e Pensierini|Il Fiocco'''.split('\n')]]
 LETTERE, TIPI = '.fFpPvVbslgcaAod', ['muro', 'portone', 'androne', 'porta', 'vetrina', 'serranda', 'basculante', 'garage', 'finestra', 'grata', 'vetrata', 'passaggio']

@@ -112,12 +112,12 @@ def ALTRO(V):
            ('muretto', 2.4, SUD[:6] + [(-497.2, 351.0)]), ('muretto+ringhiera', 1.8, [(-497.2, 351.0), SUD[6]]), ('cancello', 1.8, SUD[6:8]), ('muretto', 2.0, SUD[7:]),
            ('siepe', 3.0, siep(302, 336, .9)), ('cancello', 2.2, siep(336.6, 342.4, .7)), ('siepe', 3.0, siep(343, 365.4, .9)), ('cancello', 2.2, siep(366, 374, .7)), ('siepe', 3.0, siep(374.6, 403, .9)),
            # via Alessandria, levante
-           ('muretto+ringhiera', 2.0, bordo(a, .2, 36.8, -5.15, -5.95)), ('cancello', 2.0, bordo(a, 36.8, 41.4, -5.95)), ('muretto+ringhiera', 2.0, bordo(a, 41.4, 64.6, -5.95, -6.15) + pt(a, (64.6, -14))), ('ringhiera', .8, bordo(a, 72.8, 80, -5.0)), ('siepe', 1.3, bordo(a, 69.8, 72.6, -5.9)),
+           ('muretto+ringhiera', 2.0, bordo(a, .2, 36.8, -5.15, -5.95)), ('cancello', 2.0, bordo(a, 36.8, 41.4, -5.95)), ('muretto+ringhiera', 2.0, bordo(a, 41.4, 64.6, -5.95, -6.15) + pt(a, (64.6, -14))), ('guardrail', .75, bordo(a, 72.8, 80, -5.0)), ('siepe', 1.3, bordo(a, 69.8, 72.6, -5.9)),
            ('cancello', 1.9, pt(a, (80.6, -7.2), (87.2, -7.2))), ('muretto+ringhiera', 1.7, bordo(a, 87.4, 125.6, -6.95)), ('cancello', 2.2, pt(a, (125.9, -9.7), (131.4, -9.7))), ('muretto+ringhiera', 1.7, bordo(a, 131.8, 164.6, -7.4)), ('cancello', 1.8, pt(a, (199.8, -8.9), (204.5, -8.9))),
-           ('siepe', 2.6, bordo(a, 205.2, 249, -6.9, -6.7)), ('siepe', 2.2, bordo(a, 262.4, 281.6, -6.4)), ('ringhiera', .8, bordo(a, 286.4, LA, -4.95)),
+           ('siepe', 2.6, bordo(a, 205.2, 249, -6.9, -6.7)), ('siepe', 2.2, bordo(a, 262.4, 281.6, -6.4)), ('guardrail', .75, bordo(a, 286.4, LA, -4.95)),
            # ponente
            ('siepe', .7, bordo(a, .8, 33.4, 5.35)), ('siepe', 1.1, bordo(a, 98, 100.6, 9.2)), ('siepe', 1.5, bordo(a, 60.6, 75, 8.4)), ('muretto+ringhiera', 1.5, bordo(a, 50.6, 60, 8.3)), ('muretto', 1.2, bordo(a, 84, 98.6, 8.35)), ('muretto+siepe', 1.7, bordo(a, 114, 143, 10.4)), ('muretto+ringhiera', 1.6, bordo(a, 143, 161, 10.4)),
-           ('ringhiera', .8, bordo(a, 207, 225.8, 4.15, 3.95)), ('muretto+ringhiera', 1.8, bordo(a, 262.6, 271.6, 5.8, 5.95))],
+           ('guardrail', .75, bordo(a, 207, 225.8, 4.15, 3.95)), ('muretto+ringhiera', 1.8, bordo(a, 262.6, 271.6, 5.8, 5.95))],
      oggetti=[ogg('lampione', a, s, -o) for s, o in ((48, 5.2), (93, 5.6), (136, 6), (180, 5.6), (214, 6.6), (253.4, 6.6))] + [ogg('paletto', a, s, -6.2) for s in np.arange(134, 163, 4.6)] + [ogg('archetto', a, s, 5.75) for s in np.arange(273, 298, 2.1)]
              + [ogg('armadietto', a, s, -6.2) for s in (89.2, 90.6)] + [ogg('cassonetti', a, 205.4, 6.2), ogg('lampione', r, dz(145), -3.5), ogg('lampione', r, dz(262), 3.5), ogg('lampione', r, dz(355), 4.9), ogg('palo', r, dz(385), -4.6), ogg('cassonetti', r, dz(139.4), -2.2)]
              + [alb(a.p(s, o), sp, h) for s, o, sp, h in ((59.2, 5.8, 'latifoglia', 6.5), (82.4, 5.8, 'latifoglia', 5), (96.6, 7.5, 'latifoglia', 7), (129, 7.3, 'latifoglia', 7.5), (141.6, 7.3, 'latifoglia', 7.5), (153.4, 7.3, 'latifoglia', 7.5), (209.4, 6.6, 'cedro', 9))] + [alb(a.p(*p), 'pino', 12) for p in pini]

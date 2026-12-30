@@ -1,7 +1,7 @@
 // Luoghi simbolo di Albissola Marina, Albisola Superiore, Celle Ligure, del Santuario e di Legino (vedi js/luoghi.js).
 // Piante e posizioni dal rilievo, da OSM e guardando l'ortofoto; volumi, stucchi, statue e disegni a terra sono originali e
 // generici (nessuna copia dei mosaici, delle sculture o degli affreschi veri). s = metri lungo il muro, t = verso fuori, y = quota.
-import { asse } from './luoghi_centro.js?v=gt85';
+import { asse } from './luoghi_centro.js?v=gt86';
 
 const PI = Math.PI, sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const lato = (S, b, q) => { const l = S.lato(b, q); return asse(S, l.a, l.b, [l.a[0] + l.n[0], l.a[1] + l.n[1]]); };
@@ -235,10 +235,10 @@ const GAVOTTI = {
       if (L > 14) { const m = Math.max(1, Math.round(L / 3.3)); cornici(F, S, b.y0, b.fh, m, [[1, 'r'], [2, 'c']], C, 0.9); if (F.n[1] > 0.6) { const s = L / 2; F.pan(s - 1.6, s + 1.6, b.y0 - 0.3, b.y0 + b.fh - 0.1, 0.03, S.lin(0xdcc392)); F.arco(s, 2.3, b.y0 - 0.3, b.y0 + 3.6, 0.06, S.lin(0x4a3422), 0.34, C, 0.25, 8); F.box(s - 2.2, s + 2.2, 0, 1.1, b.y0 + b.fh, b.y0 + b.fh + 0.3, C, { s: 1 }); F.balau(s - 2.1, s + 2.1, 1.0, b.y0 + b.fh + 0.3, 0.95, C, 0.36); } } }
   },
 };
-const gavAla = (fronte) => ({ senza: 'tetto', stile: { c: GAV, g: 0xdcc392, s: 0x4f6f57, u: 7 }, fai(b, S) {
-  const C = S.lin(GAVL), V = S.lin(0x2a2f30), T = [], n = b.r.length / 2, y1 = b.y1 + 0.7; for (let q = 0; q < n; q++) { T.push([b.r[q * 2], b.r[q * 2 + 1]]); const F = lato(S, b, q), L = F.L; if (L < 2) continue; const m = Math.max(1, Math.round(L / 4.2)), w = L / m, e = F.P(L / 2, 0.9, 0); F.corn(0, L, 0, 0.35, y1 - 0.5, y1, C); if (S.d.b.some((o) => o !== b && dentro(o.r, e[0], e[2]) && o.y1 > b.y1 - 1)) continue;
-    F.balau(0.2, L - 0.2, -0.1, y1, 0.95, C, 0.5); for (let i = 0; i <= m; i++) { const s = Math.min(L - 0.25, Math.max(0.25, i * w)); F.box(s - 0.28, s + 0.28, 0, 0.14, b.y0 - 0.3, y1 - 0.5, C); F.box(s - 0.25, s + 0.25, -0.32, 0.14, y1, y1 + 1.1, C, { d: 1 }); if (i % 2 === 0) { const p = F.P(s, -0.1, 0); vaso(S, p[0], p[2], y1 + 1.1, C, 0.9); } }
-    if (fronte(F)) { const h = Math.min(4.2, b.y1 - b.y0 - 0.9); for (let i = 0; i < m; i++) F.arco((i + 0.5) * w, Math.min(2.4, w * 0.62), b.y0 - 0.3, b.y0 + h, 0.05, i % 3 === 1 ? S.lin(0x5a4632) : V, 0.24, C, 0.16, 8); } }
+const gavAla = (fronte) => ({ senza: 'tetto', stile: { c: 0xbf9a7c, g: 0xb0957c, s: 0x4f6f57, u: 7 }, fai(b, S) {
+  const C = S.lin(0xb5ada0), V = S.lin(0xd8ab74), T = [], n = b.r.length / 2, y1 = b.y1 + 0.7; for (let q = 0; q < n; q++) { T.push([b.r[q * 2], b.r[q * 2 + 1]]); const F = lato(S, b, q), L = F.L; if (L < 2) continue; const m = Math.max(1, Math.round(L / 4.2)), w = L / m, e = F.P(L / 2, 0.9, 0); F.corn(0, L, 0, 0.35, y1 - 0.5, y1, C); if (S.d.b.some((o) => o !== b && dentro(o.r, e[0], e[2]) && o.y1 > b.y1 - 1)) continue;
+    F.balau(0.2, L - 0.2, -0.1, y1, 0.95, C, 0.5); for (let i = 0; i <= m; i++) { const s = Math.min(L - 0.25, Math.max(0.25, i * w)); F.box(s - 0.28, s + 0.28, 0, 0.14, b.y0 - 0.3, y1 - 0.5, C); F.box(s - 0.25, s + 0.25, -0.32, 0.14, y1, y1 + 1.1, C, { d: 1 }); const p = F.P(s, -0.1, 0); if (i % 2 === 0) vaso(S, p[0], p[2], y1 + 1.1, C, 0.9); else tornio(S, p[0], p[2], [[0.2, y1 + 1.1], [0.2, y1 + 1.2], [0.15, y1 + 1.24], [0.19, y1 + 1.6], [0.13, y1 + 1.85], [0.2, y1 + 2.1], [0.07, y1 + 2.18], [0.1, y1 + 2.3], [0.08, y1 + 2.42], [0, y1 + 2.46]], 7, C, sc(C, 0.9)); }
+    if (fronte(F)) { const h = Math.min(4.2, b.y1 - b.y0 - 0.9); for (let i = 0; i < m; i++) F.arco((i + 0.5) * w, Math.min(2.4, w * 0.62), b.y0 - 0.3, b.y0 + h, 0.05, V, 0.24, C, 0.16, 8); } }
   tappo(S, T, y1 - 0.04, S.lin(0xb7a88f));
 } });
 const GAVC = [-338, 84];   // centro del giardino

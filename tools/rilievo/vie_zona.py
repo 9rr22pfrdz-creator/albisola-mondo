@@ -4,10 +4,10 @@ quelle elencate in zona.json alla voce attesa (ancora in lavorazione) entrano so
 import glob, importlib, json, os
 QUI = os.path.dirname(os.path.abspath(__file__)); FUORI = {'vie_dritte', 'vie_zona', 'vie_aiuto', *json.load(open(os.path.join(QUI, 'zona.json'))).get('attesa', [])}
 MODULI = [m for m in os.environ.get('GT_VIE', '').split(',') if m] or sorted(os.path.basename(f)[:-3] for f in glob.glob(os.path.join(QUI, 'vie_*.py')) if os.path.basename(f)[:-3] not in FUORI)
-L = [importlib.import_module(m) for m in MODULI]; VIE, PALAZZI, NODI, TRATTI, DI = [], set(), {}, {}, {}
+L = [importlib.import_module(m) for m in MODULI]; VIE, PALAZZI, NODI, TRATTI, DI, NUOVI = [], set(), {}, {}, {}, []
 for m in L:
     for d in m.VIE: assert d['n'] not in DI, f"via {d['n']} scritta due volte: {DI[d['n']]} e {m.__name__}"; DI[d['n']] = m.__name__; VIE.append(d)
-    PALAZZI |= set(getattr(m, 'PALAZZI', ()))
+    PALAZZI |= set(getattr(m, 'PALAZZI', ())); NUOVI += getattr(m, 'NUOVI', [])   # tratti che la rete non aveva: dict(da, a, indietro=[tratti che costeggia, nel verso opposto], punti, piu altre voci di TRATTI)
     for A, B in ((NODI, getattr(m, 'NODI', {})), (TRATTI, getattr(m, 'TRATTI', {}))):
         doppi = set(A) & set(B); assert not doppi, f'{m.__name__}: nodi o tratti gia\' scritti altrove {doppi}'; A.update(B)
 def ALTRO(V):
