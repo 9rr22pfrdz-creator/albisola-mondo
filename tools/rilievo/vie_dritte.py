@@ -132,7 +132,7 @@ def applica(Q, VIE, ALTRO, casa=None):
             if y.area > .1: P.setdefault(('R', k[1], 0), []).append(y.buffer(.03))
     # via il vecchio dal dominio
     from shapely.prepared import prep
-    E = unary_union([D.buffer(.05), *(pol(c) for c in ALTRO.get('pulisci', []))]); pe = prep(E); via = lambda x, z: pe.contains(Point(x, z)); quiete = D.buffer(ALTRO.get('muri_entro', 2.5))
+    E = unary_union([D.buffer(.05), *(pol(c) for c in ALTRO.get('pulisci', []))]); pe = prep(E); via = lambda x, z: pe.contains(Point(x, z)); quiete = unary_union([D.buffer(ALTRO.get('muri_entro', 2.5)), E])
     for k, v in Q.p.items(): v[:] = [g.difference(E) if pe.intersects(g) else g for g in v]
     for k, v in P.items(): Q.p.setdefault(k, []).extend(v)
     zz = unary_union([Polygon(z[:4]).convex_hull for z in Z]).buffer(.3); R = [(c, w, t, q) for c, w, t, l in R for q in (linee(l.difference(zz)) if l.intersects(zz) and l.intersection(zz).length > .6 else [l])]
