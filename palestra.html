@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Palestra Albisola GT</title>
+<meta name="claude:search" content="Palestra di prova per il movimento del personaggio di un gioco 3D: un campo all'aperto con linee dei metri, rampa, scala e muretti. Si guida un personaggio con controller, tastiera o tocco, si regolano inerzia, frenata e curva con i cursori, si rallenta il tempo e si confronta col movimento di prima.">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fc4d8;color:#10262e;font:16px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#carica{position:fixed;inset:0;display:grid;place-items:center;background:#0d5c75;color:#fff;font-size:20px;text-align:center;padding:24px}#carica[hidden]{display:none}
+#misure{position:fixed;left:12px;top:12px;background:#0d5c75;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;min-width:196px;pointer-events:none}
+#misure b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}#misure div{font-variant-numeric:tabular-nums}
+#pannello{position:fixed;right:12px;top:12px;width:300px;max-width:calc(100vw - 24px);max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:14px;padding:12px 14px;touch-action:pan-y;box-shadow:0 6px 24px #0d3a4a40}
+#pannello.chiuso>:not(#apri){display:none}#pannello.chiuso{width:auto}
+h2{font-size:16px;margin:14px 0 6px}label{display:block;font-size:14px;margin:8px 0 0}label output{float:right;font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:#0d5c75}
+button{font:inherit;font-size:14px;font-weight:600;min-height:42px;border:0;border-radius:9px;background:#e4eef1;color:#10262e;padding:0 12px;cursor:pointer}button[aria-pressed=true]{background:#0d5c75;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #e2582c}
+.riga{display:flex;flex-wrap:wrap;gap:6px}.riga button{flex:1 1 auto}#apri{width:100%}
+#aiuto{position:fixed;left:12px;bottom:12px;background:#ffffffd9;border-radius:10px;padding:7px 11px;font-size:13px;max-width:min(560px,calc(100vw - 24px));pointer-events:none}
+#leva{position:fixed;width:120px;height:120px;border-radius:50%;background:#ffffff66;border:2px solid #fff;pointer-events:none;display:none}#leva i{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:#e2582c}
+.dito{position:fixed;right:18px;width:68px;height:68px;border-radius:50%;background:#e2582c;color:#fff;font-size:13px;padding:0;display:none}.tocco .dito{display:block}.tocco #aiuto{display:none}#salta{bottom:18px}#scatta{bottom:96px}
+@media(max-width:700px){#pannello{width:250px;max-height:62%}#misure{min-width:150px;font-size:12px}#misure b{font-size:20px}}
+</style></head><body>
+<canvas id="c"></canvas><div id="misure"><b id="vel">0,0</b> m/s<div id="arr">Arresto: ancora da provare</div><div id="sci">Piedi: –</div><div id="ms">Calcolo: –</div></div>
+<div id="aiuto"></div>
+<div id="pannello"><button id="apri" aria-expanded="true">Chiudi i comandi</button>
+<h2>Chi guidi</h2><div class="riga"><button id="nuovo" aria-pressed="true">Nuovo</button><button id="prima" aria-pressed="false">Di prima</button><button id="due" aria-pressed="false">Tutti e due</button></div>
+<h2>Prove da guardare</h2><div class="riga" id="prove"></div>
+<h2>Tempo</h2><div class="riga" id="tempo"></div>
+<h2>Carattere</h2><div class="riga" id="tipi"></div><div id="cursori"></div>
+<div class="riga" style="margin-top:12px"><button id="copia">Copia i valori</button><button id="centro">Torna al centro</button></div><p id="nota" style="font-size:13px;margin:8px 0 0"></p><p style="font-size:12px;margin:10px 0 0">Movimenti registrati: ACCAD, The Ohio State University, Open Motion Project, licenza CC BY 3.0, adattati. Corpo: MakeHuman. Altre mosse: Quaternius (CC0).</p></div>
+<div id="leva"><i></i></div><button class="dito" id="scatta">Scatto</button><button class="dito" id="salta">Salta</button>
+<div id="carica" role="status">Preparo la palestra…</div>
+<script>
+{ // js/moto.js prende il posto di js/andatura.js: i file del gioco restano come sono (vedi PALESTRA.md)
+const errore=(t)=>{document.getElementById('carica').hidden=false;document.getElementById('carica').textContent='Non riesco ad aprire la palestra: '+t};
+addEventListener('error',e=>errore(e.message));addEventListener('unhandledrejection',e=>errore(e.reason&&e.reason.message||e.reason));
+(async()=>{const v=(await(await fetch('VERSION',{cache:'no-store'})).text()).trim(),u=(f)=>new URL(f,location.href).href,m=document.createElement('script');m.type='importmap';
+m.textContent=JSON.stringify({imports:{three:u('vendor/three.module.min.js?v='+v),[u('js/andatura.js?v='+v)]:u('js/moto.js'),'palestra:foot':u('js/foot.js?v='+v),'palestra:persona':u('js/persona.js?v='+v),'palestra:moto':u('js/moto.js')}});document.head.append(m);await import(u('js/palestra.js'))})().catch(e=>errore(e.message));
+}
+</script></body></html>
