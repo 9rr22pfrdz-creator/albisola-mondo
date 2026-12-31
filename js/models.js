@@ -421,11 +421,11 @@ const ENV_PARS = THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return
 const lampGlsl = () => `
 vec3 lampRiflessi( vec3 p, vec3 r ) {
 	vec3 s = vec3( 0.0 );
-${LAMPS.n ? `	for ( int i = 0; i < ${Math.min(LAMPS.n, 6)}; i ++ ) { vec4 l = uLampP[ i ]; if ( l.w <= 0.0 ) break;
-		vec3 L = l.xyz - p; float d2 = dot( L, L ), c = max( dot( r, L ) * inversesqrt( d2 ), 0.0 ), f = max( 0.0, 1.0 - d2 / ( uLampQ[ i ].w * uLampQ[ i ].w ) );
-		s += uLampQ[ i ].rgb * l.w * f * f * 0.12;   // muri e strada illuminati lì attorno
-		if ( c < 0.8 || uLampQ[ i ].b > 0.75 ) continue;   // il riverbero dei fari sta in mezzo alla strada: non è una lampada che si vede
-		s += uLampQ[ i ].rgb * l.w * ( 9.0 * pow( c, 1400.0 ) + 0.5 * pow( c, 90.0 ) ) / ( 1.0 + d2 * 0.004 ); }` : ''}
+${LAMPS.n ? `	for ( int i = 0; i < 6; i ++ ) { vec4 l = uLampR[ i ]; if ( l.w <= 0.0 ) break;
+		vec3 L = l.xyz - p; float d2 = dot( L, L ), c = max( dot( r, L ) * inversesqrt( d2 ), 0.0 ), f = max( 0.0, 1.0 - d2 / ( uLampS[ i ].w * uLampS[ i ].w ) );
+		s += uLampS[ i ].rgb * l.w * f * f * 0.12;   // muri e strada illuminati lì attorno
+		if ( c < 0.8 || uLampS[ i ].b > 0.75 ) continue;   // il riverbero dei fari sta in mezzo alla strada: non è una lampada che si vede
+		s += uLampS[ i ].rgb * l.w * ( 9.0 * pow( c, 1400.0 ) + 0.5 * pow( c, 90.0 ) ) / ( 1.0 + d2 * 0.004 ); }` : ''}
 	return s;
 }
 `;
@@ -607,7 +607,7 @@ float gRagno( vec2 q ) {
 #endif
 	totalSpecular += lampRiflessi( geometryPosition, reflect( - geometryViewDir, normal ) ) * ( G_F0 + 0.8 * gF );
 	gl_FragColor = vec4( totalDiffuse * gA + totalSpecular, min( gA, 1.0 ) );`)
-      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tvec3 gRGB = gl_FragColor.rgb;\n#endif\n#include <fog_fragment>\n#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gRGB, fogColor * gl_FragColor.a, fogFactor );\n#endif');
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tgl_FragColor.rgb = gl_FragColor.rgb * vAria.a + vAria.rgb * gl_FragColor.a;\n#endif');
   };
   m.customProgramCacheKey = () => (lente ? 'lente8' + lente : batched ? 'glass8b' : 'glass8');
   m.index0AttributeName = 'position'; CAR_MATS.push(m); return m;   // buio può mancare
@@ -620,12 +620,12 @@ export const FACCE = new Map([GLASS, ...GLASS_T].map((m, i) => [m, [THREE.BackSi
 for (const [m, f] of FACCE) m.facce = f; GLASS_B.facce = [THREE.BackSide, THREE.FrontSide].map((l) => glassMaterial(true, 0, 0, l));   // (gt80) js/risparmi.js
 // quanta luce riflettono le carrozzerie (di notte il cielo riflesso è buio)
 let CAR_K = 1;
-const _g = { top: new THREE.Color('#3f7fc4'), hor: new THREE.Color('#c9dbe8'), hs: new THREE.Color('#dfeeff'), hg: new THREE.Color('#8a7f6a') };   // il mezzogiorno di js/daynight.js, a cui è dipinto l'ambiente
+const _g = DN.mezzodi;   // il mezzogiorno di js/daynight.js, a cui è dipinto l'ambiente
 export function setCarLevel(k) {
-  CAR_K = k; for (const m of CAR_MATS) m.envMapIntensity = 1.1 * k; uIn.value.set(0.3, 0.05 + 0.5 * Math.max(0, 1 - k));
+  CAR_K = k; for (const m of CAR_MATS) m.envMapIntensity = 1.1 * k; uIn.value.set(0.3, 0.05 + 0.3 * Math.max(0, 1 - k));
   // (gt64) cielo, orizzonte e strada di quest'ora rispetto a mezzogiorno. L'intensità (k) c'è già: qui si divide
-  const q = 1 / k, h = DN.hemiI / 1.25, r = (o, a, b, m) => o.set(a.r / b.r * m, a.g / b.g * m, a.b / b.b * m), tr = Math.max(0, 1 - DN.day - DN.night);
-  r(AMB[0], DN.top, _g.top, q); r(AMB[1], DN.hor, _g.hor, q * (0.35 + 0.65 * h)); r(AMB[2], DN.hemiSky, _g.hs, q * h * 0.55); AMB[2].addScaledVector(_v.set(DN.light.r, DN.light.g, DN.light.b), q * 0.45 * DN.lightI / 2.6);   // la strada: metà luce del cielo, metà del sole
+  const q = 1 / k, h = DN.hemiI / _g.hemiI, r = (o, a, b, m) => o.set(a.r / b.r * m, a.g / b.g * m, a.b / b.b * m), tr = Math.max(0, 1 - DN.day - DN.night);
+  r(AMB[0], DN.top, _g.top, q); r(AMB[1], DN.hor, _g.hor, q * (0.35 + 0.65 * h)); r(AMB[2], DN.hemiSky, _g.hs, q * h * 0.55); AMB[2].addScaledVector(_v.set(DN.light.r, DN.light.g, DN.light.b), q * 0.45 * DN.lightI / _g.lightI);   // la strada: metà luce del cielo, metà del sole
   AMB[3].set(DN.sunDir.x, Math.max(0.04, DN.sunDir.y), DN.sunDir.z).normalize(); AMB[4].set(DN.light.r, DN.light.g, DN.light.b).multiplyScalar(q * 1.5 * tr * DN.sunGlow);
 }
 const _v = new THREE.Vector3();

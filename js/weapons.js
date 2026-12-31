@@ -126,9 +126,9 @@ export class Arms {
     // traccianti: segmenti additivi che si spengono in un attimo
     const g = new THREE.BufferGeometry(); this.tp = new Float32Array(NT * 6); this.tc = new Float32Array(NT * 6);
     g.setAttribute('position', new THREE.BufferAttribute(this.tp, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.tc, 3).setUsage(THREE.DynamicDrawUsage));
-    this.tr = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.tr = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     this.tr.frustumCulled = false; this.tr.renderOrder = 7; scene.add(this.tr); this.tl = []; this.tg = g;
-    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.flash.visible = false; this.flashT = 0; scene.add(this.flash);
+    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.flash.visible = false; this.flashT = 0; scene.add(this.flash);
     // segno sopra chi è agganciato: una piramide rovesciata che gira, verde → rossa con la sua salute
     this.mark = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#4cd964', depthTest: false, transparent: true, opacity: 0.9 }));
     this.mark.renderOrder = 8; this.mark.visible = false; scene.add(this.mark);

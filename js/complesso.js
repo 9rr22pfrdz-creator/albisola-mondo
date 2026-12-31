@@ -67,7 +67,7 @@ export function buildComplesso(W, t, cx, group) {
   t.lamps = t.lamps || [];
   for (const [x, y, z, a, g] of cx.l) {
     const fx = Math.sin(a) * 0.75, fz = Math.cos(a) * 0.75, nx = Math.cos(a) * 0.11, nz = -Math.sin(a) * 0.11;
-    LUC.P.push(...[[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([u, v]) => [x + fx * u + nx * v, y, z + fz * u + nz * v])); t.lamps.push(x, y, z, 4.2 * (y - g), 0.17 * (y - g));
+    LUC.P.push(...[[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([u, v]) => [x + fx * u + nx * v, y, z + fz * u + nz * v])); t.lamps.push(x, y, z, 4.2 * (y - g), 0.17 * (y - g)); (t.vive || (t.vive = [])).push(x, y, z, 4.2 * (y - g), 0.17 * (y - g));   // un piano sull'altro: luci vive, nella trama passerebbero da un piano all'altro
   }
   const BIA = [0.82, 0.82, 0.8];
   for (const [ax, az, bx, bz, ya, yb, w] of cx.r) { const L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2, e = 0.03; quad(RIG, [ax - nx, ya + e, az - nz], [ax + nx, ya + e, az + nz], [bx + nx, yb + e, bz + nz], [bx - nx, yb + e, bz - nz], BIA); }

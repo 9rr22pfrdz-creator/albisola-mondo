@@ -161,7 +161,7 @@ export class FX {
   // luce di un fuoco acceso in questo fotogramma (la più vicina alla camera vince)
   fireLight(x, y, z, i = 1) { this.lights.push({ x, y: y + 1.2, z, i: 6 * i, t: 0, life: 0 }); }
   update(dt, cam) {
-    const light = Math.min(1, 0.18 + 0.82 * DN.level);
+    const light = Math.min(1, 0.07 + 0.93 * DN.level);
     this.smokeP.update(dt, light); this.fireP.update(dt, 1);
     // luce: la fonte più forte vista dalla camera; le esplosioni restano accese un attimo, i fuochi vanno rimessi ogni fotogramma
     let best = null, bv = 0;

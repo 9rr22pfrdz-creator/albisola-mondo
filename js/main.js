@@ -49,7 +49,9 @@ import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt90';
 import { Explosives } from './explosives.js?v=gt90';
 import { loadSignFonts } from './signs.js?v=gt90';
 import { Campi } from './campo.js?v=gt90';   // (gt59 campo)
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra } from './daynight.js?v=gt90';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra, tonoStanza } from './daynight.js?v=gt90';
+import { LUCE, luceSetup, lucePasso, luceRifai } from './luce.js?v=gt90';   // luce dei lampioni (gt91)
+import { ARIA, ARIA_GLSL, ariaNebbia, ariaTono } from './aria.js?v=gt90';   // cielo, nebbia e tono (gt91)
 import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt90';
 import { garLocal, WT as GWT } from './garages.js?v=gt90';
 import { Interior } from './interior.js?v=gt90';
@@ -77,6 +79,7 @@ import { keepPrograms } from './progs.js?v=gt90';
 import { filtroTrame } from './filtro.js?v=gt90';
 import { risparmi, facce, ordine } from './risparmi.js?v=gt90';
 import { Vista } from './vista.js?v=gt90';
+import { Bagliori, CIELO } from './bagliori.js?v=gt90';   // bagliori, raggi del sole, coni sotto i lampioni (gt91)
 import { updateCaselli } from './caselli.js?v=gt90';
 import { icona, metti } from './icone.js?v=gt90';
 import { Strumenti, letture } from './strumenti.js?v=gt90';
@@ -105,6 +108,7 @@ const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 
 if (Q.get('q')) OPT.q = Q.get('q');
 if (OPT.guidaV !== 63) { if (OPT.drive === 'gt51') OPT.drive = 'gt63'; OPT.guidaV = 63; }   // (gt63) gt51 era la guida predefinita, non una scelta: chi l'ha salvata passa alla nuova una volta sola; chi ha la classica la tiene
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
+luceSetup(OPT.q === 'high');   // la luce di tutti i lampioni, precalcolata (js/luce.js); prima di lampSetup. Tinta e vetrine solo in alta: sui telefoni è una lettura in meno
 lampSetup({ low: 6, mid: 16, high: 24 }[OPT.q] || 16);   // lampioni e fari vicini fanno luce davvero (js/daynight.js)
 const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 2048, near: 520, far: 4000 } }[OPT.q] || {};
 
@@ -155,12 +159,11 @@ renderer.debug.checkShaderErrors = /[?&]shader\b/.test(location.search);   // le
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUAL.dpr));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+ariaTono(renderer);   // (gt91) js/aria.js
 renderer.shadowMap.enabled = QUAL.shadow > 0 && Q.get('shadows') !== '0'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.matrixAutoUpdate = false;   // (gt67) sta nell'origine: se rifacesse la sua matrice, a ogni fotogramma three.js rifarebbe quelle di tutto il mondo, anche di chi non si muove mai
-const FOG = new THREE.Color('#c9dbe8');
-scene.fog = new THREE.Fog(FOG, 250, QUAL.far * 0.9);
+scene.fog = ariaNebbia(new THREE.Fog(0, 250, QUAL.far * 0.9));   // il colore lo fa il cielo (js/aria.js): qui contano solo le distanze
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, QUAL.far + 2000);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
@@ -183,21 +186,21 @@ beamPool.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Flo
 // cielo: sfumatura, sole con l'alone caldo di alba e tramonto, luna e stelle di notte
 const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { sunDir: { value: DN.sunDir }, moonDir: { value: DN.moonDir }, top: { value: DN.top }, hor: { value: DN.hor }, sunGlow: { value: 1 }, moonGlow: { value: 0 }, stars: { value: 0 } },
+  uniforms: { uAria: { value: ARIA }, uSrgb: { value: 1 }, uVuoto: CIELO, sunDir: { value: DN.sunDir }, moonDir: { value: DN.moonDir }, sunGlow: { value: 1 }, moonGlow: { value: 0 }, stars: { value: 0 } },
   vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }',
-  fragmentShader: `uniform vec3 sunDir, moonDir, top, hor; uniform float sunGlow, moonGlow, stars; varying vec3 vd;
+  fragmentShader: `${ARIA_GLSL}uniform vec3 sunDir, moonDir; uniform float uSrgb, uVuoto, sunGlow, moonGlow, stars; varying vec3 vd;
     float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
-    void main(){ vec3 d = normalize(vd); float h = max(d.y, 0.0); vec3 c = mix(hor, top, pow(h * h / (h + 0.02), 0.55));   // l'orizzonte sfuma nella foschia di sotto senza riga
-      float s = max(dot(d, sunDir), 0.0); c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.18) * sunGlow * clamp(1.0 + d.y * 16.0, 0.0, 1.0);   // sotto l'orizzonte resta solo foschia, col chiarore del tramonto come sul mare: in volo la tela del mare finisce lì (gt59)
-      c += vec3(1.0, 0.42, 0.12) * pow(s, 3.0) * (1.0 - h) * (1.0 - h) * 0.45 * sunGlow * (1.0 - smoothstep(0.0, 0.4, sunDir.y));
-      float m = max(dot(d, moonDir), 0.0); c += vec3(0.85, 0.9, 1.0) * (smoothstep(0.99962, 0.9998, m) * 1.5 + pow(m, 40.0) * 0.05) * moonGlow;
+    void main(){ vec3 d = normalize(vd); vec3 c = ariaCielo(d);   // (gt91) la stessa funzione della nebbia e del mare: all'orizzonte combaciano sempre
+      float s = dot(d, sunDir); if (s > 0.97) c += vec3(1.0, 0.86, 0.62) * (pow(s, 600.0) * 3.0 * sunGlow * clamp(1.0 + d.y * 16.0, 0.0, 1.0));   // il disco
+      float m = max(dot(d, moonDir), 0.0), m2 = m * m, m4 = m2 * m2, m8 = m4 * m4, m32 = m8 * m8; m32 *= m32; c += vec3(0.85, 0.9, 1.0) * (smoothstep(0.99962, 0.9998, m) * 1.5 + m32 * m8 * 0.03) * moonGlow;
       if (stars > 0.0 && d.y > 0.0) { vec3 p = d * 240.0, ip = floor(p); float r = h31(ip); vec3 f = fract(p) - 0.5;
         c += vec3(0.9, 0.95, 1.0) * step(0.9965, r) * smoothstep(0.4, 0.05, length(f)) * stars * smoothstep(0.0, 0.22, d.y) * (0.35 + 0.65 * fract(r * 71.3)); }
-      gl_FragColor = vec4(c, 1.0);
+      gl_FragColor = vec4(c, uVuoto);
 #include <colorspace_fragment>
+      gl_FragColor.rgb += (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5) * uSrgb / 255.0;   // di notte i gradini di 8 bit si vedrebbero a fasce
 }`,
 }));
-sky.renderOrder = 50; scene.add(sky);   // (gt74) dopo tutto il mondo pieno e prima delle cose trasparenti: sta alla profondità massima, quindi si calcola solo dove non c'è niente davanti
+sky.onBeforeRender = (R) => { const t = R.getRenderTarget(); sky.material.uniforms.uSrgb.value = t && !t.isXRRenderTarget ? 0 : 1; }; sky.renderOrder = 50; scene.add(sky);   // (gt74) dopo tutto il mondo pieno e prima delle cose trasparenti: sta alla profondità massima, quindi si calcola solo dove non c'è niente davanti
 // mare (js/mare.js, gt59)
 const MARE = new Mare(scene, { q: OPT.q, far: QUAL.far + 2000 }), MARE_READY = MARE.load('?v=' + V);
 // colline sullo sfondo oltre i bordi della mappa (nord, est, ovest)
@@ -231,6 +234,7 @@ MARE.wet(M.river, 3.3, 0.42, 1); MARE.wet(M.water); MARE.wet(M.pool, 4.2);   // 
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
 const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q, renderer,
   vetrine: [...((SEAD && SEAD.ports) || []), ...PASSEGGIATE, ...saloniLusso(DOORS)].map((q) => [q.x, q.z]) });   // (gt66) dove stanno in sosta le auto rare
+const BAGLIORI = new Bagliori(renderer, scene, Q.get('bagliori') === '0' ? '' : OPT.q);   // (gt91) prima dei provini: i coni sono già in scena
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2], y: G.hero[3] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2], y: G.car[3] } : { ...meta.spawn, y: undefined };   // y: la quota, da gt60
 status('Costruisco i quartieri vicini…', 0.35);
 {
@@ -1052,6 +1056,8 @@ function windowView(d, face = -1) {
   cc.position.set(d.x + s * 0.7, (d.fy ?? 0) + 1.55, d.z + c * 0.7); cc.rotation.set(0, d.a + Math.PI, 0);
   if (cc.coordinateSystem !== renderer.coordinateSystem) { cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); }
   cc.updateMatrixWorld(true);
+  if (DN.lamps > 0.001) lucePasso(world, renderer, cc.position.x, cc.position.z, face < 0 ? 200 : 4);   // face < 0: schermo nero, si finisce tutta
+  if (BAGLIORI.coni) BAGLIORI.coni.passo(world, cc);   // i coni davanti alla finestra, all'ora di adesso
   if (face < 0) world.fac.passo(cc.position.x, cc.position.y, cc.position.z, true);   // (gt62) i balconi veri dei palazzi di fronte
   const p = cc.position, skyP = sky.position.clone(), au = renderer.shadowMap.autoUpdate, rt0 = renderer.getRenderTarget();
   sky.position.copy(p); MARE.follow(p);
@@ -1754,7 +1760,7 @@ const MAP = new Mappone($('#map'), { isTouch, OPT, JOY, meta, ZONES, places: met
 const mapSi = () => ST.started && !LIFE.dead && !MAP.open && !MENU.open && !SV.st;   // da morti, al bancone e in officina la mappa non si apre, da qualunque parte la si chieda
 function mapOpen(cat) { if (!mapSi()) return; ST.paused = true; MAP.apri(typeof cat === 'string' ? cat : ''); }
 function mapClose() { MAP.chiudi(); }
-renderer.domElement.addEventListener('webglcontextrestored', () => { rifate(); world.rifai(); rifaiRiflessi(renderer); M3.rifatta(); MAP.dV = true; miniT = 0; });   // le mappe si ridisegnano anche da fermi
+renderer.domElement.addEventListener('webglcontextrestored', () => { rifate(); world.rifai(); luceRifai(); rifaiRiflessi(renderer); M3.rifatta(); MAP.dV = true; miniT = 0; });   // le mappe si ridisegnano anche da fermi
 $('#mini').addEventListener('click', (e) => { e.stopPropagation(); mapOpen(); });
 $('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); mapOpen(); });
 // punti d'interesse: i negozi in cui si entra (data/negozi.json; bar e ristoranti per primi, così le altre icone ci stanno sopra),
@@ -2836,14 +2842,14 @@ function devAmbulanza() {
   const p = crowd.add(q[0], q[1], 'casual', Math.random() < 0.5 ? 'm' : 'f'); if (!p) return 'Troppa gente: riprova fra poco'; p.told = true; crowd.hurt(p, 1e4, 'player'); crowd.knock(p, Math.sin(p.a), Math.cos(p.a), 0.7, 0, 2); return RESCUE.dead({ p, killer: 'player' }, { inside: false, traffic: true, subito: true }) ? '' : 'Qui l\'ambulanza non arriva';
 }
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
-function devFoto(cv) { RITMO.sveglia(); const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
+function devFoto(cv) { RITMO.sveglia(); const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; if (!INT.shown) BAGLIORI.prepara(camera, 0, null); renderer.render(INT.shown ? INT.scene : scene, camera); if (!INT.shown) BAGLIORI.passo(); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 // (gt89) prima persona: js/prima.js. cambiata(): la mano alla leva dove il cambio è a mano di fabbrica, le palette dove è automatico e nelle opzioni si è scelto di cambiare da sé
 const OCCHI = new Prima({ renderer, scene, camera, ST, car, hero, HERO, HM, SEATED, NOW: () => NOW, luci: [hemi, sun, ...(beam ? [beam] : [])], sole: sun, cielo: hemi, scoppi: () => FX3.light, DN, OPT, isTouch, VISTA: () => VISTA, cityLights: (c) => cityLights(c), INT, BOARD, FOTO: () => FOTO, ARM: () => ARM, HIRE: () => HIRE, VOL, calmo: () => CALM, preso: () => drag.id !== null });
 CAPOSPECCHIO.f = (si) => { if (OCCHI.modo() === 'stanza') OCCHI.capo(si); };
 function cambiata(su) { const q = cambioDi(NOW.veh); SEATED.cambio(car.gear, su, q === 'palette' && car.auto ? '' : q); }
 const VISTA = new Vista(renderer, scene, camera, world, sun); VISTA.traffico = traffic;   // si disegna solo quello che si può vedere (gt74). Sta prima della modalità sviluppatore, che lo cronometra già all'avvio (gt74b)
 const SVI = new Sviluppo({ LAV, Dmg, OPT: () => ({ q: OPT.q, traffic: OPT.traffic === 'off' ? 'spento' : 'acceso', peds: OPT.peds === 'off' ? 'spenti' : 'accesi' }),
-  spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [VISTA, 'prepara', 'orizzonte'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [M3, 'prima', 'mappa'], [M3, 'mostra', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
+  spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [VISTA, 'prepara', 'orizzonte'], [BAGLIORI, 'passo', 'bagliori'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [M3, 'prima', 'mappa'], [M3, 'mostra', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
   $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, ritmo: RITMO, radio: () => RADIO.on && !RADIO.held, PISTE, ora: () => dnClock(),
   zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => readPad(),
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
@@ -2895,7 +2901,7 @@ const CAPO = new Cappotto({ car, now: () => NOW, traffic, LEFT, hero, ST, LIFE, 
   sosta: looseParked, molle: (x, z, y) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && !(y - world.groundAt(x, z) > 0.8); }, promuovi: (c) => traffic.promote(c, true), ferro: () => !!SVI.fx.ferro, posto: (o, W, L) => exitSpot(o, W, L), bloccato: (o, df, ds) => { if (df > 0 && ds > 0 || muroFra(o.x, o.z, hero.x, hero.z, hero.y)) return true; vehBoxes(hero.boxes); const [x, z] = hero.pushOut(hero.x, hero.z); return Math.hypot(x - hero.x, z - hero.z) > 0.25; },
   tip: (k, t, s) => help.tip(k, t, s), pad: (dv) => { if (JOY.inUso) PAD.evento('urto', 4 + dv); } });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { PRIMA: OCCHI, FILTRO, RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { BAGLIORI, LUCE, PRIMA: OCCHI, FILTRO, RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, drawMini, mapOpen });
@@ -2935,10 +2941,9 @@ const TVIEW = { x: 0, z: 0, dx: 0, dz: 1 }, TX = { horn: false, siren: false, L:
 let clockShown = '';
 const ENVM = []; for (const m of LOOK_MATS) ENVM.push([m, 1]); HEROCAR.group.traverse((o) => { const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); });
 function dayNight(dt, fx, fz) {
-  DN.mode = FOTO.on || SVI.tempo ? 'auto' : OPT.time || 'auto'; dnUpdate(dt); dnMaterials();
+  DN.mode = FOTO.on || SVI.tempo ? 'auto' : OPT.time || 'auto'; dnUpdate(dt); if (INT.shown) tonoStanza(); dnMaterials();
   SUN_DIR.copy(DN.dir); sun.color.copy(DN.light); sun.intensity = DN.lightI;
   hemi.color.copy(DN.hemiSky); hemi.groundColor.copy(DN.hemiGround); hemi.intensity = DN.hemiI;
-  scene.fog.color.copy(DN.hor);
   const su = sky.material.uniforms; su.sunGlow.value = DN.sunGlow; su.moonGlow.value = DN.moonGlow; su.stars.value = DN.stars;
   MARE.light(SUN_DIR);
   const env = 0.12 + 0.88 * DN.level; setCarLevel(env); for (const q of ENVM) q[0].envMapIntensity = q[1] * env;
@@ -2957,7 +2962,7 @@ function fariGira() {
 }
 // luci della città che fanno luce davvero (js/daynight.js): i lampioni vicini a dove guarda la camera, il riverbero dei fari
 // davanti ai veicoli del traffico (un po' meno importanti) e ai miei; in ordine di distanza, i primi accesi, gli altri restano macchie e aloni
-const LC = [], LS = [], _lcd = new THREE.Vector3(), _lcp = new THREE.Vector3(), WARM = [1.0, 0.8, 0.56], HEAD = [1.0, 0.94, 0.82], NEONC = [0.92, 0.97, 1.0];
+const LC = [], LS = [], LR = [], LRO = [], _lcd = new THREE.Vector3(), _lcp = new THREE.Vector3(), WARM = [1.22, 0.76, 0.34], HEAD = [1.0, 0.94, 0.82], NEONC = [0.92, 0.97, 1.0];
 function cityLights(cam = camera) {   // cam: anche quelle della vista dalle finestre (windowView)
   const cp = cam === camera ? camera.position : cam.getWorldPosition(_lcp);
   LS.length = 0;
@@ -2966,7 +2971,7 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
   // neon delle officine vicine: accesi anche di giorno, contano più dei lampioni (sono vicini e dentro)
   for (const g of world.garagesNear(cp.x, cp.z, 45, _gn)) for (const p of g.lights) add(p.x, p.y, p.z, 7.5, 0.55 + 0.35 * DN.lamps, NEONC, Math.hypot(p.x - cp.x, p.z - cp.z) * 0.5, true);
   if (DN.lamps > 0.01) {
-    for (const d of INT.near) { const s = Math.sin(d.a), c = Math.cos(d.a), x = d.x + s * 0.9, z = d.z + c * 0.9; add(x, d.y + 2.1, z, 4.5, 0.45, WARM, Math.hypot(x - cx, z - cz) * 0.9); }   // porte dei negozi accese
+    if (!LUCE.C) for (const d of INT.near) { const s = Math.sin(d.a), c = Math.cos(d.a), x = d.x + s * 0.9, z = d.z + c * 0.9; add(x, d.y + 2.1, z, 4.5, 0.45, WARM, Math.hypot(x - cx, z - cz) * 0.9); }   // porte dei negozi accese (in alta la luce delle vetrine sta nella trama)
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
     CAMPI.lampade(cx, cz, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d * 0.8));   // (gt59 campo)
     if (OPT.traffic !== 'off') for (const c of traffic.cars) {
@@ -2977,7 +2982,10 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
     if (ST.mode === 'car' && ST.fari !== 'off' && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF)) { const v = VEHICLES[NOW.veh], f = v.L / 2 + 5; add(car.x + Math.sin(car.yaw) * f, car.y + 2.4, car.z + Math.cos(car.yaw) * f, 15, 0.8, HEAD, 0); }
   }
   LS.sort((a, b) => a.k - b.k);
-  lampUpdate(cam, LS);
+  // sulle auto si specchiano le sei luci più vicine, lampioni compresi
+  LR.length = 0; for (const o of LS) LR.push(o); let m = 0;
+  if (DN.lamps > 0.01) world.lampadeVicine(cx, cz, 60, (x, y, z, R, I, d, t) => { if (t.vive && t.vive.includes(x)) return; const o = LRO[m] || (LRO[m] = { r: 1, g: 0.6, b: 0.26, a: false }); m++; o.x = x; o.y = y; o.z = z; o.R = R; o.I = I; o.k = d; LR.push(o); });
+  LR.sort((a, b) => a.k - b.k); lampUpdate(cam, LS, LR);
 }
 // (gt59 velivoli) salendo (o correndo forte) traffico e folla si tolgono una volta sola: da lassù sono sotto il pixel, e costano
 const ALTO = { t: false, p: false };
@@ -3123,7 +3131,7 @@ function updateSea(dt) {
   if (naviga && car.speed > 5 && (sprayT += dt) > 0.05) {   // baffi di prua: spruzzi ai due lati, più larghi più si va forte (gt59)
     sprayT = 0; const k = clamp((car.speed - 5) / 12, 0.15, 1.2), o = S.L * 0.24, w = S.W * 0.42; for (const s of [-1, 1]) FX3.spray(car.x + fx * o - fz * w * s, car.y + 0.1, car.z + fz * o + fx * w * s, fx * car.speed * 0.25 - fz * s * (1.2 + 2 * k), fz * car.speed * 0.25 + fx * s * (1.2 + 2 * k), k);
   }
-  WAKES.update(SEA.t, 0.15 + 0.85 * DN.level);
+  WAKES.update(SEA.t, 0.06 + 0.94 * DN.level);
   if (ST.mode === 'car' && isSea(NOW.veh) && !car.fly) {   // contro le barche che girano: spinta e botta
     for (const c of SEA.colliders()) {
       if (Math.abs(c.x - car.x) > 16 || Math.abs(c.z - car.z) > 16) continue;
@@ -3278,10 +3286,16 @@ function frame(now) {
   if (car.inWater > 2.5 && !SVI.fermo && ST.mode === 'car') { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
+  // (gt91) la luce dei lampioni si prepara anche da dentro una stanza (dalla porta: lì la camera è in coordinate della stanza) e un po' prima del tramonto
+  if (!MAP.open && (DN.lamps > 0.001 || DN.sunDir.y < 0.16)) {
+    const q = INT.shown && INT.def ? INT.def : camera.position;
+    lucePasso(world, renderer, q.x, q.z, !ST.started ? 25 : FOTO.on || world.corsa ? 8 : Math.max(0.3, LAV.quota(0.12, 0.5, 2))); LAV.speso(LUCE.ms);
+  }
   if (mm) M3.prima(!ST.paused);   // (gt74) nella sua telina, prima della città: cambiando tela a metà un telefono dovrebbe mettere via e riprendere tutto lo schermo
   if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
   else if (INT.shown) { lampUpdate(camera, INT.lamps); SCALDA.passo(); passoCorpi(); const dentro = OCCHI.modo() === 'stanza'; if (dentro) OCCHI.capo(false); renderer.render(INT.scene, camera); if (dentro) OCCHI.capo(true); }   // dentro: solo le luci della stanza
-  else { OCCHI.specchio(); cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); passoCorpi(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) { OCCHI.disegna(dt); VISTA.disegna(!FOTO.on); OCCHI.finito(); } }
+  else { OCCHI.specchio(); cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); passoCorpi(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) { if (!FOTO.on) BAGLIORI.prepara(camera, dt, world); else if (BAGLIORI.coni) BAGLIORI.coni.passo(world, camera);
+    OCCHI.disegna(dt); VISTA.disegna(!FOTO.on); OCCHI.finito(); if (!FOTO.on) BAGLIORI.passo(); } }
   if (mm) M3.mostra(DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato

@@ -42,7 +42,7 @@ export class Pickups {
     const SC = { pistol: 2.2, grenade: 3.4, molotov: 2.6, rocket: 1.1 }, OFF = { bat: -0.55, shotgun: -0.4, rocket: -0.08, grenade: 0, molotov: 0 };
     for (const [k] of WMIX) this.K[k] = { make: () => { const g = armMesh(k), o = new THREE.Group(); g.scale.setScalar(SC[k] || 1.5); g.rotation.z = -0.35; g.position.z = OFF[k] ?? -0.15; if (k === 'rocket') g.position.y = -0.2; if (k === 'molotov') g.position.y = -0.2; o.add(g); return o; }, glow: '#ffcc33' };
     this.glowGeo = new THREE.CircleGeometry(0.6, 20).rotateX(-Math.PI / 2);
-    for (const k in this.K) this.K[k].gmat = new THREE.MeshBasicMaterial({ color: this.K[k].glow, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    for (const k in this.K) this.K[k].gmat = new THREE.MeshBasicMaterial({ color: this.K[k].glow, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }
   // (gt67) un oggetto per tipo, per la prova degli shader (js/provini.js)
   scorte() { const G = new THREE.Group(); for (const k of ['health', 'armor']) { const K = this.K[k]; G.add(new THREE.Mesh(K.geo, K.mat), new THREE.Mesh(this.glowGeo, K.gmat)); G.children[G.children.length - 2].castShadow = true; } return G; }

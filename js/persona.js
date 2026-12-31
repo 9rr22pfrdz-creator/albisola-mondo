@@ -119,8 +119,8 @@ function headRest() { return rest()[BI.head]; }
 const UP = ['sp1', 'sp2', 'sp3', 'neck', 'head', 'clavR', 'uarmR', 'foreR', 'handR', 'fingR', 'tipR', 'thumbR', 'clavL', 'uarmL', 'foreL', 'handL', 'fingL', 'tipL', 'thumbL'];
 const PALM = 0.075;   // dal polso al centro del pugno
 const OLD = { sh: [0.255, 0.43], up: 0.29, fore: 0.3, hip: [0.1, -0.02], th: 0.44, an: 0.4 };   // misure del burattino
-// stoffa e capelli che sbattono nell'aria della caduta libera (gt63): la grafica gonfia e fa correre onde veloci lungo la normale; uAria: ampiezza (0 da fermo), tempo
-function ventoso(m) { const u = m.userData.aria = { value: new THREE.Vector2() }; m.onBeforeCompile = (sh) => { sh.uniforms.uAria = u; sh.vertexShader = 'uniform vec2 uAria;\nattribute float aria;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n\tif ( uAria.x > 0.0 ) { float q = dot( position, vec3( 23.0, 31.0, 19.0 ) ); transformed += ( objectNormal * ( 0.55 + 0.45 * sin( q - uAria.y * 47.0 ) * sin( q * 0.37 + uAria.y * 29.0 ) ) + vec3( 0.0, 0.5 * max( objectNormal.y, 0.0 ), 0.0 ) ) * aria * uAria.x; }'); }; }
+// stoffa e capelli che sbattono nell'aria della caduta libera (gt63): la grafica gonfia e fa correre onde veloci lungo la normale; uVento: ampiezza (0 da fermo), tempo
+function ventoso(m) { const u = m.userData.aria = { value: new THREE.Vector2() }; m.onBeforeCompile = (sh) => { sh.uniforms.uVento = u; sh.vertexShader = 'uniform vec2 uVento;\nattribute float aria;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n\tif ( uVento.x > 0.0 ) { float q = dot( position, vec3( 23.0, 31.0, 19.0 ) ); transformed += ( objectNormal * ( 0.55 + 0.45 * sin( q - uVento.y * 47.0 ) * sin( q * 0.37 + uVento.y * 29.0 ) ) + vec3( 0.0, 0.5 * max( objectNormal.y, 0.0 ), 0.0 ) ) * aria * uVento.x; }'); }; }
 export class Body {
   // J: gruppi del burattino (js/foot.js); root: il gruppo dell'eroe
   constructor(J, root) {

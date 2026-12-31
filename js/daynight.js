@@ -2,19 +2,27 @@
 // (o della luna), cielo, nebbia, luce diffusa, e i valori condivisi con cui il resto del mondo accende di sera
 // finestre, vetrine, insegne, lampioni e fari. Nessun caso particolare: chi vuole "accendersi" usa glow() o DN.u.
 import * as THREE from 'three';
+import { ARIA, TONO, STATO, ARIA_VELO } from './aria.js?v=gt90';   // (gt91) per primo: cambia i pezzi di shader di three.js
+import { luceCitta, tintaDi, LUCE } from './luce.js?v=gt90';
 
 const C = (h) => new THREE.Color(h);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-// tre tavolozze: giorno, tramonto (o alba), notte
-// la notte (gt45) è blu e leggibile anche lontano dai lampioni: cielo blu notte, luce diffusa e luna più forti
+// tre tavolozze: giorno, tramonto (o alba), notte. Cielo (top, hor), nebbia e mare sono colori da schermo; sole e luci diffuse passano dal tono (js/aria.js)
+// la notte (gt91) è quasi nera: la fanno i lampioni. Il resto si legge appena, in azzurro, per la luna e il chiarore del cielo. Se è troppo buia si alza NOTTE
+const NOTTE = 1;
 const PAL = {
-  top: [C('#3f7fc4'), C('#39508f'), C('#0b1730')],
-  hor: [C('#c9dbe8'), C('#eab08a'), C('#22324f')],
-  sun: [C('#fff1dc'), C('#ff9a55'), C('#9fb6e6')],
-  hs: [C('#dfeeff'), C('#c2abc6'), C('#7286bd')],
-  hg: [C('#8a7f6a'), C('#6b5a52'), C('#44444f')],   // di notte da terra sale un po' della luce della città
-  sea: [C('#9ec2e0'), C('#d79a7c'), C('#0f1d36')],
+  top: [C('#2f70be'), C('#1f3f80'), C('#04070f')],
+  hor: [C('#bcd5e8'), C('#94828a'), C('#0d1424')],   // tutto attorno; verso il sole ci pensa la fascia
+  sun: [C('#fff0d8'), C('#ffa25e'), C('#8fa6d0')],
+  hs: [C('#d6e8ff'), C('#8f9cc8'), C('#5f739f')],
+  hg: [C('#8a7d66'), C('#6e5145'), C('#3a342f')],   // di notte da terra sale un po' della luce della città
+  fas: [[0.75, 0.46, 0.17], [1.0, 0.30, 0.03]],     // la fascia del sole basso: oro, poi arancio (lineare)
+  alo: [[0.14, 0.134, 0.123], [0.35, 0.21, 0.077]], // l'alone attorno al sole
+  cit: [0.026, 0.0135, 0.005],                      // il chiarore delle luci sull'orizzonte, dalla parte della terra
 };
+// aria: velo in distanza e nebbia bassa (1/m): giorno, tramonto, notte. Tono: tinta delle ombre e delle luci, saturazione, esposizione
+const VELO = [2.6e-4, 3.2e-4, 4.0e-4], BASSA = [1.2e-4, 3.4e-4, 5.0e-4], ALTA = 45;
+const TINTE = [[0.97, 1, 1.05, 1.02, 1, 0.965, 0.06, 1.0], [0.92, 0.97, 1.12, 1.06, 1, 0.9, 0.1, 1.08], [0.88, 0.98, 1.16, 1.05, 1, 0.9, 0.04, 1.0]];
 export const RISE = 6.0, SET = 20.75;   // alba e tramonto (ore): giornate lunghe, il sole va giù verso le 20:45
 
 export const DN = {
@@ -22,8 +30,9 @@ export const DN = {
   mode: 'auto',                  // auto | day | night (dalle impostazioni)
   day: 1, night: 0, lamps: 0,    // quanto è giorno, quanto è notte, quanto sono accese le luci (0…1)
   sunDir: new THREE.Vector3(0, 1, 0), moonDir: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3(0, 1, 0),
-  top: C('#3f7fc4'), hor: C('#c9dbe8'), light: C('#fff1dc'), lightI: 2.6, hemiSky: C('#dfeeff'), hemiGround: C('#8a7f6a'), hemiI: 1.25,
-  seaSky: C('#9ec2e0'), sunGlow: 1, moonGlow: 0, stars: 0, level: 1,
+  top: PAL.top[0].clone(), hor: PAL.hor[0].clone(), light: PAL.sun[0].clone(), lightI: 2.75, hemiSky: PAL.hs[0].clone(), hemiGround: PAL.hg[0].clone(), hemiI: 1.15,
+  mezzodi: { top: PAL.top[0], hor: PAL.hor[0], hs: PAL.hs[0], hemiI: 1.15, lightI: 2.75 },   // a che cosa si confrontano i riflessi delle auto (js/models.js)
+  fascia: new THREE.Color(0, 0, 0), sunGlow: 1, moonGlow: 0, stars: 0, level: 1,
   // uniformi condivise dagli shader del mondo
   u: { uWin: { value: 0 }, uShop: { value: 0 }, uGlow: { value: 0 }, uLevel: { value: 1 }, uLampK: { value: 0 } },
 };
@@ -39,21 +48,32 @@ export function dnUpdate(dt) {
   const e = DN.sunDir.y;
   // la luna: dalla parte opposta, sempre abbastanza alta da dare ombre leggibili
   DN.moonDir.set(-DN.sunDir.x, Math.abs(DN.sunDir.y) * 0.7 + 0.3, -DN.sunDir.z * 0.6 + 0.25).normalize();
-  const wd = ss(0.02, 0.3, e), wn = 1 - ss(-0.22, -0.03, e), ws = Math.max(0, 1 - wd - wn);
+  const wd = ss(0.02, 0.3, e), wn = 1 - ss(-0.3, -0.03, e), ws = Math.max(0, 1 - wd - wn);
   DN.day = wd; DN.night = wn; DN.lamps = ss(0.07, -0.05, e);
-  mix3(DN.top, PAL.top, wd, ws, wn); mix3(DN.hor, PAL.hor, wd, ws, wn); mix3(DN.hemiSky, PAL.hs, wd, ws, wn); mix3(DN.hemiGround, PAL.hg, wd, ws, wn); mix3(DN.seaSky, PAL.sea, wd, ws, wn);
-  DN.hemiI = 1.25 * wd + 0.85 * ws + 1.35 * wn;
+  mix3(DN.top, PAL.top, wd, ws, wn); mix3(DN.hor, PAL.hor, wd, ws, wn); mix3(DN.hemiSky, PAL.hs, wd, ws, wn); mix3(DN.hemiGround, PAL.hg, wd, ws, wn);
+  DN.hemiI = 1.15 * wd + 0.85 * ws + 0.85 * NOTTE * wn;
   const sunUp = ss(-0.03, 0.1, e), moonUp = ss(-0.06, -0.2, e);
-  if (e > -0.045) { DN.dir.copy(DN.sunDir); if (DN.dir.y < 0.07) { DN.dir.y = 0.07; DN.dir.normalize(); } DN.lightI = (2.6 * wd + 1.5 * ws) * sunUp; mix3(DN.light, PAL.sun, wd, 1 - wd, 0); }
-  else { DN.dir.copy(DN.moonDir); DN.lightI = 1.0 * moonUp; DN.light.copy(PAL.sun[2]); }
+  if (e > -0.045) { DN.dir.copy(DN.sunDir); if (DN.dir.y < 0.07) { DN.dir.y = 0.07; DN.dir.normalize(); } DN.lightI = (2.75 * wd + 2.2 * ws) * sunUp; mix3(DN.light, PAL.sun, wd, 1 - wd, 0); }
+  else { DN.dir.copy(DN.moonDir); DN.lightI = 0.5 * NOTTE * moonUp; DN.light.copy(PAL.sun[2]); }
   DN.sunGlow = ss(-0.12, 0.02, e); DN.moonGlow = moonUp; DN.stars = ss(-0.05, -0.25, e);
-  DN.level = wd + 0.6 * ws + 0.26 * wn;                                  // quanta luce c'è in giro rispetto al giorno pieno
+  DN.level = wd + 0.55 * ws + 0.15 * wn; ariaOra(e, wd, ws, wn);          // quanta luce c'è in giro rispetto al giorno pieno
   // finestre accese: tante la sera, poche a notte fonda, qualcuna prima dell'alba; vetrine fino a tardi; insegne tutta la notte
   const L = DN.lamps, late = h >= SET - 1 ? Math.max(0, h - 22.5) : h + 1.5;   // ore dopo le 22:30 (0 = sera)
-  DN.u.uWin.value = L * (h < 12 && h > 5 ? 0.22 : Math.max(0.07, 0.5 - late * 0.17));
+  DN.u.uWin.value = L * (h < 12 && h > 5 ? 0.22 : Math.max(0.05, 0.36 - late * 0.12));
   DN.u.uShop.value = L * (h < 12 ? 0.3 : Math.max(0.3, 1 - late * 0.3));
   DN.u.uGlow.value = L; DN.u.uLampK.value = L; DN.u.uLevel.value = DN.level;
 }
+// (gt91) il cielo, la nebbia e il tono di quest'ora: i numeri che leggono gli shader (js/aria.js)
+function ariaOra(e, wd, ws, wn) {
+  const A = ARIA, k = 1 - wd, fa = ss(-0.27, -0.03, e) * (1 - ss(0.1, 0.42, e)), al = DN.sunGlow, ci = DN.lamps * (0.35 + 0.65 * wn), m = (P) => P[0] * wd + P[1] * ws + P[2] * wn;
+  A[0] = DN.hor.r; A[1] = DN.hor.g; A[2] = DN.hor.b; A[3] = m(VELO) * (1 - 0.55 * STATO.alto);
+  A[4] = DN.top.r; A[5] = DN.top.g; A[6] = DN.top.b; A[7] = m(BASSA); A[11] = 1 / ALTA;
+  for (let i = 0; i < 3; i++) { A[8 + i] = (PAL.fas[0][i] * wd + PAL.fas[1][i] * k) * fa; A[12 + i] = (PAL.alo[0][i] * wd + PAL.alo[1][i] * k) * al; A[20 + i] = PAL.cit[i] * ci; }
+  A[16] = DN.sunDir.x; A[17] = DN.sunDir.y; A[18] = DN.sunDir.z; DN.fascia.setRGB(A[8], A[9], A[10]);
+  const t = (i) => TINTE[0][i] * wd + TINTE[1][i] * ws + TINTE[2][i] * wn; for (let i = 0; i < 6; i++) TONO[3 + i] = t(i); TONO[0] = t(7); TONO[1] = t(6);
+}
+// dentro le stanze non è nessuna ora: il tono di mezzogiorno, senza tinte
+export function tonoStanza() { TONO[0] = 1; TONO[1] = 0.06; TONO.fill(1, 3); }
 export function dnClock() { const h = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour; const m = Math.floor(h * 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 
 // Fa "accendere" un materiale di sera: aggiunge al suo colore una luce propria, regolata da una delle uniformi condivise.
@@ -98,15 +118,16 @@ export function dnMaterials() { for (const m of _lm) { const v = DN.lamps * m.us
 
 // Aloni attorno alle lampade (gt66): un quadrato per lampada, sempre girato verso chi guarda, tutti in una chiamata sola per l'intera città.
 // Stanno fra le cose trasparenti: velano quello che hanno dietro. Di giorno la mesh non si disegna
+export const ALONE = { value: 2.4 };   // forza degli aloni; dove c'è il bagliore (js/bagliori.js) ne basta meno
 export class Aloni {
   constructor(scene) {
     const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('lampada', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); g.instanceCount = 0; this.max = 0;
-    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: spotTexture() }, uLampK: DN.u.uLampK }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec4 lampada; varying vec2 vU;   // centro, mezza larghezza
-        void main() { vU = position.xy * 0.5 + 0.5; vec4 mv = viewMatrix * vec4(lampada.xyz, 1.0); mv.xy += position.xy * lampada.w;
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: spotTexture() }, uLampK: DN.u.uLampK, uAlone: ALONE, uAria: { value: ARIA } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,   // si sommano, ma la trasparenza della tela non si tocca: serve ai raggi del sole
+      vertexShader: `uniform vec4 uAria[ 6 ];${ARIA_VELO}attribute vec4 lampada; varying vec2 vU; varying float vN;   // centro, mezza larghezza
+        void main() { vU = position.xy * 0.5 + 0.5; vec4 mv = viewMatrix * vec4(lampada.xyz, 1.0); vec3 aw = lampada.xyz - cameraPosition; vN = sqrt(ariaPassa(aw, length(aw))); mv.xy += position.xy * lampada.w;
           mv.xyz *= 1.0 - min(0.4, 0.5 * lampada.w / length(mv.xyz)); gl_Position = projectionMatrix * mv; }   // un po' verso chi guarda, sulla stessa linea: il muro o il palo dietro la lampada non lo tagliano`,
-      fragmentShader: `uniform sampler2D map; uniform float uLampK; varying vec2 vU;
-        void main() { gl_FragColor = vec4(texture2D(map, vU).rgb * vec3(1.0, 0.74, 0.42) * (2.4 * uLampK), 1.0);
+      fragmentShader: `uniform sampler2D map; uniform float uLampK, uAlone; varying vec2 vU; varying float vN;
+        void main() { gl_FragColor = vec4(texture2D(map, vU).rgb * vec3(1.0, 0.6, 0.25) * (uAlone * uLampK * vN), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` }));
@@ -130,7 +151,7 @@ export class Aloni {
 // lampSetup(n) va chiamata prima del primo disegno; lampUpdate(camera, lista) prima di ogni disegno.
 // (gt90) ogni punto dello schermo passava tutta la lista, 24 lampioni con la qualità alta, anche se ne riceveva due: di sera era la spesa più grossa. Ora una
 // griglia attorno alla camera (LATO caselle da CASA metri) dice a ogni casella quali luci la raggiungono, nell'ordine della lista: il risultato è lo stesso
-export const LAMPS = { n: 0, P: null, Q: null, O: new Float32Array(2), G: null };
+export const LAMPS = { R: new Float32Array(24), S: new Float32Array(24), n: 0, P: null, Q: null, O: new Float32Array(2), G: null };
 const LATO = 32, CASA = 8, TANTE = 16, GR = new Uint8Array(LATO * LATO * TANTE), GQ = new Uint8Array(LATO * LATO);
 // (gt67) una luce spenta (gli scoppi quasi sempre, i fari di giorno) non si calcola: colore nero, conto saltato per ogni punto dello schermo. Il risultato
 // è lo stesso, erano fra il 12 e il 18% delle operazioni. Toglierla dalla scena costerebbe di più: tutti gli shader si rifarebbero
@@ -174,17 +195,18 @@ export function lampSetup(n) {
   LAMPS.n = n; LAMPS.P = new Float32Array(n * 4); LAMPS.Q = new Float32Array(n * 4);
   const G = LAMPS.G = new THREE.DataTexture(new Uint32Array(GR.buffer), LATO, LATO, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); G.internalFormat = 'RGBA32UI'; GR.fill(255); G.needsUpdate = true;
   // i Float32Array passano per riferimento nella copia delle uniformi di ogni materiale: aggiornarli qui basta per tutti
-  for (const k of ['lambert', 'phong', 'standard', 'physical', 'toon']) { const S = THREE.ShaderLib[k]; if (S) { S.uniforms.uLampP = { value: LAMPS.P }; S.uniforms.uLampQ = { value: LAMPS.Q }; S.uniforms.uLampO = { value: LAMPS.O }; S.uniforms.uLampG = { value: [G] }; } }
+  for (const k of ['lambert', 'phong', 'standard', 'physical', 'toon']) { const S = THREE.ShaderLib[k]; if (S) { S.uniforms.uLampP = { value: LAMPS.P }; S.uniforms.uLampQ = { value: LAMPS.Q }; S.uniforms.uLampO = { value: LAMPS.O }; S.uniforms.uLampG = { value: [G] }; S.uniforms.uLampR = { value: LAMPS.R }; S.uniforms.uLampS = { value: LAMPS.S }; } }
   const C = THREE.ShaderChunk;
   C.lights_pars_begin += `
 uniform vec4 uLampP[ ${n} ];   // posizione (spazio della camera), intensità (0 = fine della lista)
 uniform vec4 uLampQ[ ${n} ];   // colore, raggio (negativo: fari, senza preferenza verso il basso)
+uniform vec4 uLampR[ 6 ], uLampS[ 6 ];   // le sei più vicine di tutte, lampioni compresi: si specchiano nella vernice (js/models.js)
 uniform vec2 uLampO;   // angolo della griglia, nel mondo
 uniform highp usampler2D uLampG[ 1 ];   // per casella fino a ${TANTE} numeri d'ordine, 255 = fine
 `;
   C.lights_fragment_end += `
 if ( uLampP[ 0 ].w > 0.0 ) {
-	vec2 lampC = ( vec2( dot( viewMatrix[ 0 ].xyz, geometryPosition ), dot( viewMatrix[ 2 ].xyz, geometryPosition ) ) + cameraPosition.xz - uLampO ) * ${(1 / CASA).toFixed(4)};
+	vec2 lampC = ( luP.xz - uLampO ) * ${(1 / CASA).toFixed(4)};
 	if ( min( lampC.x, lampC.y ) >= 0.0 && max( lampC.x, lampC.y ) < ${LATO}.0 ) {
 	uvec4 lampG = texelFetch( uLampG[ 0 ], ivec2( lampC ), 0 );
 	vec3 lampUp = viewMatrix[ 1 ].xyz, lampSum = vec3( 0.0 );
@@ -209,7 +231,9 @@ if ( uLampP[ 0 ].w > 0.0 ) {
 // list: candidati { x, y, z, R, I, r, g, b, k } in ordine di k (distanza, pesata) crescente. Oltre i primi n si spengono
 // piano piano verso il bordo (niente luci che saltano dentro e fuori); di giorno la lista si chiude subito.
 const RSEL = 95, SCELTE = [];
-export function lampUpdate(camera, list) {
+// lampioni: null nelle stanze e negli specchi (la trama della città si spegne); in città l'elenco di quelli da specchiare sulle auto
+export function lampUpdate(camera, list, lampioni = null) {
+  luceCitta(lampioni ? DN.lamps : 0, lampioni ? DN.u.uShop.value / Math.max(DN.lamps, 1e-3) : 0); riflessi(camera, lampioni || list);
   const n = LAMPS.n; if (!n) return;
   const P = LAMPS.P, Q = LAMPS.Q, on = DN.lamps; let w = 0;
   if (list.length) {   // o.a: luce sempre accesa (neon di un interno), le altre seguono l'accensione dei lampioni
@@ -223,6 +247,14 @@ export function lampUpdate(camera, list) {
     }
   }
   if (w < n) P[w * 4 + 3] = 0; if (w) griglia(camera, list, w);
+}
+function riflessi(camera, L) {
+  const P = LAMPS.R, Q = LAMPS.S; let j = 0;
+  if (L.length) { camera.updateMatrixWorld(); const e = camera.matrixWorldInverse.elements;
+    for (const o of L) { if (j >= 24) break; const I = o.I * (o.a ? 1 : DN.lamps); if (I < 0.005) continue;
+      P[j] = e[0] * o.x + e[4] * o.y + e[8] * o.z + e[12]; P[j + 1] = e[1] * o.x + e[5] * o.y + e[9] * o.z + e[13]; P[j + 2] = e[2] * o.x + e[6] * o.y + e[10] * o.z + e[14]; P[j + 3] = I;
+      Q[j] = o.r; Q[j + 1] = o.g; Q[j + 2] = o.b; Q[j + 3] = o.R; j += 4; } }
+  if (j < 24) P[j + 3] = 0;
 }
 const _dove = new Float32Array(256 * 3); let _ng = 0;
 // le caselle toccate dal cerchio di ogni luce. Alla scheda grafica va solo se cambia: a lampioni fermi, quando la camera passa di casella

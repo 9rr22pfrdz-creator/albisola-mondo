@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { SEAW } from './car.js?v=gt90';
 import { DN } from './daynight.js?v=gt90';
+import { ARIA, ARIA_GLSL, ARIA_VELO } from './aria.js?v=gt90';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const CELL = 2, SNAP = 8, NEAR0 = 80, NEAR1 = 135, FINE0 = 34, FINE1 = 60;   // celle della griglia (m), passo con cui segue la camera, dove le onde vere lasciano il posto alla sola trama
@@ -87,9 +88,9 @@ const AMP = 'float seaAmp(vec4 m){ return (0.05 + 0.95 * m.b) * min(1.0, 0.1 + m
 // leggere: da vicino la piccola (6 m), da lontano e dall'alto, dove quella è ormai una tinta unita, una da 870 m. Sempre due letture
 // in tutto, sempre qualcosa di nitido da vedere, e nel punto di scambio valgono tutte e due la loro media: nessuna giunta (gt59, revisione).
 const VERT = `
-uniform sampler2D tMap, tRip; uniform vec4 uMapA, uL2, uL4, uPh; uniform vec2 uMapO, uO2, uO4; uniform vec3 uEye, uSun, uHor, uGlow, uTint; uniform float uSw, uHaze, uSg, fogNear, fogFar;
+uniform sampler2D tMap, tRip; uniform vec4 uMapA, uL2, uL4, uPh; uniform vec2 uMapO, uO2, uO4; uniform vec3 uEye, uTint; uniform float uSw, uHaze;
 varying highp vec4 vA; varying vec4 vW, vM, vHz, vK; varying vec3 vG;
-${AMP}
+${ARIA_GLSL}${ARIA_VELO}${AMP}
 void main(){
   vec2 p = position.xz; vA = vec4(p, uMapO + vec2(dot(p, uMapA.xy), dot(p, uMapA.zw)));
   vec3 V = uEye - vec3(p.x, 0.0, p.y); float d = length(V), up = max(abs(V.y) / d, 0.001);
@@ -111,9 +112,10 @@ void main(){
   // la terra che si disegna (40 km): in volo finisce all'orizzonte vero, dritto, non in un cerchio di nebbia. Fuori dalla mappa, dalla parte di terra, solo foschia
   // La distanza è quella lungo lo sguardo, come nella foschia della terra: la fine del mare resta parallela all'orizzonte, non un arco
   vec4 mv = viewMatrix * vec4(p.x + modelMatrix[3].x, y, p.y + modelMatrix[3].z, 1.0); float av = -mv.z;
-  float g = clamp((av - fogNear) / (min(fogFar * 1.8, FAR * 1.7) - fogNear), 0.0, 1.0); g = g * g * (3.0 - 2.0 * g) * uHaze; g += (1.0 - g) * 0.85 * smoothstep(FAR * 0.9, FAR * 5.0, av);
-  g = max(g, max((1.0 - smoothstep(-0.06, 0.0, vA.w)), smoothstep(0.0, 0.06, max(-vA.z, vA.z - 0.95)) * (1.0 - smoothstep(0.5, 0.62, vA.w)))); float vs = max(-dot(V / d, uSun), 0.0), v3 = vs * vs * vs, v6 = v3 * v3;
-  vHz = vec4(uHor * mix(uTint * uTint * uTint, vec3(1.0), g) + uGlow * v3 + vec3(0.18, 0.153, 0.108) * (v6 * v6 * uSg * max(0.0, 1.0 - V.y / d * 16.0)), g);   // il velo d'aria sull'acqua è azzurro, solo in fondo è chiaro come il cielo
+  float g = (1.0 - ariaPassa(-V, d)) * uHaze; g +=   // (gt91) lo stesso velo della terra (js/aria.js)
+    (1.0 - g) * 0.85 * smoothstep(FAR * 0.9, FAR * 5.0, av);
+  g = max(g, max((1.0 - smoothstep(-0.06, 0.0, vA.w)), smoothstep(0.0, 0.06, max(-vA.z, vA.z - 0.95)) * (1.0 - smoothstep(0.5, 0.62, vA.w))));
+  vHz = vec4(ariaCielo(-V / d) * mix(uTint * uTint * uTint, vec3(1.0), g), g);   // il velo d'aria sull'acqua è azzurro, solo in fondo è chiaro come il cielo
   gl_Position = projectionMatrix * mv; gl_Position.z = min(gl_Position.z, gl_Position.w * 0.999999);
 }`;
 const FRAG = `
@@ -188,9 +190,10 @@ void main(){
 #endif
   // di notte le luci della costa tremolano sull'acqua (sotto i piedi no: lì sarebbero chiazze marroni)
   if (uLamp.r > 0.0) c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * r1.b) * (0.03 + F) * min(4.6, far * 13.0));
+  { mediump float mx = max(c.r, max(c.g, c.b)); if (mx > 0.6) c *= (1.0 - 0.16 / (mx - 0.2)) / mx; }   // (gt91) i luccichi forti tengono la tinta, come nel cielo (js/aria.js, ariaSpalla)
   c = mix(c, vHz.rgb, vHz.a);
   // allo schermo in sRGB con due radici al posto delle tre potenze (scarto sotto 1/255, all'orizzonte combacia col cielo); nelle viste dalle finestre resta lineare
-  if (uSrgb > 0.0) { c = min(c, vec3(1.0)); vec3 c1 = sqrt(c); c = max(c1 * 1.04021 + sqrt(c1) * 0.14242 - c * 0.13736 - 0.04826, vec3(0.0)); }
+  if (uSrgb > 0.0) { c = min(c, vec3(1.0)); vec3 c1 = sqrt(c); c = max(c1 * 1.04021 + sqrt(c1) * 0.14242 - c * 0.13736 - 0.04826, vec3(0.0)) + (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5) / 255.0; }
   gl_FragColor = vec4(c, mix(a, 1.0, vHz.a));
 }`;
 
@@ -200,7 +203,7 @@ export class Mare {
     const deep = new THREE.DataTexture(new Uint8Array([255, 255, 255, 0]), 1, 1, THREE.RGBAFormat); deep.needsUpdate = true;   // finché la mappa non arriva (o se manca): mare aperto
     const v2 = () => ({ value: new THREE.Vector2() }), v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }), co = () => ({ value: new THREE.Color() });
     this.rip = rippleTex();
-    const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 }, uSg: { value: 0 }, uSrgb: { value: 1 },
+    const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 }, uAria: { value: ARIA }, uSrgb: { value: 1 },
       uHor: co(), uTop: co(), uGlow: co(), uDeep: co(), uMid: co(), uTurq: co(), uSunC: co(), uFoam: co(), uLamp: co(), uTint: co(), fogColor: co(), fogNear: { value: 250 }, fogFar: { value: 3000 }, uNear: { value: 300 } };
     U.uMapA.value.set(0, 0, 0, 0); U.uMapO.value.set(0.5, 0.7);   // senza mappa si legge sempre un punto di mare aperto (il vettore di serie finiva in 1 e mezzo mare era foschia)
     if (!this.q) LAY[0][0] = 9.3;   // con una trama sola la piastrella è più grande: la ripetizione si nota meno
@@ -260,13 +263,12 @@ export class Mare {
   }
   // colori dal cielo del momento (js/daynight.js)
   light(sun) {
-    const U = this.u, L = DN.level, k = 0.06 + 0.94 * DN.day + 0.3 * (1 - DN.day) * (1 - DN.night), sunset = clamp(1 - DN.day - DN.night, 0, 1);
+    const U = this.u, L = DN.level, k = 0.035 + 0.965 * DN.day + 0.3 * (1 - DN.day) * (1 - DN.night), sunset = clamp(1 - DN.day - DN.night, 0, 1);
     U.uSun.value.copy(sun); U.uHor.value.copy(DN.hor); U.uTop.value.copy(DN.top);
-    U.uGlow.value.setRGB(1, 0.42, 0.12).multiplyScalar(0.45 * DN.sunGlow * (1 - ss(0, 0.4, DN.sunDir.y)));
-    U.uSg.value = DN.sunGlow;   // l'alone del sole, lo stesso del cielo (js/main.js): all'orizzonte niente gradino
+    U.uGlow.value.copy(DN.fascia).multiplyScalar(0.78);   // (gt91) la fascia del sole basso, la stessa del cielo (js/daynight.js)
     U.uDeep.value.setRGB(0.013, 0.09, 0.185).multiplyScalar(k); U.uMid.value.setRGB(0.004, 0.115, 0.14).multiplyScalar(k); U.uTurq.value.setRGB(0.06, 0.3, 0.28).multiplyScalar(k);
-    U.uSunC.value.copy(DN.light).multiplyScalar(0.16 * Math.min(1, DN.lightI / 2.2 + 0.5 * sunset) + 0.03 * DN.moonGlow);
+    U.uSunC.value.copy(DN.light).multiplyScalar(0.16 * Math.min(1, DN.lightI / 2.2 + 0.5 * sunset) + 0.07 * DN.moonGlow);
     U.uTint.value.setRGB(1 - 0.2 * DN.day, 1 - 0.05 * DN.day, 1);   // di giorno il riflesso prende un filo dell'azzurro dell'acqua: senza, da lontano il mare tira al viola
-    U.uFoam.value.copy(DN.hemiSky).lerp(DN.light, 0.25).multiplyScalar(0.1 + 0.8 * L); U.uLamp.value.setRGB(1, 0.7, 0.4).multiplyScalar(0.9 * DN.lamps);
+    U.uFoam.value.copy(DN.hemiSky).lerp(DN.light, 0.25).multiplyScalar(0.1 + 0.8 * L); U.uLamp.value.setRGB(1, 0.56, 0.22).multiplyScalar(0.9 * DN.lamps);
   }
 }

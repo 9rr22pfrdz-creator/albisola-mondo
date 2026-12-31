@@ -99,7 +99,7 @@ function neonMat(i) {
     }
     g.putImageData(D, 0, 0); GLOW = new THREE.CanvasTexture(c); GLOW.colorSpace = THREE.SRGBColorSpace;
   }
-  m = new THREE.MeshBasicMaterial({ map: GLOW, color: new THREE.Color(NEON[i][1]).multiplyScalar(i === 2 ? 0.6 : 1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NEONM.set(i, m); return m;
+  m = new THREE.MeshBasicMaterial({ map: GLOW, color: new THREE.Color(NEON[i][1]).multiplyScalar(i === 2 ? 0.6 : 1), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NEONM.set(i, m); return m;
 }
 const neonGeo = (P, n = null) => once('neo|' + P.L + '|' + P.W + (n ? '|d' : ''), () => new THREE.PlaneGeometry((n ? n.W : P.W * 2) * 1.75, (n ? n.L : P.L) * 1.32).rotateX(-Math.PI / 2));
 // quanto si vede (0 spento): di giorno poco, di notte bene. La regola chi guida il veicolo (js/main.js)

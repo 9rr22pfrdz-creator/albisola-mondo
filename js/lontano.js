@@ -7,6 +7,7 @@
 // Passaggio: segna(i, j, true) fa sparire il riquadro lontano a retino in mezzo secondo sopra quello vero già pronto (this.data, un byte per
 // riquadro: 0 si vede, 255 non c'è più). Le mesh gemelle che sfumano si disegnano solo in quel mezzo secondo: il resto del tempo niente discard.
 import * as THREE from 'three';
+import { ARIA, ARIA_VELO } from './aria.js?v=gt90';
 import { DN } from './daynight.js?v=gt90';
 import { soloScheda } from './leggera.js?v=gt90';
 import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt90';
@@ -80,7 +81,7 @@ export class Lontano {
         // torrenti (si riconoscono dal fondo: blu senza rosso): lo stesso specchio di cielo e la stessa tinta che cambia con la distanza dell'acqua vera (js/mare.js wet), se no a metà fiume c'era un gradino
         .replace('#include <opaque_fragment>', acqua.uHor ? `{ float ac = (1.0 - smoothstep(0.25, 0.5, vColor.r / max(vColor.b, 1e-3))) * smoothstep(-0.3, 0.1, vWp.y); if (ac > 0.0) { vec3 wv = cameraPosition - vWp; float lon = smoothstep(60.0, 380.0, length(wv)), up = clamp(normalize(wv).y, 0.05, 1.0), q = 1.0 - up, F = (0.03 + 0.42 * q * q * q * q) * (1.0 - 0.75 * lon); const vec3 TT = vec3(0.55, 0.94, 0.9);
           outgoingLight = mix(outgoingLight, mix(outgoingLight / TT, mix(uHor, uTop, sqrt(up)) * uTint, F) * mix(vec3(1.0), TT, lon), ac); } }\n#include <opaque_fragment>` : '#include <opaque_fragment>')
-        .replace('#include <colorspace_fragment>', '#include <colorspace_fragment>\n gl_FragColor.rgb += vec3(0.86, 0.72, 0.52) * (lu.r * uLampK);');   // le macchie dei lampioni, sommate dopo come quelle vere
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse += vec3(1.0, 0.6, 0.26) * (lu.r * 8.0 * uLuceM.w * (1.0 - clamp((490000.0 - dot(geometryPosition, geometryPosition)) * 7.7e-6, 0.0, 1.0))) * BRDF_Lambert(material.diffuseColor);');   // (gt91) oltre 600-700 m la luce dei lampioni viene da qui, più vicino dalla trama di js/luce.js
     };
     m.customProgramCacheKey = () => 'suoloLontano';
     // normali dalle differenze centrali, uguali di qua e di là dai pezzi
@@ -216,9 +217,10 @@ export class Lontano {
   lampioni(F) {
     const L = F.S.lam; if (!L.length) return; const pos = new Float32Array(L.length / 4 * 3); for (let q = 0; q * 4 < L.length; q++) for (let e = 0; e < 3; e++) pos[q * 3 + e] = L[q * 4 + e];
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.computeBoundingSphere();
-    const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, uPx: { value: 500 }, uLampK: DN.u.uLampK }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `uniform sampler2D tMask; uniform vec4 wBox; uniform float uPx; varying float vK; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float s = 3.0 * uPx / -mv.z; vK = min(1.0, s * s / 6.0); gl_PointSize = clamp(s, 2.45, 64.0); if (texture2D(tMask, (position.xz - wBox.xy) / wBox.zw).r > 0.5 || mv.z > -1.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0); }`,
-      fragmentShader: `uniform float uLampK; varying float vK; void main() { float r = 1.0 - min(1.0, length(gl_PointCoord * 2.0 - 1.0)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * (r * r * vK * uLampK * 1.8), 1.0); }` });   // 1.8: l'alone vero sono tre quadrati incrociati che si sommano
+    const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, uPx: { value: 500 }, uLampK: DN.u.uLampK, uAria: { value: ARIA } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `uniform vec4 uAria[ 6 ];${ARIA_VELO}uniform sampler2D tMask; uniform vec4 wBox; uniform float uPx; varying float vK; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float s = 3.0 * uPx / -mv.z; vec3 aw = position - cameraPosition; vK = min(1.0, s * s / 6.0) * sqrt(ariaPassa(aw, length(aw)));   // nella nebbia una luce si perde più tardi di un muro
+        gl_PointSize = clamp(s, 2.45, 64.0); if (texture2D(tMask, (position.xz - wBox.xy) / wBox.zw).r > 0.5 || mv.z > -1.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0); }`,
+      fragmentShader: `uniform float uLampK; varying float vK; void main() { float r = 1.0 - min(1.0, length(gl_PointCoord * 2.0 - 1.0)); gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * (r * r * vK * uLampK * 1.8), 1.0); }` });   // 1.8: l'alone vero sono tre quadrati incrociati che si sommano
     this.luciP = this.punti(G, m, 'lampioni lontani'); this.luciP.renderOrder = 2; this.luciP.visible = false;
   }
   // gli alberi: ogni specie prende misure e tinte medie dal modello vero (js/alberi.js)

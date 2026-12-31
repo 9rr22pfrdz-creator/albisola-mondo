@@ -6,6 +6,7 @@
 //  - dall'alto si vede lontano: la nebbia si apre fin quasi al bordo di quello che si disegna
 //  - traffico e pedoni si fermano, i dettagli minuti si nascondono, le ombre non si rifanno: a quella distanza sono sotto il pixel
 import { quota } from './lavori.js?v=gt90';
+import { STATO } from './aria.js?v=gt90';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const QUOTA = { traffico: 150, pedoni: 70, corsa: 62, piccoli: 130, ombre: 160, costruiti: 1.5 };   // metri sul suolo; corsa: m/s oltre cui niente traffico; costruiti: riquadri al secondo che si riescono a fare
 export class Quota {
@@ -17,7 +18,7 @@ export class Quota {
     // isteresi: chi vola attorno alla soglia non accende e spegne di continuo
     const oltre = (st, a, hi, lo) => (st ? a > lo : a > hi); this.alto = oltre(this.alto, Math.max(h / QUOTA.traffico, h > 25 ? v / QUOTA.corsa : 0), 1, 0.82); this.muti = oltre(this.muti, Math.max(h / QUOTA.pedoni, h > 12 ? v / QUOTA.corsa : 0), 1, 0.8);
     const kt = sst(35, 300, h); this.k += (kt - this.k) * Math.min(1, dt * 1.2); if (!C.on && this.k < 0.002) this.k = 0;
-    const F = this.scene.fog, k = this.k; if (F) { F.near = mix(250, 1100, k); F.far = mix(Q.far * 0.9, (Q.far + 2000) * 0.96, k); }
+    const F = this.scene.fog, k = STATO.alto = this.k; if (F) { F.near = mix(250, 1100, k); F.far = mix(Q.far * 0.9, (Q.far + 2000) * 0.96, k); }
     const nr = C.on && !C.interno && h > 30 ? 1 : this.near0; if (Math.abs(this.cam.near - nr) > 0.01 && this.cam.near > 0.1) { this.cam.near = nr; this.cam.updateProjectionMatrix(); }
     const so = oltre(this.fermo, h, QUOTA.ombre, QUOTA.ombre * 0.8); if (so !== this.fermo) { this.fermo = so; if (this.sun && this.sun.castShadow) { this.sun.shadow.autoUpdate = !so; if (!so) this.sun.shadow.needsUpdate = true; } }
     const sm = oltre(this.small, h, QUOTA.piccoli, QUOTA.piccoli * 0.8); if (sm !== this.small || sm) { this.small = sm; this.dettagli(sm); }

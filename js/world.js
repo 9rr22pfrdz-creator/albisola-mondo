@@ -20,7 +20,8 @@ import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt90';
 import { garageRoom } from './workshop.js?v=gt90';
 import { pendenza } from './ombre.js?v=gt90';
 import { campione } from './provini.js?v=gt90';
-import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt90';
+import { DN, glow, Aloni, SUOLO } from './daynight.js?v=gt90';
+import { LUCE, lucePronto, luceSpenta, luceLontana, tintaDi } from './luce.js?v=gt90';
 import { Lontano } from './lontano.js?v=gt90';
 import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt90';
 import { tagli, salto, riempi, normali } from './salti.js?v=gt90';
@@ -550,7 +551,6 @@ const sopra = (a, A, b, B, m = 0.25) => {
   const s = Math.sin(a[2]), k = Math.cos(a[2]), S = Math.abs(Math.sin(b[2] - a[2])), K = Math.abs(Math.cos(b[2] - a[2]));
   return Math.abs(dx * s + dz * k) < (A.L + B.L * K + B.W * S) / 2 + (A.two ? -0.1 : m) && Math.abs(dx * k - dz * s) < (A.W + B.W * K + B.L * S) / 2 - 0.1;
 };
-const SPICCHIO = [[1 / 3, 1 / 3], [0.5, 0.5], [0, 0.5], [0.5, 0]];   // dove si prova il suolo sotto uno spicchio delle macchie di luce: il centro e i mezzi dei lati
 const cambia = (m, g) => { const v = m.geometry; m.geometry = gemella(g); viaGemella(v); };   // forma nuova a una mesh a istanze
 const FERMO = function (forza) { if (forza) THREE.Object3D.prototype.updateMatrixWorld.call(this, true); };
 // cartelli stradali e dei caselli, illuminati di sera
@@ -579,7 +579,7 @@ export class World {
     this.buildFar(far);
   }
   // ---------- mondo lontano (js/lontano.js): si vede dove non c'è un riquadro pronto, e sfuma quando arriva
-  buildFar(F) { this.far = F; this.lon = F.S ? new Lontano(this, F, V, this.opts.q) : { segna() {}, passo() {}, alberi() {} }; }   // senza lontano.bin (prove in Node coi soli dati di far.json) non si disegna
+  buildFar(F) { this.far = F; this.lon = F.S ? new Lontano(this, F, V, this.opts.q) : { segna() {}, passo() {}, alberi() {} }; if (F.S && F.S.lam) luceLontana(F.S.lam, this.x0, this.z0, (x, z) => this.farHeight(x, z)); }   // senza lontano.bin (prove in Node coi soli dati di far.json) non si disegna
   setMask(i, j, on, secco) { this.lon.segna(i, j, on, secco); }
   // le balze di bordo di questo riquadro e dei quattro accanto: ognuna accesa finché di là non c'è un riquadro pronto
   orlo(i, j) {
@@ -1049,7 +1049,7 @@ export class World {
     }
     if (viste.length) { yield 1; posate(); if (t.dead) return; }
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }
-    t.ready = true; this.sosta.vecchia = true; this.cambi++; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
+    t.ready = true; lucePronto(this, t); this.sosta.vecchia = true; this.cambi++; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
@@ -1286,6 +1286,12 @@ export class World {
           }
         }
         if (plan && mu) fraLesene(plan, mu);
+        // (gt91) da dove esce la luce delle vetrine: facciate misurate da mu.giu (metri), le altre da plan.bays (campate)
+        if (!pz && LUCE.C) {
+          const V = t.luceV || (t.luceV = []), ux = dx / L, uz = dz / L, tratto = (a, b) => V.push([xa + ux * a, za + uz * a, xa + ux * b, za + uz * b, ox, oz, ge]);
+          if (mu) { for (const g of mu.giu) if (g.t === 4 || g.t === 10) tratto(g.s0, g.s1); }
+          else if (plan && plan.bays) for (let nb = plan.bays.length, a = 0; a < nb; a++) { if (!plan.bays[a]) continue; let c = a; while (c + 1 < nb && plan.bays[c + 1]) c++; tratto(L * a / nb, L * (c + 1) / nb); a = c; }
+        }
         if (plan && plan.items.length) (t.shopEdges || (t.shopEdges = [])).push({ plan, porte: dq.map((o) => o.f * L), G: { xa, za, ux: dx / L, uz: dz / L, ox, oz, ge, L } });
         // ogni negozio sul marciapiede davanti alla sua porta, col suo tipo (farmacia, bar, …): per raccolte e servizi
         if (!pz && e[3]) for (const sh of e[3]) { const f = Math.max(0.1, Math.min(0.9, +sh[1] || 0.5)); (t.pois || (t.pois = [])).push([xa + dx * f + ox * 1.4, za + dz * f + oz * 1.4, String(sh[3] || '').replace('!', ''), Math.atan2(ox, oz)]); }
@@ -1535,10 +1541,10 @@ export class World {
         const q = p._c, D = bk[5], ux = Math.cos(p[2]), uz = -Math.sin(p[2]), o = q.o, y0 = p._y; q.c = [p[0] + ux * D, p[1] + uz * D, bk[1]]; q.o = [o[0] - D, o[1] - D, o[2], o[3], o[4]];
         t.coll.push({ c: [p[0] - ux * D, p[1] - uz * D, bk[1]], b: p._b, o: [o[0] + D, o[1] + D, o[2], o[3], o[4]], a: p[2], y0 });
       }
-      if (LAMPADE[k]) { const s = Math.sin(p[2]), c = Math.cos(p[2]); for (const [x, y, z, R, f] of LAMPADE[k]) { const hx = p[0] + x * c + z * s, hz = p[1] - x * s + z * c; luci.push([hx, p._y + y, hz, this.surfaceAt(hx, hz, p._y + 1.2), R, f]); } }
+      if (LAMPADE[k]) { const s = Math.sin(p[2]), c = Math.cos(p[2]); for (const [x, y, z] of LAMPADE[k]) { const hx = p[0] + x * c + z * s, hz = p[1] - x * s + z * c; const l = [hx, p._y + y, hz, this.surfaceAt(hx, hz, p._y + 1.2)]; luci.push(l); if (p._b) (p._b.luci || (p._b.luci = [])).push(l); } }
     }
     yield; if (d.props.length || tesi) group.add(new Fuso(d.props, tesi, [t.ox, t.oz, t.ox + this.TILE, t.oz + this.TILE]).mesh);
-    yield; if (luci.length) this.lampLights(t, group, luci);
+    yield; if (luci.length) this.lampLights(t, luci);
     t.umb = d.umb = d.umb.filter((u) => this.groundAt(u[0], u[1]) > 0.15);   // ombrelloni e lettini stanno all'asciutto, mai sull'acqua
     for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b, y0: Math.max(0, this.groundAt(u[0], u[1])) });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); });
@@ -1550,32 +1556,18 @@ export class World {
     m = [1e9, -1e9, 1e9, -1e9, 0]; for (const { geo } of g) { if (!geo.boundingBox) geo.computeBoundingBox(); const a = geo.boundingBox; m = [Math.min(m[0], a.min.x), Math.max(m[1], a.max.x), Math.min(m[2], a.min.z), Math.max(m[3], a.max.z), Math.max(m[4], a.max.y)]; }
     M.set(k, m); return m;
   }
-  // Lampioni accesi: per ognuno una macchia di luce adagiata sul terreno (segue pendenze e marciapiedi). Una sola mesh additiva per
-  // riquadro, spenta di giorno e disegnata fra il suolo e tutto il resto (js/daynight.js, SUOLO e MACCHIE). Le lampade restano anche in
-  // t.lamps (x, y, z, raggio, intensità): attorno a tutte c'è l'alone (Aloni), quelle vicine alla camera fanno luce davvero (lampsNear, lampUpdate).
-  lampLights(t, group, lampade) {   // [x, y, z, quota a terra, raggio della macchia, forza]
-    const P = [], U = [], C = [], I = [], col = [1.0, 0.74, 0.42], L = t.lamps = [];
-    const one = (hx, hy, hz, gy, R, k) => {
-      const lh = hy - gy; L.push(hx, hy, hz, 4.6 * lh, 0.2 * lh);   // più alta la lampada, più larga e forte la luce
-      // a terra: centro e due anelli da 8, quota presa dal terreno; (gt62) sopra di un gradino, se no cordoli e aiuole la tagliano a triangoli
-      const b = P.length / 3; P.push(hx, gy + 0.16, hz); U.push(0.5, 0.5); C.push(col[0] * k, col[1] * k, col[2] * k);
-      for (let r = 1; r <= 2; r++) for (let a = 0; a < 8; a++) {
-        const an = a * Math.PI / 4 + (r === 2 ? Math.PI / 8 : 0), rr = R * r / 2, x = hx + Math.cos(an) * rr, z = hz + Math.sin(an) * rr;
-        let y = this.surfaceAt(x, z, gy + 1.2); if (!(Math.abs(y - gy) < 2.5)) y = gy;
-        P.push(x, y + 0.16, z); U.push(0.5 + Math.cos(an) * r / 4, 0.5 + Math.sin(an) * r / 4); C.push(col[0] * k, col[1] * k, col[2] * k);
-      }
-      const i0 = I.length; for (let a = 0; a < 8; a++) { const a1 = (a + 1) % 8; I.push(b, b + 1 + a1, b + 1 + a, b + 1 + a, b + 1 + a1, b + 9 + a, b + 1 + a1, b + 9 + a1, b + 9 + a); }
-      // (gt66) dove fra un vertice e l'altro il suolo spunta (cordoli, dossi, gradini) lo spicchio sale fin sopra: niente triangoli tagliati (scarpate e muri no: lì la macchia finisce)
-      for (let i = i0; i < I.length; i += 3) for (const [p, q] of SPICCHIO) {
-        const A = I[i] * 3, B = I[i + 1] * 3, D = I[i + 2] * 3, w = 1 - p - q, y = P[A + 1] * w + P[B + 1] * p + P[D + 1] * q, h = this.surfaceAt(P[A] * w + P[B] * p + P[D] * q, P[A + 2] * w + P[B + 2] * p + P[D + 2] * q, gy + 1.2) + 0.04 - y;
-        if (h > 0 && h < 0.3) { P[A + 1] += h; P[B + 1] += h; P[D + 1] += h; }
-      }
-    };
-    for (const l of lampade) one(...l);
-    if (!I.length) return;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-    const m = new THREE.Mesh(g, this.M.lampLight || (this.M.lampLight = lightMaterial('#ffffff', 1))); m.renderOrder = MACCHIE; m.name = 'luci'; group.add(m);
+  // Lampioni accesi (gt91): t.fisse sono le lampade che js/luce.js cuoce nella trama della luce (x, y, z, altezza sulla strada, tinta); t.lamps tutte quante
+  // (x, y, z, raggio, intensità), per l'alone attorno (Aloni), i coni e i riflessi sulle auto; t.vive quelle che restano luci vive (lampsNear)
+  lampLights(t, lampade) {   // [x, y, z, quota a terra]
+    const L = t.lamps = []; t.fisse = [];
+    for (const l of lampade) {
+      const [x, y, z, gy] = l, h = y - gy, k = L.length; L.push(x, y, z, 4.6 * h, 0.2 * h); l.t = t; l.k = k;   // più alta la lampada, più larga e forte la luce
+      if (gy > this.groundAt(x, z) + 4) { l.v = (t.vive || (t.vive = [])).length; t.vive.push(x, y, z, 4.6 * h, 0.2 * h); }   // su un impalcato alto: nella trama illuminerebbe anche chi sta sotto
+      else t.fisse.push(l.f = [x, y, z, h, tintaDi(x, z)]);
+    }
   }
+  // un palo abbattuto si porta via la sua luce
+  spegni(b) { for (const l of b.luci) { if (!l.t) continue; if (l.f) luceSpenta(this, l.f); l.t.lamps[l.k + 1] = -1e4; l.t.lamps[l.k + 4] = 0; if (l.v !== undefined) l.t.vive[l.v + 4] = 0; } b.luci = null; this.aloni.vecchi = true; }
 
   // gallerie: tubo (pareti, volta smussata), carreggiata con le righe, luci in volta, portali agli imbocchi.
   // Ogni tratto lo disegna il riquadro che ne contiene il punto medio (le gallerie lunghe attraversano più riquadri).
@@ -1684,7 +1676,7 @@ export class World {
   campioni() {
     const M = this.M, G = new THREE.Group(), L = (o) => new THREE.MeshLambertMaterial(o), P = 'position:f3', N = P + ' normal:f3', B = P + ' normal:b3n', U = ' uv:f2', K = ' color:u3n', C = ' color:f3', T = M.deckAsph.map, D = THREE.DoubleSide; porticoMaterials(M);
     for (const [m, a, o, i] of [[this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C, 'rc'], [M.porWall, B + K, 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
-      [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [M.lampLight || (M.lampLight = lightMaterial('#ffffff', 1)), P + C + U], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N], [matCartello(T), P + U + ' normal:f3', 'r'], [matCartello(T), P + U + ' normal:f3'],
+      [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N], [matCartello(T), P + U + ' normal:f3', 'r'], [matCartello(T), P + U + ' normal:f3'],
       [matInsegna(T), B + U, 'r'], [M.facade, B + ' fuv:f2 finfo:f4 cwall:u3n cgf:u3n csh:u3n csign:u3n', 'rc'], [M.muri, B + ATTRIBUTI, 'rc'], [M.marciapiede, B + ' aM:f3', 'r'], [this.matLampada(), B, 'r'], [M.decal, B + K, 'r'], [M.vcolDS, N + C],
       [L({ vertexColors: true, side: D }), N + C, 'rc'], [L({ vertexColors: true, side: D }), N + C, 'rc', 2], [M.inst, N + C, 'rc', 1], [L({ vertexColors: true }), N + C, 'rc'], [new THREE.MeshBasicMaterial({ color: '#ffffff' }), N + C]]) G.add(campione(m, a, o, i));
     return G;
@@ -2130,7 +2122,7 @@ export class World {
   // ---------- oggetti abbattibili (auto in sosta, pali, cartelli, arredo, alberi)
   // (cx, cz) = punto dell'auto che urta: l'oggetto vola in alto e di lato, più lento dell'auto, così resta indietro
   smash(b, vx, vz, cx, cz) {
-    if (b.dead || !b.p0) return; b.dead = true;
+    if (b.dead || !b.p0) return; b.dead = true; if (b.luci) this.spegni(b);
     const sp = Math.max(3, Math.hypot(vx, vz)), dx = vx / sp || 0, dz = vz / sp || 1;
     const rnd = (a) => (Math.random() * 2 - 1) * a;
     const D = { b, mode: b.mode, t: 0, rest: 0, pos: b.p0.clone(), q: new THREE.Quaternion(), dir: new THREE.Vector3(dx, 0, dz) };
@@ -2218,12 +2210,13 @@ export class World {
   }
 
   // lampade accese entro r da (x, z): fn(x, y, z, raggio della luce, intensità, distanza)
-  lampsNear(x, z, r, fn) {
+  lampsNear(x, z, r, fn) { this._lampade(x, z, r, fn, true); }   // solo quelle che restano luci vive
+  lampadeVicine(x, z, r, fn) { this._lampade(x, z, r, fn, false); }   // tutte
+  _lampade(x, z, r, fn, vive) {
     const T = this.TILE; const i0 = Math.floor((x - r - this.x0) / T), i1 = Math.floor((x + r - this.x0) / T), j0 = Math.floor((z - r - this.z0) / T), j1 = Math.floor((z + r - this.z0) / T);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const t = this.tiles.get(i + '_' + j); if (!t || !t.lamps) continue;
-      const L = t.lamps;
-      for (let k = 0; k < L.length; k += 5) { const dx = L[k] - x, dz = L[k + 2] - z; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz); if (d < r) fn(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4], d); }
+      const t = this.tiles.get(i + '_' + j), L = t && (vive ? t.vive : t.lamps); if (!L) continue;
+      for (let k = 0; k < L.length; k += 5) { const dx = L[k] - x, dz = L[k + 2] - z; if (!L[k + 4] || Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz); if (d < r) fn(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4], d, t); }
     }
   }
   // un palazzo sta nel riquadro del suo centro ma può sconfinare di parecchi metri nel vicino: i suoi ingombri e le sue stanze

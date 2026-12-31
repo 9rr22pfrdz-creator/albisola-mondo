@@ -266,7 +266,7 @@ function disco(r, pale, kind) {
 let FG = null, FM = null;
 function fiamma() {
   if (!FG) { const P = [], C = [], I = [], N = 16, rows = [[0, 0.36, 0.95], [0.12, 0.4, 0.75], [0.3, 0.32, 0.45], [0.65, 0.17, 0.14], [1, 0.02, 0]]; for (const [k, col] of [[1, [0.75, 0.2, 0.05]], [0.5, [0.3, 0.38, 0.7]]]) { const b = P.length / 3; for (const [z, r, a] of rows) for (let i = 0; i <= N; i++) { const q = i / N * 2 * PI; P.push(Math.cos(q) * r * k, Math.sin(q) * r * k, -z * (k < 1 ? 0.6 : 1)); C.push(...col, a * (k < 1 ? 1 : 0.8)); } for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < N; i++) { const a = b + j * (N + 1) + i, c = a + N + 1; I.push(a, c, a + 1, c, c + 1, a + 1); } }
-    FG = new THREE.BufferGeometry(); FG.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); FG.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); FG.setIndex(I); FG.computeBoundingSphere(); FG.userData.shared = true; FM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }); }
+    FG = new THREE.BufferGeometry(); FG.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); FG.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); FG.setIndex(I); FG.computeBoundingSphere(); FG.userData.shared = true; FM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }); }
   return new THREE.Mesh(FG, FM);
 }
 
@@ -274,7 +274,7 @@ function fiamma() {
 let AM = null; const ALONI = new Map();
 function aloneMat() {
   if (AM) return AM; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
-  return (AM = new THREE.PointsMaterial({ size: 1.5, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  return (AM = new THREE.PointsMaterial({ size: 1.5, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
 }
 export function aloni(L, key = '') {
   let g = ALONI.get(key); if (!g) { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.flatMap((q) => q.slice(0, 3)), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.flatMap((q) => { const c = new THREE.Color(q[3]); return [c.r, c.g, c.b]; }), 3)); g.computeBoundingSphere(); g.userData.shared = true; ALONI.set(key, g); }
