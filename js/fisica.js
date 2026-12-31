@@ -54,11 +54,12 @@ export class Fisica {
   passo(dt) {
     this.urti.length = 0; let v = 0, svegli = 0; for (const b of this.corpi) { if (b.fermo) continue; svegli++; v = max(v, hypot(b.v[0], b.v[1], b.v[2])); } if (!svegli) return; this.t += dt; this.terreno();
     const k = this.passi = clamp(ceil(max(dt / 0.0022, v * dt / 0.05)), 4, 20), h = dt / k; for (let i = 0; i < k; i++) this.sotto(h);
-    for (const b of this.corpi) { if (b.fermo) continue; const m = b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2] + 0.05 * (b.w[0] * b.w[0] + b.w[1] * b.w[1] + b.w[2] * b.w[2]); b.quieto = m < 0.02 ? (b.quieto || 0) + dt : 0; }
+    for (const b of this.corpi) { if (b.fermo) continue; const m = b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2] + 0.05 * (b.w[0] * b.w[0] + b.w[1] * b.w[1] + b.w[2] * b.w[2]); b.quieto = m < 0.02 ? (b.quieto || 0) + dt : 0;
+      const f = b.rif || (b.rif = [1e9, 0, 0]); if (hypot(b.p[0] - f[0], b.p[1] - f[1], b.p[2] - f[2]) > 0.02) { f[0] = b.p[0]; f[1] = b.p[1]; f[2] = b.p[2]; b.saldo = 0; } else b.saldo = (b.saldo || 0) + dt; if (b.saldo > 1.2) b.quieto = max(b.quieto, 0.51); }   // chi trema sul posto senza spostarsi è fermo lo stesso
     // si addormentano insieme quelli uniti fra loro
     const Gr = new Map(); for (const b of this.corpi) if (!b.fermo) Gr.set(b.gruppo, min(Gr.has(b.gruppo) ? Gr.get(b.gruppo) : 1e9, b.quieto || 0)); for (const b of this.corpi) if (!b.fermo && Gr.get(b.gruppo) > 0.5) { b.fermo = true; b.v.fill(0); b.w.fill(0); }
   }
-  sveglia(g) { for (const b of this.corpi) if (g === undefined || b.gruppo === g) { b.fermo = false; b.quieto = 0; } }
+  sveglia(g) { for (const b of this.corpi) if (g === undefined || b.gruppo === g) { b.fermo = false; b.quieto = b.saldo = 0; } }
   tocca(b, s, r, nx, ny, nz, d, o) { const C = this.C[this.nc] || (this.C[this.nc] = { r: V(), n: V() }); this.nc++; C.b = b; C.s = s; C.r[0] = r[0] - nx * s.r; C.r[1] = r[1] - ny * s.r; C.r[2] = r[2] - nz * s.r; C.n[0] = nx; C.n[1] = ny; C.n[2] = nz; C.o = o;
     if (d > 0.02) { const e = min(d - 0.02, 0.02); b.p[0] += nx * e; b.p[1] += ny * e; b.p[2] += nz * e; b.pp[0] += nx * e; b.pp[1] += ny * e; b.pp[2] += nz * e; d = 0.02; }   // era già dentro (parte da lì): esce piano, senza prendere velocità
     const l = d / cede(b, C.r, C.n); C.l = l; sposta(b, C.r, nx * l, ny * l, nz * l); }

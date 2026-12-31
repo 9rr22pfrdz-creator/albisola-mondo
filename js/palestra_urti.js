@@ -60,6 +60,8 @@ export class Urti {
   cade(h) { const c = this.chi[0]; c.w.place(X0, 0, 0); c.h.snap(); this.pil = c; this.solido(6, h, 5, X0, h / 2, -2.9, 0xd9c7a0); this.muri.push({ r: [X0 - 3, -5.4, X0 + 3, -5.4, X0 + 3, -0.4, X0 - 3, -0.4], y0: -1, y1: h }); this.F.ostacoli.push(this.muri[0]); c.w.y = h; this.cadi = { h }; }
   // il personaggio che si guida si lascia andare (tasto R)
   lascia(c) { this.via(); this.on = true; this.nome = ''; this.mis = { volo: 0, alto: 0, testa: 0, dietro: 0, forte: 0 }; this.t = 0; this.F.muS = SCHIANTO.strada; const w = c.w; for (const o of this.mondo.nearColliders(w.x, w.z, 25)) this.F.ostacoli.push({ r: o.r, y0: o.y0, y1: o.y1 }); this.pil = c; this.stacca(travolto(this.F, PERSONA.D, c.h.body(), w, { tono: 0.35 })); }
+  // le gambe non reggono: si va giù in avanti con la velocità che si aveva
+  facciata(c, v, vx, vz) { const w = c.w, s = Math.hypot(vx, vz), a = s > 1 ? Math.atan2(vx, vz) : w.a, g = Math.max(1.6, s * 0.8), S = Math.sin(a), C = Math.cos(a); this.lascia(c); this.r.via(); this.stacca(travolto(this.F, PERSONA.D, c.h.body(), w, { tono: 0.5, moto: { v: [S * g, -Math.min(3.5, v * 0.3), C * g], w: [C * 3.2, 0, -S * 3.2] } })); this.urto(v * 0.5); }
   stacca(r) { this.r = r; const p = r.centro; this.da = [p[0], p[2]]; const v = r.p.sp3.v, l = Math.hypot(v[0], v[2]); this.dir = l > 1 ? [v[0] / l, v[2] / l] : null; this.tr = 0; this.volo = true; }
   passo(dt) {
     if (!this.on) return; if (this.su) { this.alzati(dt); if (!this.V) { this.disegna(); return; } } this.t += dt; const F = this.F, D = PERSONA.D, M = this.mo, c = this.pil, w = c && c.w;

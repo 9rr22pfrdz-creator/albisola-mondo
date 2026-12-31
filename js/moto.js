@@ -11,6 +11,7 @@
 import * as V from './andatura.js?v=base';
 import { PERSONA } from './persona.js?v=gt93';
 import { scomprimi } from './comprimi.js?v=gt93';
+import { SALTO } from './salto.js?v=gt93';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, PI = Math.PI, PI2 = PI * 2, wrap = (a) => a - PI2 * Math.round(a / PI2), lerp = (a, b, t) => a + (b - a) * t, fraz = (x) => x - Math.floor(x), wrapU = (x) => x - Math.round(x);
 export const CARICA = V.CARICA, stima = V.stima;
 // peso: secondi di solo spostamento del peso prima del passo; spinta, frena, curva: m/s²; giro: prontezza con cui si volta il corpo;
@@ -97,20 +98,21 @@ function prepara(b) {
 // ---------------------------------------------------------------- corpo
 const _t = { x: 0, z: 0, a: 0, vx: 0, vz: 0, va: 0, tP: 0, ram: 0, inv: 0 }, SN = 28, PH = [0, 0.5];
 export class Andatura extends V.Andatura {
-  constructor(b, K) { super(b, K); this.kv = 0; this.va = 0; this.mm = 0; this.S = { x: new Float32Array(SN + 1), z: new Float32Array(SN + 1), a: new Float32Array(SN + 1) }; this.bx = this.bz = this.ux = this.uz = 0; this.cr = this.cv = 0; this.pt = 0; this.rit = 0; this.tf = 0; this.pas = 0; this.ez = 0; this.ci = [1, 0, 0]; }
-  azzera() { super.azzera(); this.kv = 0; this.va = 0; this.mm = 0; this.bx = this.bz = this.ux = this.uz = this.cr = this.cv = this.pt = 0; for (const p of this.P) { p.s = -1; p.v0 = 0; p.k = 0; } }
+  constructor(b, K) { super(b, K); this.kv = 0; this.va = 0; this.mm = 0; this.S = { x: new Float32Array(SN + 1), z: new Float32Array(SN + 1), a: new Float32Array(SN + 1) }; this.bx = this.bz = this.ux = this.uz = 0; this.cr = this.cv = 0; this.pt = 0; this.rit = 0; this.tf = 0; this.pas = 0; this.ez = 0; this.ci = [1, 0, 0]; this.ay = this.av = this.pz2 = this.ma = 0; this.na = null; this.az2 = null; }
+  azzera() { super.azzera(); this.kv = 0; this.va = 0; this.mm = 0; this.bx = this.bz = this.ux = this.uz = this.cr = this.cv = this.pt = 0; this.ay = this.av = this.pz2 = this.ma = 0; this.az2 = null; for (const p of this.P) { p.s = -1; p.v0 = 0; p.k = 0; } }
   puo(w, aria) { return !!(MOTO.D && MOTO.nuovo && !w.vecchio && !aria && w.x !== undefined && !w.swim && !(w.arm && w.arm.k !== 'bat' && w.arm.aim > 0.05) && !(w.guard > 0.05) && !w.atk && !w.push && !(Math.abs(w.strafe || 0) > 0.1) && !(w.carica > 0) && !(w.stun > 0.15) && !(w.fisso > 0) && w.mI); }
   // ---- il ritmo. this.f: 0 tocca il destro, 0,5 il sinistro (come in js/andatura.js, che lo usa per i suoni e per il volo)
   passo(w, dt, sp, back, pn) {
     const si = this.puo(w, false); if (!si) { this.va = 0; for (const p of this.P) if (!p.on) p.s = -1; return super.passo(w, dt, sp, back, pn); }
     const I = w.mI, v = Math.hypot(w.vx, w.vz), vuole = I.L > 0.08, attesa = (this.attesa = vuole && v < 0.3 && (w.tP || 0) < MOTO.peso); this.strada(w, I, v); this.tappe(v);
+    if (w.sl && w.sl.on && !this.va) { this.rit = this.pr = 0; this.f = fraz(this.f); return; }   // si sta caricando un salto da fermo: i piedi non si muovono
     if (!this.va) { if (this.kv <= 0 && v > 0.6) { this.va = 1; this.pas = 9; } else if (vuole && !attesa || v > 0.5) this.parti(w, I); }   // chi atterra o riprende correndo continua il passo che aveva
     else if (v < 0.3 && !vuole) this.va = 0;
     if (!this.va) { this.rit = 0; this.pr = 0; this.f = fraz(this.f); return; }
     // quanto è svelto: la velocità divisa per la falcata; partendo, o girandosi quasi fermi, i passi non aspettano la velocità
     this.pas += dt; const da = vuole ? Math.abs(wrap(Math.atan2(I.x, I.z) - w.a)) : 0; let r = Math.max(v / this.Dv, vuole && (I.v - v > 0.35 || da > 0.35) ? 1.12 : 0.62, Math.min(2, Math.abs(w.va || 0) / 2.4));   // girando svelti i passi si fanno corti e fitti
     for (const p of this.P) if (p.on) { const d = Math.hypot(p.x - w.x, p.z - w.z); r *= 1 + 2.2 * clamp((d - 0.56 - 0.06 * Math.min(1, v / 5)) / 0.2, 0, 1); }   // un piede troppo lontano: il prossimo passo arriva prima
-    this.rit = this.pas < 0.1 ? r : this.rit + (r - this.rit) * (1 - Math.exp(-dt * 22)); this.pr = this.rit; this.f += this.rit * dt;
+    if (w.sl && w.sl.on && w.sl.corsa > 0.5) r = Math.max(r, this.rit * 0.999) * 1; this.rit = this.pas < 0.1 ? r : this.rit + (r - this.rit) * (1 - Math.exp(-dt * 22)); this.pr = this.rit; const fr = w.sl && w.sl.on && w.sl.corsa > 0.5 ? w.sl.fr : 1; this.f += this.rit * (fr - 1) * dt; this.f += this.rit * dt;
   }
   // quale ciclo per la velocità v: pesi, falcata, appoggio
   tappe(v) {
@@ -126,19 +128,51 @@ export class Andatura extends V.Andatura {
   // si parte: quale piede si stacca
   parti(w, I) {
     this.va = 1; this.pas = 0; const P = this.P, s = Math.sin(w.a), c = Math.cos(w.a), ux = I.L > 0.08 ? I.x : w.vx, uz = I.L > 0.08 ? I.z : w.vz, lx = ux * c - uz * s; let j = P[0].on && !P[1].on ? 1 : P[1].on && !P[0].on ? 0 : Math.abs(lx) > 0.45 ? (lx > 0 ? 1 : 0) : (P[1].x - P[0].x) * ux + (P[1].z - P[0].z) * uz < -0.03 ? 1 : 0;
-    const p = P[j]; this.f = PH[j] + (p.on || !(p.s >= 0) ? this.tA + 0.001 : lerp(this.tA, 1, Math.min(0.9, p.s))); this.sta = 1 - j;
+    const p = P[j]; this.f = PH[j] + (p.on || !(p.s >= 0) ? this.tA + 0.001 : lerp(this.tA, 1, Math.min(0.5, p.s))); this.sta = 1 - j;
   }
   // il ritmo c'è: posa del corpo, appena prima del fiato e dello sguardo (js/andatura.js)
   vivo(w, dt, A, still, L, sp, pn, aria) {
-    const si = this.puo(w, aria), D = MOTO.D; this.kv = clamp(this.kv + (si ? dt / 0.14 : -dt / 0.12), 0, 1);
+    const si = this.puo(w, aria), D = MOTO.D, nuovoA = si && w.att && w.att !== this.na && SALTO.nuovo; this.na = w.att; if (nuovoA) this.atterra(w.att); this.kv = clamp(this.kv + (si ? dt / 0.14 : -dt / 0.12), 0, 1);
     if (this.kv > 0 && D && !aria && si) { if (!this.M) this.M = { Q: A.Q.map(() => [0, 0, 0, 1]), H: [0, 0, 0] }; this.corpo(w, dt, D); w.gf = fraz(this.f); if (this.va) { w.ph = Math.abs(this.f) * PI2; w.cad = this.rit; } }
-    if (this.kv > 0 && this.M) this.K.mixp(A, A, this.M, sst(0, 1, this.kv) * (1 - Math.max(this.rm, this.rs, this.rc, this.rv)));
-    if (si) this.sguardo(w, dt, A, this.attesa ? 0 : L); super.vivo(w, dt, A, still, si ? 0 : L, sp, pn, aria);
+    if (this.kv > 0 && this.M) this.K.mixp(A, A, this.M, sst(0, 1, this.kv) * (1 - Math.max(this.az2 ? 0 : this.rm, this.rs, this.rc, this.rv)));
+    if (si) this.sguardo(w, dt, A, this.attesa ? 0 : L); super.vivo(w, dt, A, still, si ? 0 : L, sp, pn, aria); this.molle(w, dt, A, si, aria);
   }
   // occhi e spalle vanno per primi verso la curva, senza scatti
   sguardo(w, dt, A, L) {
     let d = L > 0.1 ? wrap(Math.atan2(w.wx, w.wz) - w.a) : 0; if (Math.abs(d) > 2.2 && d * (this.lk || 0) < 0) d = Math.sign(this.lk) * 1.1; d = clamp(d, -1.1, 1.1); const o = 9; this.lv = ((this.lv || 0) + o * o * (d - (this.lk || 0)) * dt) / (1 + 2 * o * dt + o * o * dt * dt); const l = (this.lk = (this.lk || 0) + this.lv * dt) * sst(0, 1, this.kv);
     if (Math.abs(l) > 0.004) for (const [n, k] of [['sp2', 0.12], ['sp3', 0.16], ['neck', 0.24], ['head', 0.34]]) this.gira(A, n, 0, 1, 0, l * k);
+  }
+  // si tocca terra: il bacino continua a scendere con la velocità che aveva e le gambe lo fermano; più si arriva forte, più giù si va e più tardi si torna su
+  atterra(a) {
+    const g = clamp((a.vo - 1.5) / 3, 0, 1), D = clamp((a.k === 'molle' ? 0.07 + 0.17 * Math.max(0, a.h) ** 0.75 * lerp(1, 0.7, g) : 0.6) * SALTO.molle, 0.03, 0.62); if (a.vo < 1) this.va = 0;
+    this.kv = this.M ? 1 : this.kv; this.iy = this.iv = 0; this.rm = 0; this.ay = Math.min(0, this.ay); this.av = -Math.min(a.v, 9); this.az2 = { D, o: this.av / -(D * Math.E), t: 0, su: 0, hold: a.k === 'mani' ? 0.16 + 0.22 * clamp((a.h - SALTO.mani) / 3, 0, 1) : 0, mani: a.k === 'mani' ? 1 : 0, ritorno: a.k === 'mani' ? 4.6 : lerp(6.5, 9, g) };
+  }
+  molle(w, dt, A, si, aria) {
+    const J = w.sl, g = this.b.legL, Z = this.az2;
+    // il caricamento: da fermi la posa raccolta (mossa «salto»), di corsa ci si abbassa in un passo con le braccia indietro
+    const p = J && J.on && si ? sst(0, 1, J.pre) : 0; if (J && J.on && si && J.corsa < 0.5) { this.rs = p; this.u = 0.1; } const c = J && J.on ? p * J.corsa : 0; this.pz2 = c > this.pz2 ? c : Math.max(0, this.pz2 - dt * 8);
+    if (this.pz2 > 0.01) { const q = this.pz2, C = this.CJ || (this.CJ = { Q: A.Q.map(() => [0, 0, 0, 1]), H: [0, 0, 0] }); this.K.sample(this.b.clip('salto'), 0.1, C.Q, C.H); this.b.upper(A, C, 0.55 * q); A.H[1] -= 0.075 * q / g; this.gira(A, 'sp1', 1, 0, 0, -0.1 * q); }
+    // l'atterraggio
+    if (Z) {
+      Z.t += dt; if (aria) { this.ay *= Math.exp(-14 * dt); this.av = 0; if (Math.abs(this.ay) < 0.004) this.az2 = null; }
+      else if (Z.giu) { if ((Z.hold -= dt) <= 0) Z.su = 1; if (Z.su) Z.giu = 0; }
+      else if (!Z.su) { this.av = (this.av - Z.o * Z.o * this.ay * dt) / (1 + 2 * Z.o * dt + Z.o * Z.o * dt * dt); this.ay += this.av * dt; if (this.av > -0.02 || this.ay < -0.6) { this.av = 0; if (Z.hold > 0) Z.giu = 1; else Z.su = 1; } }
+      else { const o = Z.ritorno; this.av = (this.av - o * o * this.ay * dt) / (1 + 2 * o * dt + o * o * dt * dt); this.ay += this.av * dt; if (Math.abs(this.ay) < 0.002) { this.ay = this.av = 0; this.az2 = null; } }
+    }
+    const q = clamp(-this.ay / 0.5, 0, 1.15); this.ma = Z && Z.mani ? sst(0.55, 0.9, q) : 0; this.acc = q; if (q < 0.004) return;
+    A.H[1] += this.ay / g; A.H[2] -= 0.17 * q / g; const t = q * (Z && Z.mani ? 1.24 : 1.2); this.gira(A, 'hips', 1, 0, 0, t * 0.45); this.gira(A, 'sp1', 1, 0, 0, t * 0.22); this.gira(A, 'sp2', 1, 0, 0, t * 0.18); this.gira(A, 'sp3', 1, 0, 0, t * 0.1); this.gira(A, 'neck', 1, 0, 0, -t * 0.28); this.gira(A, 'head', 1, 0, 0, -t * 0.25);
+    for (const [n, z] of [['R', -1], ['L', 1]]) { this.gira(A, 'uarm' + n, 1, 0, 0, -t * 0.5); this.gira(A, 'uarm' + n, 0, 0, 1, z * 0.3 * Math.min(1, q * 2.5)); this.gira(A, 'fore' + n, 1, 0, 0, -0.35 * Math.min(1, q * 2)); }   // le braccia restano avanti e larghe, per l'equilibrio
+  }
+  // le mani vanno a terra davanti ai piedi
+  mani(til) {
+    const k = this.ma, { BI, WQ, WP, O, ik2, qrot, qmul } = this.O, P = this.P, n0 = this.b.D_(); const zt = Math.max(this.v2[0][2], this.v2[1][2]), y = Math.max(P[0].g, P[1].g) - (this.yl || 0);
+    for (const [n, x] of [['R', -0.2], ['L', 0.2]]) {
+      const ia = BI['uarm' + n], fo = BI['fore' + n], ha = BI['hand' + n], h = WP[ha], T = [lerp(h[0], x, k), lerp(h[1], Math.max(0.075, y + 0.075), k), lerp(h[2], zt + 0.17, k)], l = (i) => Math.hypot(...O[i]), r = ik2(WP[ia], T, l(fo), l(ha), qrot(WQ[ia], [1, 0, 0]), -1); WQ[ia] = r[0]; WQ[fo] = r[1];
+      const pos = (i, a) => { const u = qrot(WQ[a], O[i]), b = WP[a]; WP[i][0] = b[0] + u[0]; WP[i][1] = b[1] + u[1]; WP[i][2] = b[2] + u[2]; }; pos(fo, ia); pos(ha, fo);
+      // palmo piatto, dita avanti: l'osso della mano (verso il basso a riposo) va in avanti, il palmo (che guarda la coscia) va giù
+      const m = Math.SQRT1_2, d = n === 'R' ? -1 : 1, a = qmul([0, 0, 0, 1], [-m, 0, 0, m], [0, d * -m, 0, m]), old = WQ[ha].slice(), s = old[0] * a[0] + old[1] * a[1] + old[2] * a[2] + old[3] * a[3] < 0 ? -k : k, q = old.map((v, i) => v * (1 - k) + a[i] * s), e = Math.hypot(...q) || 1, inv = [-old[0], -old[1], -old[2], old[3]]; for (let i = 0; i < 4; i++) q[i] /= e; const dq = qmul([0, 0, 0, 1], q, inv); WQ[ha] = q;
+      for (let i = ha + 1; i < n0.length; i++) { let b = i; while (b >= 0 && b !== ha) b = n0[b].p; if (b !== ha) continue; qmul(WQ[i], dq, WQ[i].slice()); pos(i, n0[i].p); }
+    }
   }
   corpo(w, dt, D) {
     const M = this.M, { no, dove, lato, C, fermo } = D, v = Math.hypot(w.vx, w.vz), to = this.tA, I = w.mI, vuole = I.L > 0.08;
@@ -179,38 +213,42 @@ export class Andatura extends V.Andatura {
   meta(w, p, j, T) {
     const vT = Math.hypot(this.fra(T + 0.034, 'x') - this.fra(T, 'x'), this.fra(T + 0.034, 'z') - this.fra(T, 'z')) / 0.034, h = Math.min(0.34, this.tA * 0.5 / Math.max(0.5, this.rit), 0.38 / Math.max(0.5, vT)), t = Math.min(T + h, SN / 30 - 0.04), x = this.fra(t, 'x'), z = this.fra(t, 'z'), a = this.fra(Math.min(t, T + h * 0.7), 'a'), dv = [(this.fra(t + 0.034, 'x') - x) / 0.034, (this.fra(t + 0.034, 'z') - z) / 0.034], n = Math.max(0.1, t), F = MOTO.D.fermo, v1 = Math.hypot(dv[0], dv[1]), k = sst(0.1, 1.1, v1), lx = (j ? 1 : -1) * lerp(F.x, this.xA, k), lz = lerp(F.z, this.bA, k), s = Math.sin(a), c = Math.cos(a), e = 0.011 * k;
     p.mx = x + lx * c + lz * s - clamp((dv[0] - w.vx) / n, -8, 8) * e; p.mz = z - lx * s + lz * c - clamp((dv[1] - w.vz) / n, -8, 8) * e; p.mr = a - this.fra(T, 'a');
+    if (this.gd && this.pe < -0.08) for (let i = 0; i < 5; i++) { const e = this.gd(p.mx - s * 0.2, p.mz - c * 0.2) - this.gd(p.mx, p.mz); if (!(e > 0.05 && e < 0.45)) break; p.mx += s * 0.05; p.mz += c * 0.05; }   // scendendo le scale il tallone non finisce dentro il gradino
     const X = this.fra(T, 'x'), Z = this.fra(T, 'z'), dx = p.mx - X, dz = p.mz - Z, d = Math.hypot(dx, dz), l = 0.6; if (d > l) { p.mx = X + dx / d * l; p.mz = Z + dz / d * l; }
   }
-  stacca(p, yw, g) { p.on = 0; p.fx = p.x; p.fz = p.z; p.fr = clamp(wrap(p.r - yw), -1.1, 1.1); p.gl = g; p.tx = NaN; p.s = 0; p.k = 0; }
+  stacca(p, yw, g) { p.on = 0; p.fx = p.x; p.fz = p.z; p.fr = clamp(wrap(p.r - yw), -1.1, 1.1); p.gl = g; p.tx = NaN; p.s = 0; p.k = 0; p.ho = NaN; p.qx = p.qz = 0; }
+  slancio(p) { p.qx = p.qx1 || 0; p.qz = p.qz1 || 0; p.qt = 0; p.ho = NaN; }   // un piede già in aria cambia meta senza fermarsi
   piedi(w, dt, H, gd, legs, on, til) {
     if (!(this.kv > 0.5) || !on || this.aria || !this.M) { for (const p of this.P) p.mio = 0; return super.piedi(w, dt, H, gd, legs, on, til); }
     const { BI, WQ, WP, O, rest, ik2, qrot, qmul, L1, L2 } = this.O, P = this.P, s = Math.sin(w.a || 0), c = Math.cos(w.a || 0), libero = this.b.fl > 0 && this.b.fade > 0.3 || legs < 0.5, LM = (L1 + L2) * 0.993, Vv = this.v2, F0 = this.f0, B0 = this.b0, Q0 = this.q0, va = w.va || 0, v = Math.hypot(w.vx, w.vz), F = MOTO.D.fermo, C = MOTO.D.C, W = this.ci;
     // i gradini: la quota del corpo salta, il bacino no
     if (this.yl === this.yl) { const d = w.y - this.yl; if (Math.abs(d) > 0.045 && Math.abs(d) < 0.7) this.hd -= d - Math.sign(d) * 0.045; } this.yl = w.y;
     const ti = [-til[0], -til[1], -til[2], til[3]]; for (let j = 0; j < 2; j++) { const f = BI[j ? 'footL' : 'footR']; F0[j] = qrot(ti, WP[f]); B0[j] = qrot(ti, WP[BI[j ? 'toeL' : 'toeR']]); qmul(Q0[j], ti, WQ[f]); }
-    const mx = v > 0.3 ? w.vx / v : 0, mz = v > 0.3 ? w.vz / v : 0;
+    this.gd = gd; const mx = v > 0.3 ? w.vx / v : 0, mz = v > 0.3 ? w.vz / v : 0;
     if (gd && v > 0.3) { if ((this.pn ^= 1)) { const a = gd(w.x + mx * 0.6, w.z + mz * 0.6) - w.y, d = gd(w.x - mx * 0.6, w.z - mz * 0.6) - w.y, q = clamp(((Math.abs(a) < 0.62 ? a : 0) - (Math.abs(d) < 0.62 ? d : 0)) / 1.2, -1, 1); if (q === q) this.pe += (q - this.pe) * Math.min(1, dt * 16); } } else this.pe *= Math.exp(-6 * dt);
     this.quieto = v < 0.15 && Math.abs(va) < 0.3 ? this.quieto + dt : 0; const R = rest(), to = this.tA;
     for (let j = 0; j < 2; j++) {
       const p = P[j], o = P[1 - j], b = B0[j], q = Q0[j], B = Vv[j], yw = (w.a || 0) + Math.atan2(-2 * (q[0] * q[2] - q[3] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2])), piu = j ? 1 : -1, X = w.x + b[0] * c + b[2] * s, Z = w.z - b[0] * s + b[2] * c; let alza = 0, tallone = 0;
-      if (!p.mio) { p.mio = 1; const dx = p.dx === p.dx && Math.hypot(p.dx - w.x, p.dz - w.z) < 0.9; if (!p.on || !dx) { p.x = dx ? p.dx : X; p.z = dx ? p.dz : Z; p.r = dx ? p.dr : yw; if (this.va || !dx) p.on = dx ? 0 : 1; if (!p.on) { this.stacca(p, yw, clamp(fraz(this.f - PH[j]), to, 0.9)); if (!this.va) p.d = 0.22; } } }   // si prende il posto di js/andatura.js: il piede resta dov'è
+      if (!p.mio) { p.mio = 1; const dx = p.dx === p.dx && Math.hypot(p.dx - w.x, p.dz - w.z) < 0.9; if (!p.on || !dx) { p.x = dx ? p.dx : X; p.z = dx ? p.dz : Z; p.r = dx ? p.dr : yw; if (!this.va && b[1] < R[BI[j ? 'toeL' : 'toeR']][1] + (this.az2 ? 0.24 : 0.07)) { p.on = 1; p.s = -1; p.d = 0; p.gl = undefined; p.h = Math.max(0, b[1] - R[BI[j ? 'toeL' : 'toeR']][1]); } else if (this.va || !dx) p.on = dx ? 0 : 1; if (!p.on) { this.stacca(p, yw, clamp(fraz(this.f - PH[j]), to, 0.9)); if (!this.va) p.d = 0.22; } } }   // si prende il posto di js/andatura.js: il piede resta dov'è
       if (libero) { p.on = 1; p.s = -1; p.x = X; p.z = Z; p.r = yw; }
       else if (this.va) {   // in cammino: il ritmo dice chi sta a terra
         const g = fraz(this.f - PH[j]); if (p.on) { if (g >= to && g < 0.97 && !(p.nuovo > 0)) this.stacca(p, yw, g); }
-        else if (p.gl === undefined) { p.fx = p.dx; p.fz = p.dz; p.fr = clamp(wrap(p.dr - yw), -1.1, 1.1); p.gl = Math.min(g, 0.94); p.tx = NaN; }   // stava già facendo un passetto: lo continua
+        else if (p.gl === undefined) { p.fx = p.dx; p.fz = p.dz; p.fr = clamp(wrap(p.dr - yw), -1.1, 1.1); p.gl = Math.min(g, 0.94); p.tx = NaN; this.slancio(p); }   // stava già facendo un passetto: lo continua
         if (!p.on) { const n = g < p.gl - 0.02 ? 1 : clamp((g - p.gl) / (1 - p.gl), 0, 1), T = (1 - n) * (1 - p.gl) / Math.max(0.5, this.rit); this.meta(w, p, j, T); this.vola(w, p, o, n, dt, yw, piu, c, s, W, C); alza = Math.sin(PI * Math.min(1, n)) * (0.05 * (1 - this.mm) + 0.012); if (n >= 1) { p.on = 1; p.s = -1; p.gl = undefined; p.x = p.tx; p.z = p.tz; p.r = yw + p.tr; p.nuovo = 0.08; } else p.s = n; }
       } else {   // da fermi: un passo solo quando serve, uno alla volta
         const at = w.a + clamp(va * 0.16, -0.5, 0.5), sa = Math.sin(at), ca = Math.cos(at), fx = w.x + w.vx * 0.12, fz = w.z + w.vz * 0.12, tx = fx + piu * F.x * ca + F.z * sa, tz = fz - piu * F.x * sa + F.z * ca;
-        if (p.on && o.on && !libero) { const e = Math.hypot(p.x - tx, p.z - tz), er = Math.abs(wrap(p.r - yw + w.a - at)), voglia = e * 3 + er, O2 = o.voglia || 0; p.voglia = voglia; if ((e > 0.2 || er > 0.6 || this.quieto > 0.25 && (e > 0.13 || er > 0.4)) && (voglia >= O2 || j)) { this.stacca(p, yw, undefined); p.d = clamp(0.27 + 0.18 * e, 0.27, 0.36); } }
-        if (!p.on) { if (p.gl !== undefined || !p.d) { p.fx = p.dx; p.fz = p.dz; p.fr = clamp(wrap(p.dr - yw), -1.1, 1.1); p.d = Math.max(0.14, 0.3 * (1 - Math.max(0, p.s))); p.gl = undefined; p.s = 0; p.tx = NaN; p.v0 = 1; } p.s += dt / p.d; const n = Math.min(1, p.s); p.mx = tx; p.mz = tz; p.mr = at - w.a; this.vola(w, p, o, n, dt, yw, piu, c, s, null, C); alza = Math.sin(PI * (p.v0 ? 0.5 + n / 2 : n)) * (0.045 + 0.05 * Math.min(0.5, Math.hypot(p.tx - p.fx, p.tz - p.fz))); tallone = 0.5 * Math.sin(PI * Math.min(1, n * 1.6)) * (p.v0 ? 0 : 1); if (n >= 1) { p.on = 1; p.s = -1; p.x = p.tx; p.z = p.tz; p.r = yw + p.tr; p.d = 0; p.v0 = 0; } }
+        if (p.on && o.on && !libero && this.ay > -0.2) { const e = Math.hypot(p.x - tx, p.z - tz), er = Math.abs(wrap(p.r - yw + w.a - at)), voglia = e * 3 + er, O2 = o.voglia || 0; p.voglia = voglia; if ((e > 0.2 || er > 0.6 || this.quieto > 0.25 && (e > 0.13 || er > 0.4)) && (voglia >= O2 || j)) { this.stacca(p, yw, undefined); p.d = clamp(0.27 + 0.18 * e, 0.27, 0.36); } }
+        if (!p.on) { if (p.gl !== undefined || !p.d) { p.fx = p.dx; p.fz = p.dz; p.fr = clamp(wrap(p.dr - yw), -1.1, 1.1); p.d = Math.max(0.14, 0.3 * (1 - Math.max(0, p.s))); p.gl = undefined; p.s = 0; p.tx = NaN; p.v0 = 1; this.slancio(p); } p.s += dt / p.d; const n = Math.min(1, p.s); p.mx = tx; p.mz = tz; p.mr = at - w.a; this.vola(w, p, o, n, dt, yw, piu, c, s, null, C); alza = Math.sin(PI * (p.v0 ? 0.5 + n / 2 : n)) * (0.045 + 0.05 * Math.min(0.5, Math.hypot(p.tx - p.fx, p.tz - p.fz))); tallone = 0.5 * Math.sin(PI * Math.min(1, n * 1.6)) * (p.v0 ? 0 : 1); if (n >= 1) { p.on = 1; p.s = -1; p.x = p.tx; p.z = p.tz; p.r = yw + p.tr; p.d = 0; p.v0 = 0; } }
         if (p.on) tallone = 0.34 * clamp(-piu * this.sc, 0, 1);   // la gamba scarica
       }
       p.nuovo = Math.max(0, (p.nuovo || 0) - dt);
       // piantato: la punta non si muove; se il corpo gira troppo il piede ci ruota sopra, col tallone che si alza
       if (p.on) { p.wx = p.x; p.wz = p.z; const d = wrap(p.r - yw), m = 0.62; if (Math.abs(d) > m) { p.r = yw + Math.sign(d) * m; p.k = 1; } else p.k = Math.max(0, (p.k || 0) - dt * 5); tallone = Math.max(tallone, 0.22 * p.k); p.wr = p.r; }
+      if (dt > 0) { p.qx1 = p.on ? 0 : clamp((p.wx - p.dx) / dt, -9, 9) || 0; p.qz1 = p.on ? 0 : clamp((p.wz - p.dz) / dt, -9, 9) || 0; }
       p.or = wrap(p.wr - yw); const bx = (p.dx = p.wx), bz = (p.dz = p.wz); p.dr = p.wr; let g = 0;
       if (gd) { g = gd(bx, bz) - w.y; g = g > -0.62 ? clamp(g, -0.42, 0.42) : 0; if (this.va && !p.on && this.pe > 0.1) { const q2 = clamp(gd(bx + mx * 0.26, bz + mz * 0.26) - w.y, -0.42, 0.42); if (q2 > g) g = q2; } } g += w.y || 0; p.g = p.g === p.g ? p.g + (g - p.g) * Math.min(1, dt * (p.on ? 26 : g > p.g ? 20 : 13)) : g; p.g = clamp(p.g, (w.y || 0) - 0.45, (w.y || 0) + 0.45);
-      const dx = bx - w.x, dz = bz - w.z, r0 = R[BI[j ? 'toeL' : 'toeR']][1]; B[0] = dx * c - dz * s; B[2] = dx * s + dz * c; p.h = p.on ? (p.h || 0) * Math.exp(-dt * 22) : Math.max(0, b[1] - r0) * (p.gl === undefined ? 0.3 : 1) + alza; B[1] = r0 + p.h; p.e0 = Math.max(p.e * Math.exp(-dt * (p.on ? 15 : 9)), tallone); if (p.e0 < 0.003) p.e0 = 0; p.em = p.on ? p.e + dt * 9 : 0;
+      const dx = bx - w.x, dz = bz - w.z, r0 = R[BI[j ? 'toeL' : 'toeR']][1]; B[0] = dx * c - dz * s; B[2] = dx * s + dz * c; if (p.on) p.h = (p.h || 0) * Math.exp(-dt * 22); else { const h = Math.max(0, b[1] - r0) * (p.gl === undefined ? 0.3 : 1) + alza; if (p.ho !== p.ho) { p.ho = h - (p.h || 0); p.ht = 0; } p.ht += dt * 42; p.h = Math.max(0, h - p.ho * (1 + p.ht) * Math.exp(-p.ht)); }   // si alza da dov'è, senza salti
+      B[1] = r0 + p.h; p.e0 = Math.max(p.e * Math.exp(-dt * (p.on ? 15 : 9)), tallone); if (p.e0 < 0.003) p.e0 = 0; p.em = p.on ? p.e + dt * 9 : 0;
     }
     this.salda = 0;
     // il bacino scende quanto serve: al piede più basso, e perché le gambe arrivino ai piedi piantati
@@ -218,12 +256,25 @@ export class Andatura extends V.Andatura {
     for (let j = 0; j < 2; j++) { const p = P[j]; if (!p.on) continue; this.caviglia(j, y0, y1, legs); const T = Vv[2 + j], a = WP[BI[j ? 'thighL' : 'thighR']], dx = T[0] - a[0], dz = T[2] - a[2], r2 = LM * LM - dx * dx - dz * dz; nd = Math.max(nd, a[1] + base - T[1] - Math.sqrt(Math.max(0.36, r2))); }
     nd = clamp(nd, 0, 0.2); this.drop += (nd - this.drop) * Math.min(1, dt * (nd > this.drop ? 50 : 9)); const hy = this.hs = base - this.drop * legs; H[1] += hy; for (let i = 0; i < WP.length; i++) if (WP[i] !== H) WP[i][1] += hy;
     for (let j = 0; j < 2; j++) {
-      const p = P[j]; this.caviglia(j, y0, y1, legs); const T = Vv[2 + j], n = j ? 'L' : 'R', ia = BI['thigh' + n], ik = BI['shin' + n], fi = BI['foot' + n], ti = BI['toe' + n], x = qrot(WQ[ia], [1, 0, 0]), h = p.or * 0.5, sh = Math.sin(h), ch = Math.cos(h), hx = [x[0] * ch + x[2] * sh, x[1], x[2] * ch - x[0] * sh];
+      const p = P[j]; this.caviglia(j, y0, y1, legs); const T = Vv[2 + j], n = j ? 'L' : 'R', ia = BI['thigh' + n], ik = BI['shin' + n], fi = BI['foot' + n], ti = BI['toe' + n], x = qrot(WQ[ia], [1, 0, 0]), h = p.or * 0.5 + (j ? 0.6 : -0.6) * sst(0.25, 0.9, this.acc || 0), sh = Math.sin(h), ch = Math.cos(h), hx = [x[0] * ch + x[2] * sh, x[1], x[2] * ch - x[0] * sh];
       const ti0 = [-til[0], -til[1], -til[2], til[3]], r = ik2(WP[ia], T, L1, L2, hx, 1), qa = this.q1, qb = this.q2; qa[0] = 0; qa[1] = Math.sin(p.or / 2); qa[2] = 0; qa[3] = Math.cos(p.or / 2); if (p.e) { qb[0] = Math.sin(p.e / 2); qb[1] = qb[2] = 0; qb[3] = Math.cos(p.e / 2); }
       const fq = qmul([0, 0, 0, 1], qa, Q0[j]), tq = qmul([0, 0, 0, 1], qa, qmul([0, 0, 0, 1], ti0, WQ[ti])); if (p.e) { const c0 = fq.slice(); qmul(fq, c0, qb); }
       WQ[ia] = r[0]; WQ[ik] = r[1]; const pos = (i, a, q) => { const u = qrot(q, O[i]), w1 = WP[i], w0 = WP[a]; w1[0] = w0[0] + u[0]; w1[1] = w0[1] + u[1]; w1[2] = w0[2] + u[2]; }; pos(ik, ia, r[0]); pos(fi, ik, r[1]); WQ[fi] = fq; WQ[ti] = tq; pos(ti, fi, fq); p.sx = WP[fi][0]; p.sy = WP[fi][1]; p.sz = WP[fi][2];
       // la gamba non ci arriva più: il piede si stacca e fa un passo, non si trascina
       if (p.on && dt > 0) { const b = WP[ti], X = w.x + b[0] * c + b[2] * s, Z = w.z - b[0] * s + b[2] * c; if (Math.hypot(X - p.x, Z - p.z) > 0.006) { p.x = p.dx = X; p.z = p.dz = Z; this.stacca(p, wrap(p.r - p.or), this.va ? Math.min(0.9, fraz(this.f - PH[j])) : undefined); if (!this.va) p.d = 0.24; this.persi = (this.persi || 0) + 1; } }
+    }
+    if (this.ma > 0.01) this.mani(til); this.gw = [w.x, w.y || 0, w.z, w.a || 0];
+  }
+  // lo stacco: chi spinge resta col piede a terra finché la gamba è tesa; l'altra gamba passa alla posa di volo da dov'era, senza salti
+  stacco(w, H, dt) {
+    if (!(SALTO.nuovo && w.sl && !w.vecchio && this.gw && this.salto)) return super.stacco(w, H, dt); const { BI, WQ, WP, O, ik2, qrot, qmul, L1, L2 } = this.O, nuovo = this.at <= dt + 1e-6; this.drop *= Math.exp(-14 * dt); this.hd *= Math.exp(-14 * dt); const hy = this.hd - this.drop; H[1] += hy; for (let i = 0; i < WP.length; i++) if (WP[i] !== H) WP[i][1] += hy;
+    const s = Math.sin(w.a || 0), c = Math.cos(w.a || 0), LM = (L1 + L2) * 0.993;
+    for (let j = 0; j < 2; j++) {
+      const p = this.P[j], n = j ? 'L' : 'R', ia = BI['thigh' + n], ik = BI['shin' + n], fi = BI['foot' + n], f = WP[fi], a = WP[ia]; if (nuovo) { const g = this.gw, S = Math.sin(g[3]), C = Math.cos(g[3]); p.sp = p.on || this.kc < 0.5; p.wx0 = g[0] + p.sx * C + p.sz * S; p.wz0 = g[2] - p.sx * S + p.sz * C; p.wy0 = g[1] + p.sy; p.le = p.e; p.lx = p.sx - f[0]; p.ly = p.sy - f[1]; p.lz = p.sz - f[2]; p.ok = Math.abs(p.lx) + Math.abs(p.ly) + Math.abs(p.lz) < 1.6; }
+      p.on = 0; p.s = -1; p.g = p.dx = NaN; p.mio = 0; const e = Math.exp(-14 * dt); p.ox *= e; p.oz *= e; p.or *= e; const u = 1 - sst(0, p.sp ? 0.17 : 0.2, this.at); if (!p.ok || u <= 0) { p.e = p.e0 = 0; continue; }
+      let T = [f[0] + p.lx * u, f[1] + p.ly * u, f[2] + p.lz * u]; if (p.sp) { const k = 1 - sst(0.03, 0.11, this.at), dx = p.wx0 - w.x, dz = p.wz0 - w.z, t = [dx * c - dz * s, p.wy0 - w.y, dx * s + dz * c], d = [t[0] - a[0], t[1] - a[1], t[2] - a[2]], l = Math.hypot(...d), q = l > LM ? LM / l : 1; T = T.map((v, i) => lerp(v, a[i] + d[i] * q, k)); p.le = Math.min(0.9, p.le + dt * 7 * k); }
+      const r = ik2(a, T, L1, L2, qrot(WQ[ia], [1, 0, 0]), 1); p.e = p.e0 = 0; if (p.le * u > 0.01) { const b = this.q2; b[0] = Math.sin(p.le * u / 2); b[1] = b[2] = 0; b[3] = Math.cos(p.le * u / 2); qmul(WQ[fi], WQ[fi].slice(), b); }
+      WQ[ia] = r[0]; WQ[ik] = r[1]; const pos = (i, q, o) => { const v = qrot(q, O[i]); WP[i][0] = WP[o][0] + v[0]; WP[i][1] = WP[o][1] + v[1]; WP[i][2] = WP[o][2] + v[2]; }; pos(ik, r[0], ia); pos(fi, r[1], ik); pos(BI['toe' + n], WQ[fi], fi);
     }
   }
   // dove va la caviglia (come in js/andatura.js): il tallone si alza se la gamba non basta, ma mai di scatto
@@ -237,6 +288,7 @@ export class Andatura extends V.Andatura {
     if (p.tx !== p.tx) { p.tx = p.mx; p.tz = p.mz; p.tr = p.mr; } else { const k = 1 - Math.exp(-dt * lerp(26, 7, sst(0.55, 1, n))); p.tx += (p.mx - p.tx) * k; p.tz += (p.mz - p.tz) * k; p.tr += (p.mr - p.tr) * k; }
     let u = n * n * n * (n * (6 * n - 15) + 10); if (W) { const x = Math.min(31.999, n * 32), a = Math.floor(x), e = x - a; let y = 0; for (let i = 0; i < 3; i++) if (W[i]) y += W[i] * (C[i].u[a] * (1 - e) + C[i].u[a + 1] * e); u = lerp(u, y, clamp(this.mm * 1.4 - 0.4, 0, 1)); }
     let x = lerp(p.fx, p.tx, u), z = lerp(p.fz, p.tz, u); const ax = x - o.dx, az = z - o.dz, lx = (ax * c - az * s) * piu, lz = ax * s + az * c, m = 0.12 * (1 - (lz / 0.3) ** 2) * Math.sin(PI * n) - lx * Math.min(1, Math.sin(PI * n) * 4); if (Math.abs(lz) < 0.3 && lx > -0.12 && m > 0) { const q = Math.min(m, 0.12) * piu; x += q * c; z -= q * s; }
+    if (p.qx || p.qz) { p.qt += dt; const k = p.qt * (1 - n) ** 3 * Math.exp(-p.qt * 6); x += p.qx * k; z += p.qz * k; }
     const rx = x - w.x, rz = z - w.z, d = Math.hypot(rx, rz), l = 0.6 + 0.035 * Math.hypot(w.vx, w.vz); if (d > l) { const q = (l + 0.12 * (1 - Math.exp((l - d) / 0.12))) / d; x = w.x + rx * q; z = w.z + rz * q; }   // non resta mai più indietro di quanto la gamba arrivi
     p.wx = x; p.wz = z; p.wr = yw + lerp(p.fr, p.tr, sst(0, 0.92, n));
   }
