@@ -259,7 +259,7 @@ const VSTART = { veh: G.veh && VEH[G.veh[0]] !== undefined ? VEH[G.veh[0]] : VEH
 const isSea = (veh) => !!(VEHICLES[veh].boat || (VEHICLES[veh].plane && !VEHICLES[veh].air));   // barche e idrovolante (i velivoli di terra no: isTerra, gt59)
 if (G.hero && (isSea(VSTART.veh) || isTerra(VSTART.veh)) && !(G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150)) { VSTART.veh = VEH.maestrale; G.vd = null; }   // salvato a piedi lontano dalla barca (o dall'aereo, che finirebbe in mezzo a una strada, gt59): si riparte con la Maestrale
 if (Number.isFinite(G.hour)) DN.hour = G.hour;
-const OMBLON = LONTANA.on ? new OmbraLontana(renderer, OPT.q === 'high' ? 2048 : 1024) : null;
+const OMBLON = LONTANA.on ? new OmbraLontana(renderer, OPT.q === 'high' && !isTouch ? 2048 : 1024) : null;
 const VERS = new Versioni(renderer, scene, camera); world.segna = (m) => VERS.segna(m); segnaCitta(); DN.mode = OPT.time || 'auto'; dnUpdate(0); VERS.parti(DN.lamps > 0, DN.sunDir.y > -0.045);
 const car = new Car(world, specOf(VSTART.veh));
 car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto'; car.drive = DRIVE[OPT.drive] || DRIVE.gt63;
