@@ -52,7 +52,7 @@ function bordo(w, v, fx, fz) {
 }
 export function gira(w, dt, L, mx, mz) {
   if (vecchio(w, null)) return V.gira(w, dt, L, mx, mz);
-  volta(w, dt, w.mI);
+  volta(w, dt, w.mI || (w.mI = { L, x: L > 0 ? mx / L : 0, z: L > 0 ? mz / L : 0, v: 0 }));   // appena nato in aria tocca terra: nessuno ha ancora letto la levetta
 }
 // Voltarsi (misurato su una persona vera che cammina e cambia strada: 120-200 gradi al secondo, mai di scatto): camminando ci si gira più piano che di
 // corsa. w.gv: da che parte ci si volta nel dietrofront, quella che apre le gambe invece di incrociarle (la decide il piede che frena, class Andatura)

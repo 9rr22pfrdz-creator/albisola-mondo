@@ -92,7 +92,7 @@ export class Campo {
     const k = a.car, w = k.wh, q = k.stp || 0, f = Math.sin(k.yaw), h = Math.cos(k.yaw), gira = (b, an) => { g.position.x += f * b * (1 - Math.cos(an)) * -1; g.position.z += h * b * (1 - Math.cos(an)) * -1; g.position.y += Math.abs(b * Math.sin(an)) + k.S.r * (1 - Math.cos(an)); g.rotateX(-an); };
     if (w > 0.001) gira(k.S.b, w); else if (q > 0.001) gira(-k.S.a, -q);   // perno sulla ruota dietro, o su quella davanti
     // la gomma è tonda: piegata si appoggia sul fianco, e il punto d'appoggio resta a terra
-    const l = clamp(k.lean, -1.05, 1.05), t = a.gomma || (a.gomma = this.gomma(a.M)); g.rotateZ(-l + (this.moto && a === this.a ? this.moto.tilt : 0)); g.position.y += t * (1 - Math.cos(l)) - 0.018;
+    const l = clamp(k.lean, -1.3, 1.3), t = a.gomma || (a.gomma = this.gomma(a.M)); g.rotateZ(-l + (this.moto && a === this.a ? this.moto.tilt : 0)); g.position.y += t * (1 - Math.cos(l)) - 0.018;
   }
   gomma(M) { let t = 0.05; for (const w of M.wheels) { const G = w.spin.geometry; if (!G) continue; G.computeBoundingBox(); const p = G.attributes.position, R = G.boundingBox.max.y; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getY(i), p.getZ(i)) > R * 0.86) t = Math.max(t, Math.abs(p.getX(i))); } return Math.min(t, 0.12); }
   fine(dt) { this.posa(dt); const k = this.a.car; if (k) this.vp = [Math.sin(k.yaw) * k.u + Math.cos(k.yaw) * k.v, Math.cos(k.yaw) * k.u - Math.sin(k.yaw) * k.v]; for (const o of this.U.ogg) if (!o.b.fermo) { o.m.position.set(...o.b.p); o.m.quaternion.set(...o.b.q); } if (this.ped) this.ped.posa(dt); }

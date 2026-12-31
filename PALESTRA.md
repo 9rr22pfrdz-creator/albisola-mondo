@@ -36,7 +36,8 @@ Istruzioni per chi entra in questo ramo (per primo la chat «Albisola opus»). I
 | `palestra.html`, `js/palestra.js` | Il campo di prova: pagina, comandi, camera | no |
 | `js/palestra_urti.js` | Le scene di incidente e il giro completo di un fotogramma. **Da leggere come esempio di montaggio** | no |
 | `js/palestra_guida.js` | Guida libera, Piazzale e Autostrada col traffico: cadere, rialzarsi, risalire, oggetti con peso | no |
-| `tools/prova_palestra.cjs`, `tools/prova_fisica.cjs` | Prove automatiche: movimento; incidenti e guida | no |
+| `js/palestra_barre.js` | Le barrette: intervalli e spiegazione di ognuna | no |
+| `tools/prova_palestra.cjs`, `tools/prova_fisica.cjs`, `tools/prova_barre.cjs` | Prove automatiche: movimento; incidenti e guida; barrette agli estremi | no |
 | `tools/mosse_vere.py` | Rifà `data/mosse_vere.bin` dai file BVH | no |
 | `tools/palestra.mjs` | Prepara la palestra come pagina a sé | no |
 
@@ -50,7 +51,7 @@ Dalla radice: `python3 -m http.server 8747`, poi `http://localhost:8747/palestra
 
 Comandi in guida: grilletto destro gas, sinistro freno, levetta di lato sterza, A freno a mano. In moto la levetta **su e giù sposta il peso**: giù col gas impenna, su col freno fa lo stoppie. Tastiera: WASD, frecce su e giù per il peso, Spazio freno a mano, R ricomincia. Da toccare: levetta a sinistra, tasti Gas e Freno. A piedi: A (o Spazio) salta, B o Maiusc scatta.
 
-Prove automatiche: `node tools/prova_palestra.cjs` e `node tools/prova_fisica.cjs`. Finiscono con «tutto a posto» o con l'elenco di ciò che non va. Per provare una pagina già preparata: `node tools/prova_fisica.cjs <cartella> index.html`.
+Prove automatiche: `node tools/prova_palestra.cjs`, `node tools/prova_fisica.cjs` e `node tools/prova_barre.cjs`. Finiscono con «tutto a posto» o con l'elenco di ciò che non va. Per provare una pagina già preparata: `node tools/prova_fisica.cjs <cartella> index.html`.
 
 Dalla console, `PAL` dà tutto: `PAL.U.parti('Moto contro il muro', 80)`, `PAL.guida('Moto naked')`, `PAL.SCHIANTO`, `PAL.IMPATTO`, `PAL.DUE`, `PAL.AUTO`, `PAL.SALTO`.
 
@@ -119,10 +120,11 @@ Il giro è già scritto in `js/palestra_urti.js`: conviene leggere quello. I pun
 
 ## 3. Guida di moto e scooter
 
-La piega comanda la curva: quanto si stringe dipende da piega e velocità, non dal manubrio.
+La levetta comanda subito la curva, la piega la insegue (richiesta dell'utente del 31-12-2026; prima era la piega a comandare, e il muso andava per 0,2 s dalla parte sbagliata). Quanto si può stringere dipende sempre da piega massima e velocità.
 
-- La levetta è dolce al centro e la piega cresce finché la si tiene: un colpetto corregge la strada, tenuta a fondo si va giù.
-- Scendendo in piega sono le ruote a spostarsi sotto al peso, dalla parte opposta (controsterzo). La ruota dietro segue quella davanti senza strisciare.
+- `gira`: prontezza della curva. `subito`: parte della curva che c'è al primo tocco; il resto arriva in `tenuta` secondi. `ritardo`: quanto dopo parte la piega, senza cambiare la strada (raddrizzandosi, la metà).
+- I valori di serie di `DUE` sono quelli mandati dall'utente (preset «La tua»). Li sta ancora provando.
+- Scendendo in piega sono le ruote a spostarsi sotto al peso, dalla parte opposta (controsterzo): può rallentare l'ingresso in curva, mai rovesciarlo. La ruota dietro segue quella davanti senza strisciare.
 - Il peso di chi guida (`inp.peso`: −1 indietro, 1 avanti) conta davvero. Impennata: gas e peso indietro. Stoppie: freno e peso avanti. Senza spostarsi non succede né l'una né l'altro.
 - **Sterzando non si cade mai**: si cade solo per un urto sopra 4,5 m/s, come adesso.
 
@@ -171,13 +173,14 @@ La velocità in avanti resta tutta. Fra due salti di fila si sta a terra almeno 
 | Auto contro il muro a 110 / 160 km/h, quanto torna indietro | 0 / 0 m | 6,8 / 17,1 m |
 | Calcolo a fotogramma (computer di prova) | 0,2-0,8 ms con un pilota e una moto | |
 
-### Guida (moto naked, levetta a fondo)
+### Guida (moto naked a 60 km/h, levetta a fondo, valori «La tua»)
 
 | | |
 | --- | --- |
-| Piega dopo 0,17 / 0,27 / 0,5 / 1 s | 5° / 12° / 31° / 47° |
-| Tempo per rialzarsi | 0,68 s |
-| Quanto sposta un colpetto di levetta in autostrada | 0,5 m |
+| Strada già girata dopo 0,1 / 0,2 / 0,5 / 1 s | 1° / 4° / 21° / 62° (prima −3° / −5° / 8° / 45°) |
+| Piega dopo 0,1 / 0,2 / 0,5 / 1 s | 0° / 4° / 34° / 50° |
+| Lasciando la levetta, quanto gira ancora | circa 7° |
+| Quanto sposta un colpetto di levetta in autostrada («Equilibrata») | 0,65-0,75 m |
 | Impennata col peso indietro / stoppie col peso avanti | 53° / 49° |
 | Calcolo a fotogramma in autostrada con quindici auto | 0,2-0,5 ms |
 

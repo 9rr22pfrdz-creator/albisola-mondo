@@ -10,10 +10,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #misure b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}#misure div{font-variant-numeric:tabular-nums}
 #pannello{position:fixed;right:12px;top:12px;width:300px;max-width:calc(100vw - 24px);max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:14px;padding:12px 14px;touch-action:pan-y;box-shadow:0 6px 24px #0d3a4a40}
 #pannello.chiuso>:not(#apri){display:none}[hidden]{display:none!important}#schede{margin-top:8px}#pannello.chiuso{width:auto}
-h2{font-size:16px;margin:14px 0 6px}label{display:block;font-size:14px;margin:8px 0 0}label output{float:right;font-weight:700;font-variant-numeric:tabular-nums}
+h2{font-size:16px;margin:14px 0 6px}h3{font-size:14px;margin:18px 0 0;padding-top:10px;border-top:1px solid #cfdde2;color:#0d5c75}label{display:block;font-size:14px;font-weight:600;margin:12px 0 0}label small{display:block;font-size:12.5px;line-height:1.35;font-weight:400;color:#3d545d;margin-top:2px;padding-right:8px}label output{float:right;font-weight:700;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;height:30px;margin:0;accent-color:#0d5c75}
 button{font:inherit;font-size:14px;font-weight:600;min-height:42px;border:0;border-radius:9px;background:#e4eef1;color:#10262e;padding:0 12px;cursor:pointer}button[aria-pressed=true]{background:#0d5c75;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #e2582c}
-summary{font-size:14px;font-weight:600;padding:12px 0 4px;cursor:pointer}.nota{font-size:13px;margin:8px 0 0}.riga{display:flex;flex-wrap:wrap;gap:6px}.riga button{flex:1 1 auto}#apri{width:100%}
+.nota{font-size:13px;margin:8px 0 0}.riga{display:flex;flex-wrap:wrap;gap:6px}.riga button{flex:1 1 auto}#apri{width:100%}
 #aiuto{position:fixed;left:12px;bottom:12px;background:#ffffffd9;border-radius:10px;padding:7px 11px;font-size:13px;max-width:min(560px,calc(100vw - 24px));pointer-events:none}
 #leva{position:fixed;width:120px;height:120px;border-radius:50%;background:#ffffff66;border:2px solid #fff;pointer-events:none;display:none}#leva i{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:#e2582c}
 .dito{position:fixed;right:18px;width:68px;height:68px;border-radius:50%;background:#e2582c;color:#fff;font-size:13px;padding:0;display:none}.tocco .dito{display:block}.tocco #aiuto{display:none}.tocco:has(#pannello:not(.chiuso)) .dito{display:none}#salta{bottom:18px}#scatta{bottom:96px}
@@ -30,7 +30,7 @@ summary{font-size:14px;font-weight:600;padding:12px 0 4px;cursor:pointer}.nota{f
 <h2>Carattere</h2><div class="riga" id="tipi"></div><div id="cursori"></div><h2>Salto e atterraggio</h2><div id="cursoriJ"></div>
 <div class="riga" style="margin-top:12px"><button id="copia">Copia i valori</button><button id="centro">Torna al centro</button></div><p id="nota" style="font-size:13px;margin:8px 0 0"></p><div class="riga"><button id="lascia">Lasciati cadere</button></div></div>
 <div id="sIncidenti" hidden>
-<h2>Velocità</h2><label><output id="o_v"></output>Con cui si arriva<input type="range" id="r_v" min="15" max="200" step="5"></label><div class="riga"><button id="ripeti">Ripeti</button></div>
+<h2>Velocità</h2><label><output id="o_v"></output>Con cui si arriva<input type="range" id="r_v" min="10" max="260" step="5"></label><div class="riga"><button id="ripeti">Ripeti</button></div>
 <h2>Moto</h2><div class="riga" id="sc_moto"></div><h2>A piedi</h2><div class="riga" id="sc_pedoni"></div><h2>Auto</h2><div class="riga" id="sc_auto"></div>
 <h2>Urti dell'auto contro i muri</h2><div class="riga"><button id="urtoN">Nuovi</button><button id="urtoP">Di prima</button></div>
 <h2>Regolazioni</h2><div id="cursoriS"></div><div class="riga" style="margin-top:12px"><button id="copiaS">Copia i valori</button></div><p id="notaS" class="nota"></p></div>
