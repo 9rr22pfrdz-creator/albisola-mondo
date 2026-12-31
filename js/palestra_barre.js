@@ -54,6 +54,9 @@ export const MOTO_ = [
   ['alzaS', 'Quanto si alza facilmente', 0.6, 3, 0.05, '', 2, 'Bassa: solo frenando a fondo con la levetta tutta avanti. Alta: basta meno freno.'],
   ['saleS', 'Quanto sale in fretta', 0.4, 3, 0.05, '', 2, 'La velocità con cui la ruota dietro sale.'],
   ['reggeS', 'Quanto regge prima di ribaltarsi', 0.1, 2, 0.05, 's', 2, 'Quanto resta in bilico se tieni freno e levetta a fondo. Poi vai giù in avanti, se la moto non si è già fermata.'],
+  'Curvare su una ruota sola',
+  ['curvaU', 'Quanto riesci a curvare', 0, 2, 0.05, '', 2, 'Quanto gira in impennata e in stoppie con la levetta di lato. Piano gira di più, forte di meno. A 0 va solo dritta.'],
+  ['molla', 'Quanta resistenza fa', 0.3, 3, 0.05, '', 2, 'Come un elastico: quanto ci mette a prendere la curva e poi a raddrizzarsi. Bassa: pronta. Alta: pesante.'],
   'Freni e gas',
   ['frena', 'Forza dei freni', 0.2, 2, 0.05, 'g', 2, 'Quanto frena a fondo. Una moto vera arriva a circa 1. Oltre un certo punto decidono le gomme.'],
   ['coda', 'Retro che si allarga col gas', 0, 0.6, 0.01, 'rad', 2, 'Quanto scappa la ruota dietro dando gas pieno in piega. A 0 resta sempre in linea.']];

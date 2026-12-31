@@ -26,13 +26,15 @@ export const DUE = { nuovo: true,
   pesa: 0.55,       // quanto diventa più lenta andando forte (0 niente, a 200 km/h)
   contro: 1.7,      // controsterzo: quanto le ruote escono di sotto al peso cambiando piega, e quanto lo si vede sul manubrio
   // impennata (gas e levetta indietro) e stoppie (freno e levetta avanti): si sale, si resta in bilico, e a tenere tutto prima o poi ci si ribalta
-  alzaI: 1,         // impennata: quanto si alza facilmente la ruota davanti
+  alzaI: 1.55,      // impennata: quanto si alza facilmente la ruota davanti
   coppia: 0.6,      // quanto conta la spinta vera del mezzo in quel momento, cioè motore, marcia e velocità (0 niente, 1 tutto)
   saleI: 1,         // quanto sale in fretta
-  reggeI: 1.5,      // secondi in bilico, tenendo gas e levetta a fondo, prima di ribaltarsi all'indietro
+  reggeI: 1,        // secondi in bilico, tenendo gas e levetta a fondo, prima di ribaltarsi all'indietro
   alzaS: 1,         // stoppie: gli stessi tre, col freno
   saleS: 1,
   reggeS: 0.6,
+  curvaU: 1,        // su una ruota sola: quanto si riesce a curvare (piano di più, forte di meno)
+  molla: 1,         // su una ruota sola: quanta fatica fa a prendere la curva, e poi a raddrizzarsi
   // freni e gas
   frena: 1.6,       // frenata massima, in g
   coda: 0.14,       // di quanto si allarga il retro a gas pieno in piega (radianti)
@@ -64,7 +66,7 @@ export function montaDue(Car) {
   // e col freno: mollando torna a terra, tenendo a fondo si ribalta dopo 'regge' secondi. Non c'è nessun fermo che la salvi
   C.wheelie = function (dt, inp, thr, brk) {
     if (!this.due) return alza.call(this, dt, inp, thr, brk);
-    const D = DUE, pe = this.peso, u = this.u, dr = clamp(1.35 - 1.2 * Math.abs(this.lean), 0, 1), mossa = (w, W, forza, tiene, sale, regge) => {   // forza: quanto tira su; tiene: quanto si insiste (0..1); W: [bilico, limite]
+    const D = DUE, pe = this.peso, u = this.u, dr = clamp(1.55 - 1.2 * Math.abs(this.lean), 0, 1), mossa = (w, W, forza, tiene, sale, regge) => {   // forza: quanto tira su; tiene: quanto si insiste (0..1); W: [bilico, limite]
       const giu = -6 * Math.max(0, 0.25 - tiene), pi = clamp((tiene - 0.4) / 0.6, 0, 1), su = pi > 0 ? sale * Math.max(forza - 0.35, 0.18 * pi) : giu, bil = pi > 0 ? Math.min((W[1] - W[0]) / Math.max(0.05, regge) * pi, 1.5 * sale) : giu;   // fra 0,25 e 0,40 resta dov'è
       if (w <= 0 && forza < 0.5) return -1; if (w > W[1]) return tiene > 0.25 ? 0.7 + 5 * (w - W[1]) : -0.35 + 2 * (w - W[1]); return lerp(su, bil, sst(W[0] - 0.12, W[0] + 0.03, w)) + (w > W[0] ? 0.05 * Math.sin((this.osc = (this.osc || 0) + dt) * 5.3) : 0);
     };
@@ -80,9 +82,16 @@ export function montaDue(Car) {
       if (this.stp <= 0) { if (this.stpV < -1.6) this.events.push({ t: 'whland', v: -this.stpV }); this.stp = 0; this.stpV = 0; }
     } else this.stp = this.stpV = 0;
   };
+  // su una ruota sola la curva è un elastico: la moto resiste, poi si lascia andare; e per raddrizzarla ci vuole di nuovo un po'. Più si va forte, meno gira e più è lenta.
+  // el: quanto è coricata la curva (radianti, a sinistra positiva), elV: quanto in fretta cambia. Rende la velocità di imbardata
+  C.suUna = function (dt, V, sg, G, kM) {
+    if (this.el === null || this.el === undefined) { this.el = clamp(Math.atan(V * this.rS * sg / G), -0.6, 0.6); this.elV = 0; }
+    const f = sst(5, 42, V), im = this.wh > 0, x = Math.abs(this.dem), T = -Math.sign(this.dem) * x ** 1.3 * DUE.curvaU * lerp(0.46, 0.17, f) * (im ? 1 : 0.8), w = lerp(5.2, 2.6, f) * (im ? 1 : 1.4) / Math.max(0.2, DUE.molla);
+    this.elV += (clamp(T - this.el, -0.5, 0.5) * w * w - this.elV * 1.5 * w) * dt; this.el = clamp(this.el + this.elV * dt, -0.75, 0.75); return sg * clamp(G * Math.tan(this.el) / Math.max(V, 1), -V * kM * 0.6, V * kM * 0.6);
+  };
   C.twoTurn = function (dt, inp, mu) {
     if (!this.due) return gira.call(this, dt, inp, mu);
-    const S = this.S, V = Math.abs(this.u), sg = this.u < 0 ? -1 : 1, Lb = S.a + S.b, G = g * DUE.stringe, su1 = Math.max(this.wh, this.stp || 0), want = clamp(inp.steer || 0, -1, 1) * clamp(1 - su1 * 0.9, 0.35, 1);
+    const S = this.S, V = Math.abs(this.u), sg = this.u < 0 ? -1 : 1, Lb = S.a + S.b, G = g * DUE.stringe, su1 = Math.max(this.wh, this.stp || 0), want = clamp(inp.steer || 0, -1, 1);
     // la mano: da tastiera la levetta immaginaria ci mette un attimo
     const cresce = Math.abs(want) > Math.abs(this.dem) && want * this.dem >= 0; this.dem = vai(this.dem, want, (inp.analog ? 16 : cresce ? 3 : want * this.dem < 0 ? 9 : 7) * dt);
     // dolce al centro, e cresce finché la si tiene dalla stessa parte
@@ -90,13 +99,13 @@ export function montaDue(Car) {
     const c = giu * x ** lerp(1.25, DUE.dolce, vl) * lerp(1, lerp(DUE.subito, 1, giu * ten > 0 ? Math.abs(ten) : 0), clamp(V / 8, 0, 1));
     const pM = piegaMax(this, mu) * (1 - 0.28 * (this.kb || 0) * clamp(V / 8, 0, 1)), kM = Math.tan(DUE.sterzo) / Lb, k = -c * Math.min(kM, G * Math.tan(pM) / Math.max(0.1, V * V));   // k: curva chiesta (1/m), a sinistra positiva
     // la strada: segue la levetta da subito, col peso che ha un mezzo che va forte. Il gas la allarga un po'
-    const forte = 1 - DUE.pesa * clamp((V - 8) / 47, 0, 1), q = clamp((V - 2) / 3.5, 0, 1), rT = this.u * k * (1 - 0.1 * q * clamp((this.lastAx || 0) / 6, 0, 1)); this.rS = (this.rS ?? this.r) + (rT - (this.rS ?? this.r)) * (1 - Math.exp(-dt * lerp(20, DUE.gira * forte, q)));
+    const forte = 1 - DUE.pesa * clamp((V - 8) / 47, 0, 1), q = clamp((V - 2) / 3.5, 0, 1), rN = this.u * k * (1 - 0.1 * q * clamp((this.lastAx || 0) / 6, 0, 1)), sola = sst(0.08, 0.3, su1), rT = sola > 0 ? lerp(rN, this.suUna(dt, V, sg, G, kM), sola) : rN; if (!sola) this.el = null; this.rS = (this.rS ?? this.r) + (rT - (this.rS ?? this.r)) * (1 - Math.exp(-dt * lerp(20, DUE.gira * forte, q)));
     // la piega: quella che serve a stare in quella curva, ma 'ritardo' secondi dopo, la metà raddrizzandosi (tre passaggi morbidi, così parte piano), poi il peso che scende e si rialza senza rimbalzi
     const P = this.kP || (this.kP = [this.lean, this.lean, this.lean]), T0 = Math.atan(V * this.rS * sg / G), rit = DUE.ritardo * (Math.abs(T0) < Math.abs(P[2]) ? 0.5 : 1), f = rit > 0.005 ? 1 - Math.exp(-3 * dt / rit) : 1; P[0] += (T0 - P[0]) * f; P[1] += (P[0] - P[1]) * f; P[2] += (P[1] - P[2]) * f;
     const T = P[2], su = Math.abs(T) < Math.abs(this.lean) && T * this.lean >= 0 ? DUE.ritorno : 1, w = Math.min(0.5 / dt, DUE.pronta * (S.leanW || 8.5) / 8.5 * clamp((200 / S.m) ** 0.2, 0.8, 1.2) * forte * su), aM = Math.max(26, w * 3.2);
     this.leanV += clamp((T - this.lean) * w * w - this.leanV * 1.9 * w, -aM, aM) * dt; this.lean += this.leanV * dt;
     // le ruote sotto al peso: per scendere a sinistra escono a destra. Una gomma non va di lato: ci va girando il muso di y1, che però può solo rallentare la curva, mai rovesciarla
-    const y1 = clamp(-DUE.contro * ALTO * Math.cos(this.lean) * this.leanV / Math.max(V, 6) * q * sg, -0.3, 0.3), y0 = this.y1 || 0, mx = (Math.min(0.9, 0.2 * DUE.contro) * Math.abs(this.rS) + 0.02) * dt, dy = clamp((y1 - y0) * Math.min(1, dt * 24), -mx, mx); this.y1 = y0 + (dy * this.rS > 0 ? dy * 0.35 : dy); const r = this.rS + (this.y1 - y0) / dt;
+    const y1 = clamp(-DUE.contro * ALTO * Math.cos(this.lean) * this.leanV / Math.max(V, 6) * q * sg * (1 - sola), -0.3, 0.3), y0 = this.y1 || 0, mx = (Math.min(0.9, 0.2 * DUE.contro) * Math.abs(this.rS) + 0.02) * dt, dy = clamp((y1 - y0) * Math.min(1, dt * 24), -mx, mx); this.y1 = y0 + (dy * this.rS > 0 ? dy * 0.35 : dy); const r = this.rS + (this.y1 - y0) / dt;
     // il retro che si allarga: gas pieno, piegati, con spinta vera. Il muso guarda più dentro di dove si va
     const st = Math.sin(Math.abs(this.lean)), b = V > 5 ? DUE.coda * clamp((this.thD - 0.55) / 0.45, 0, 1) * clamp((st - 0.3) / 0.35, 0, 1) * clamp((this.lastAx || 0) / 3.5, 0, 1) : 0; this.sl = (this.sl || 0) + (Math.sign(this.rS * sg) * b - (this.sl || 0)) * Math.min(1, dt * 5);
     const sl0 = this.slP || 0; this.slP = this.sl; this.r = r + (V > 3 ? (this.sl - sl0) / dt : 0); this.v = S.b * this.r - this.sl * V; this.u -= this.u * Math.min(0.02, 0.05 * st * st * dt);
