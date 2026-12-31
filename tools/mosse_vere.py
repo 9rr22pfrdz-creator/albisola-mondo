@@ -93,11 +93,8 @@ def ciclo(p, nm):   # un passo intero (due appoggi) che ricomincia: si cerca il 
     Q /= np.linalg.norm(Q, axis=-1, keepdims=True); R = np.stack([np.zeros(N + 1), t * D, np.zeros(N + 1)], 1); print('ciclo', nm, 'capi', round(e, 2), 'passi', N / 30, 's', round(D, 2), 'm', round(D / N * 30, 2), 'm/s')
     c = p['c'][a:b_ + 1].copy(); c[-1] = c[0]; return dict(q=Q, h=H, r=R, c=c, l=1, n=nm)
 
-NOMI = [k for k in sorted(F) if k[0] in 'BC' and not any(x in k for x in ('Box', 'box', 'Hop', 'Leap', 'Jump', 'Skip', 'Crouch', 'SideStep', 'Back'))] if __name__ == '__main__' else []
 if __name__ == '__main__':
-    PRESE = [presa('A1_Stand', 4, 140), presa('A2_Sway')] + [presa(k) for k in NOMI]
-    d = {p['n']: p for p in PRESE}
-    for k, nm in (('B3_Walk', 'ciclo_passo'), ('C03_Run', 'ciclo_corsa')): PRESE.append(ciclo(d[k], nm))
+    PRESE = [presa('A1_Stand', 4, 140)] + [ciclo(presa(k), nm) for k, nm in (('B3_Walk', 'ciclo_passo'), ('C03_Run', 'ciclo_corsa'))]
     T = sum(len(p['q']) for p in PRESE); testa = {'ossa': OSSA, 'fps': 30, 'fonte': 'Open Motion Project, ACCAD, The Ohio State University, CC BY 3.0', 'prese': []}; o = 0; Qs, Hs, Rs, Cs = [], [], [], []
     for p in PRESE:
         q = p['q']; 
