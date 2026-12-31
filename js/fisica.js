@@ -1,5 +1,5 @@
 // Motore fisico (palestra; istruzioni in PALESTRA.md): corpi rigidi in tre dimensioni con peso, giunti con limiti, contatti con attrito.
-// Lo usano il corpo abbandonato delle persone (js/corpo.js), le moto che cadono e gli oggetti (js/schianto.js). Solo numeri, senza three.js.
+// Lo usano il corpo abbandonato delle persone (js/anatomia.js), le moto che cadono e gli oggetti (js/schianto.js). Solo numeri, senza three.js.
 // Metodo: dinamica a posizioni (XPBD) a piccoli passi: resta stabile anche a 200 all'ora e non può aggiungere energia. Gli urti non
 // rimbalzano: chi tocca si ferma lungo la normale (più una piccola quota, 'e'), e di striscio lo frena l'attrito.
 //   const F = new Fisica({ suolo: (x, z, y) => quota });  F.corpi.push(...); F.giunti.push(...); F.ostacoli = [...]; F.passo(dt);
@@ -69,7 +69,7 @@ export class Fisica {
         for (const o of this.ostacoli) {
           if (o.no === b.gruppo) continue; if (o.P) {   // solido convesso: la faccia da cui si è meno dentro
             const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > (o.R + s.r) ** 2) continue; const c = o._c, q = o._s, lx = dx * c - dz * q, lz = dx * q + dz * c, ly = y - o.y;
-            for (const P of o.P) { let m = -1e9, f = null; for (const p of P) { const e = lx * p[0] + ly * p[1] + lz * p[2] - p[3]; if (e > m) { m = e; f = p; if (m > s.r) break; } } if (m >= s.r) continue; this.tocca(b, s, t1, f[0] * c + f[2] * q, f[1], f[2] * c - f[0] * q, min(s.r - m, 0.12), o); break; }
+            for (const P of o.P) { let m = -1e9, f = null; for (const p of P) { const e = lx * p[0] + ly * p[1] + lz * p[2] - p[3]; if (p[1] < -0.9) { if (e > 0) { f = null; m = 1e9; break; } continue; } /* da sotto non si spinge mai in giù: chi finisce fra cofano e tetto ci resterebbe incastrato */ if (e > m) { m = e; f = p; if (m > s.r) break; } } if (m >= s.r) continue; this.tocca(b, s, t1, f[0] * c + f[2] * q, f[1], f[2] * c - f[0] * q, min(s.r - m, 0.12), o); break; }
           } else if (o.r) {   // anello della mappa: fuori dal lato più vicino, o sopra se il tetto è lì sotto
             if (y - s.r > o.y1 || y + s.r < o.y0) continue; const r = o.r; let k = false, best = 1e18, bx = 0, bz = 0; for (let i = 0, m = r.length, j = m - 2; i < m; j = i, i += 2) { const ax = r[j], az = r[j + 1], ex = r[i] - ax, ez = r[i + 1] - az, u = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1), 0, 1), px = ax + ex * u, pz = az + ez * u, d = (x - px) ** 2 + (z - pz) ** 2; if (d < best) { best = d; bx = px; bz = pz; } if ((r[i + 1] > z) !== (az > z) && x < (ax - r[i]) * (z - r[i + 1]) / (az - r[i + 1]) + r[i]) k = !k; }
             const d = sqrt(best), su = o.y1 - y; if (!k && d >= s.r) continue; if (k ? su < d : su < 0) { if (k && s.r + su > 0) this.tocca(b, s, t1, 0, 1, 0, min(s.r + su, 0.12), o); continue; } if (d < 1e-5) continue; const e = k ? -1 : 1; this.tocca(b, s, t1, (x - bx) / d * e, 0, (z - bz) / d * e, min(k ? d + s.r : s.r - d, 0.12), o);
