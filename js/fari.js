@@ -24,21 +24,21 @@ export function fariFine() {
   THREE.ShaderChunk.lights_fragment_end += `
 #ifndef SENZA_LUCI
 if ( uFaroP[ 0 ].w > 0.0 ) {
-	vec3 faS = vec3( 0.0 ), faN = geometryNormal * luV;
+	vec3 faS = vec3( 0.0 ), faN = geometryNormal * luV; float faM = 0.35 + 0.65 * abs( faN.y );   // (gt95) la misura fra due raggi può venire corta: su una parete lunga (gallerie) la luce finiva con un taglio, le superfici in piedi hanno più margine
 	for ( int i = 0; i < ${FASCI.n}; i ++ ) {
 		vec4 fp = uFaroP[ i ], fd = uFaroD[ i ]; if ( fp.w <= 0.0 ) break;
 		vec3 fv = luP - fp.xyz; float fa = dot( fv.xz, fd.xy ), fm = mix( 76.0, 170.0, fd.w );   // quanto è avanti
 		if ( fa < 0.0 || fa > fm ) continue;
 		float fb = fv.x * fd.y - fv.z * fd.x, fe = fv.y - fa * fd.z, fi = 1.0 / ( fa + 1.5 ), fs = fb * fi;   // di lato (sinistra positiva), sopra l'asse
 		float fw = abs( fb ) / ( 1.6 + fa * mix( 0.74, 0.46, fd.w ) ); if ( fw > 1.0 ) continue;
-		float ft = clamp( fs * 2.8, - 1.0, 1.0 ), fl = max( 0.0, fa - 3.0 ) * mix( uFaroL[ i ].x, ft > 0.0 ? uFaroL[ i ].y : uFaroL[ i ].z, abs( ft ) ); if ( fl > 1.15 ) continue;   // fra due misure cambia dritto l'inverso della distanza: su un muro piano è esatto
+		float ft = clamp( fs * 2.8, - 1.0, 1.0 ), fl = max( 0.0, fa - 3.0 ) * faM * mix( uFaroL[ i ].x, ft > 0.0 ? uFaroL[ i ].y : uFaroL[ i ].z, abs( ft ) ); if ( fl > 1.3 ) continue;   // fra due misure cambia dritto l'inverso della distanza: su un muro piano è esatto
 		float de = 1.0 - smoothstep( -0.20, 0.10, fs );   // la parte destra dell'anabbagliante va più lontano
 		float fr = fa / mix( mix( 46.0, 76.0, de ), fm, fd.w ), fg = max( 0.0, 1.0 - fr * fr ); fg *= fg * mix( 0.5, 1.0, smoothstep( 2.0, 14.0, fa ) );
-		float fj = mix( ( 0.05 * de - 0.01 ) * fa, 0.9 + 0.012 * fa, fd.w ), fk = 1.0 - smoothstep( fj, fj + mix( 0.4 + 0.10 * fa, 1.3 + 0.022 * fa, fd.w ), fe );   // il taglio in alto; quello dell'abbagliante corre quasi parallelo alla strada
+		float fj = mix( ( 0.05 * de - 0.01 ) * fa, 0.5 + 0.010 * fa, fd.w ), fk = 1.0 - smoothstep( fj, fj + mix( 0.4 + 0.10 * fa, 2.1 + 0.026 * fa, fd.w ), fe );   // il taglio in alto; quello dell'abbagliante corre quasi parallelo alla strada
 		float fq = 1.0 - fw * fw; fq *= fq * fq;
 		vec3 fL = normalize( vec3( - fd.x * fa - fv.x * 0.15, 0.24 * fa + 0.8, - fd.y * fa - fv.z * 0.15 ) );
-		float fd1 = dot( faN, fL ), fn = clamp( ( fd1 + 0.45 ) * 2.0, 0.0, 1.0 ) * ( 0.4 + 0.22 * fd1 );   // un muro di fronte prende poco più della strada
-		faS += uFaroC[ i ].rgb * ( fp.w * fg * fk * fq * fn * smoothstep( 0.0, 3.5, fa ) * ( 1.0 - smoothstep( 1.0, 1.15, fl ) ) * ( 1.0 + fd.w * 0.5 ) );
+		float fd1 = dot( faN, fL ), fn = clamp( ( fd1 + 0.45 ) * 2.0, 0.0, 1.0 ) * ( 0.29 + 0.11 * abs( faN.y ) + 0.22 * fd1 );   // un muro di fronte prende poco più della strada
+		faS += uFaroC[ i ].rgb * ( fp.w * fg * fk * fq * fn * smoothstep( 0.0, 3.5, fa ) * ( 1.0 - smoothstep( 0.95, 1.3, fl ) ) * ( 1.0 + fd.w * 0.5 ) );
 	}
 	faS *= 1.0 / ( ( 1.0 + 0.16 * faS.r ) * ( 1.0 + 1.3 * luK ) );   // due fasci sullo stesso punto non bruciano; sotto un lampione si notano meno
 	reflectedLight.directDiffuse += faS * BRDF_Lambert( material.diffuseColor );

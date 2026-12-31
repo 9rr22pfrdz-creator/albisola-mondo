@@ -5,10 +5,10 @@
 //  - volante che gira con le mani (js/drivers.js), leva del cambio o palette, quadro con lancette, specchi
 // Niente di questo sta nella scena: lo disegna js/prima.js in un passaggio suo, prima del mondo.
 import * as THREE from 'three';
-import { VEHICLES, cambioDi } from './vehicles.js?v=gt94';
-import { seatFit, wheelAt, levaAt, specchioAt, cabinGeo } from './cabin.js?v=gt94';
-import { formOf } from './drivers.js?v=gt94';
-import { manopole } from './bikes.js?v=gt94';
+import { VEHICLES, cambioDi } from './vehicles.js?v=gt95';
+import { seatFit, wheelAt, levaAt, specchioAt, cabinGeo } from './cabin.js?v=gt95';
+import { formOf } from './drivers.js?v=gt95';
+import { manopole } from './bikes.js?v=gt95';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FINE = new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(3.2, 3.2, 3.2) }), NERO = new THREE.MeshLambertMaterial({ color: '#34373d' }), GOMMA = new THREE.MeshLambertMaterial({ color: '#4a4e57' }), CROMO = new THREE.MeshLambertMaterial({ color: '#9aa0a6' });
