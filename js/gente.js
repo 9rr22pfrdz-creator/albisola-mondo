@@ -7,6 +7,7 @@
 // decide ancora il burattino a blocchi (js/foot.js) e qui si riportano sulle ossa. Se i file non arrivano resta la gente a blocchi.
 import * as THREE from 'three';
 import { PERSONA, loadPersona } from './persona.js?v=gt89';
+import { scomprimi } from './comprimi.js?v=gt89';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, PI2 = Math.PI * 2;
 const F32 = Float32Array, NB = 28, ROW = (NB + 2) * 3;   // ossa, radice (riga 28), oggetto in mano (riga 29): tre pixel ciascuna
@@ -18,7 +19,7 @@ export function genteReady(f) { if (GENTE.ready) f(); else waits.push(f); }
 // ---------------------------------------------------------------- dati
 export function loadGente(v = '') {
   if (loading) return loading;
-  const bin = fetch('data/gente.bin' + v).then((r) => { if (!r.ok) throw new Error('gente.bin ' + r.status); return r.arrayBuffer(); });
+  const bin = fetch('data/gente.bin' + v).then((r) => { if (!r.ok) throw new Error('gente.bin ' + r.status); return r.arrayBuffer(); }).then(scomprimi);
   const img = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('gente.webp')); i.src = 'data/gente.webp' + v; });
   loading = Promise.all([loadPersona(v), bin, img]).then(([P, b, atlas]) => {
     const n = new DataView(b).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), o = 8 + n, D = { H, S: {}, clips: P.clips };

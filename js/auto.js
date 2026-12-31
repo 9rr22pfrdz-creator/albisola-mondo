@@ -11,6 +11,7 @@
 // pezzo dei danni appartiene (0 scocca, 1 cofano, 2-5 portiere, 6-7 paraurti, 8 portellone; con due battenti 8 il sinistro e 9 il destro), così js/damage.js non deve tagliare niente.
 import * as THREE from 'three';
 import { segnaRuota } from './ruote.js?v=gt89';
+import { scomprimi } from './comprimi.js?v=gt89';
 
 const LIN = new Float32Array(256).map((_, i) => { const v = i / 255; return v < 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -25,10 +26,7 @@ const avvisa = (L, ...a) => { for (const f of L) try { f(...a); } catch (e) { co
 
 // ---------------------------------------------------------------- i file
 // i file sono compressi (gzip): il browser che non sa aprirli resta alle forme del generatore
-export async function scomprimi(buf) {
-  const b = new Uint8Array(buf, 0, 2); if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;
-  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-}
+export { scomprimi };
 // un file che non finisce di arrivare si lascia perdere dopo ms: tiene il posto agli altri, e si richiederà
 function scarica(f, ms = 45e3) {
   const a = new AbortController(), t = setTimeout(() => a.abort(), ms);

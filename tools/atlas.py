@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Atlante delle facciate (disegnato a mano in codice, nessuna foto):
-data/atlas.png       RGBA: elementi della facciata (alpha 0 = muro, colorato nel gioco col colore del palazzo)
+data/atlas.webp      RGBA: elementi della facciata (alpha 0 = muro, colorato nel gioco col colore del palazzo)
 data/atlas_tint.png  L: maschera delle parti da tingere (persiane/tapparelle ai piani, insegne/tende al piano terra)
 Griglia 8 colonne x 16 righe, cella = 1 campata (~3.3 m) x 1 piano (~3 m).
 Righe 0-6: piani alti (famiglie: persiane, persiane+balconi, tapparelle, tapparelle+balconi, chiesa, industriale, serra)
@@ -496,7 +496,7 @@ for c in range(8):
 A2 = A.resize((128 * COLS, 128 * ROWS), Image.LANCZOS)
 M2 = M.resize((128 * COLS, 128 * ROWS), Image.LANCZOS)
 os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
-A2.save(os.path.join(ROOT, 'data', 'atlas.png'), optimize=True)
+A2.save(os.path.join(ROOT, 'data', 'atlas.webp'), 'WEBP', lossless=True, quality=100, method=6, exact=True)
 M2.save(os.path.join(ROOT, 'data', 'atlas_tint.png'), optimize=True)
 # anteprima su muro color ocra con persiane verdi
 prev = Image.new('RGB', A2.size, (224, 178, 94))

@@ -13,7 +13,7 @@ Scrive:
   data/fondo.jpg     colore di base del terreno e acqua dei torrenti, a ~6,7 m per pixel
   data/luci.png      a 10 m per pixel: R luce dei lampioni a terra (di sera), G quanto sono fitti gli alberi, B se sono scuri o chiari
 """
-import binascii, json, math, os, struct, sys, time
+import binascii, json, math, os, struct, sys, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import comprimi
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -39,7 +39,7 @@ def impronte(meta):
 
 def leggi():
     """testata e sezioni di lontano.bin"""
-    raw = open(os.path.join(D, 'lontano.bin'), 'rb').read()
+    raw = comprimi.leggi(os.path.join(D, 'lontano.bin'))
     n, = struct.unpack('<I', raw[:4]); H = json.loads(raw[4:4 + n]); base = 4 + n
     return H, {k: np.frombuffer(raw, dt, cnt, base + off) for k, (dt, off, cnt) in H['sez'].items()}
 
@@ -57,7 +57,7 @@ def prova():
             q = np.flatnonzero(a != S['crc'])
             if len(q): err.append(f'{len(q)} riquadri cambiati dopo il mondo lontano: ' + ', '.join('%d_%d' % tuple(meta['tiles'][k][:2]) for k in q[:8]))
         for f in FILES[1:]:
-            if binascii.crc32(open(os.path.join(D, f), 'rb').read()) != H['file'][f]: err.append(f'data/{f} non è quello scritto insieme a lontano.bin')
+            if binascii.crc32(comprimi.leggi(os.path.join(D, f))) != H['file'][f]: err.append(f'data/{f} non è quello scritto insieme a lontano.bin')
     if err: print('MONDO LONTANO VECCHIO:\n  ' + '\n  '.join(err) + '\n  rimedio: python3 tools/lontano.py'); sys.exit(1)
     print('mondo lontano della stessa generazione dei riquadri:', len(a), 'riquadri')
 
@@ -292,7 +292,7 @@ L3 = np.stack([np.clip(LU, 0, 1), np.clip(AF / 2, 0, 1), np.where(AF > 1e-3, AO 
 L3[..., 1:] = np.round(L3[..., 1:] * 16) / 16
 Image.fromarray((L3 * 255 + 0.5).astype(np.uint8)).save(os.path.join(D, 'luci.png'), optimize=True)
 ALBN = np.array(ALBN, '<u2'); a = np.array(ALB, np.uint8).reshape(-1, 3)
-with open(os.path.join(D, 'alberi.bin'), 'wb') as f: f.write(struct.pack('<II', ALV, len(ALBN)) + ALBN.tobytes() + b''.join(a[:, k].tobytes() for k in range(3)))
+comprimi.scrivi(os.path.join(D, 'alberi.bin'), struct.pack('<II', ALV, len(ALBN)) + ALBN.tobytes() + b''.join(a[:, k].tobytes() for k in range(3)))
 SEZ, buf = {}, bytearray()
 
 
@@ -312,9 +312,9 @@ sez('pin', [(p[0], p[1], p[2], len(p[3]), len(p[4]), 0) for p in PIER], '<u2'); 
 sez('cxp', CXP, '<f4'); sez('cxc', CXC, 'u1')
 sez('lam', LAMP, '<f4')
 H = dict(v=VERS, mondo=meta.get('mondo'), step=F['step'], nx=F['nx'], nz=F['nz'], palazzi=len(BLD), alberi=len(a), sez=SEZ,
-         file={f: binascii.crc32(open(os.path.join(D, f), 'rb').read()) for f in FILES[1:]})
+         file={f: binascii.crc32(comprimi.leggi(os.path.join(D, f))) for f in FILES[1:]})
 hd = json.dumps(H, separators=(',', ':')).encode(); hd += b' ' * (-(len(hd) + 4) % 4)
-with open(os.path.join(D, 'lontano.bin'), 'wb') as f: f.write(struct.pack('<I', len(hd)) + hd + bytes(buf))
+comprimi.scrivi(os.path.join(D, 'lontano.bin'), struct.pack('<I', len(hd)) + hd + bytes(buf))
 print('palazzi', len(BLD), 'lati', len(EDGE), 'vertici dei tetti', len(ROOFV), 'triangoli', len(ROOFI) // 3, 'ponti', len(BRI), 'moli', len(PIER), 'triangoli dei complessi', len(CXC), 'lampioni', len(LAMP), 'alberi', len(a))
 for f in FILES: print(f, round(os.path.getsize(os.path.join(D, f)) / 1e6, 2), 'MB')
 print({k: v[2] for k, v in SEZ.items()}, round(time.time() - t0, 1), 's')

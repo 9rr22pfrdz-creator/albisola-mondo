@@ -3,7 +3,7 @@
 # Serve Python con bpy (Blender come modulo), numpy e pillow. Un solo corpo con uno scheletro di 28 ossa; i capi, le scarpe e i tagli di
 # capelli sono pezzi separati sullo stesso scheletro e sullo stesso atlante in grigio: il gioco (js/persona.js) li unisce e li colora.
 # Ossa: posa di riposo "sull'attenti" (braccia lungo il corpo) con tutte le rotazioni a zero, come i gruppi del vecchio eroe di js/foot.js.
-import sys, os, gzip, json, struct, math, functools
+import sys, os, gzip, json, struct, math, functools; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import comprimi
 import numpy as np, bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -390,4 +390,4 @@ for n, p in PIECES.items():
 hv = PIECES['volto']['pos']; sk_ = hv[hv[:, 1] > ey]; hc = [0, float(ey + .035), float((sk_[:, 2].max() + sk_[:, 2].min()) / 2)]
 hdr = {'bones': bones, 'pieces': outp, 'lo': lo.tolist(), 'span': span.tolist(), 'height': float(top), 'skin': bodyavg.round(1).tolist(), 'thumb': thumbdir, 'tips': {s: (RB['tip' + s] @ (TIP[s] - HEAD['tip' + s])).tolist() for s in 'RL'},
        'skull': {'c': [round(hc[i] - float(hj[i]), 4) for i in range(3)], 'r': [float(np.abs(sk_[np.abs(sk_[:, 1] - ey - .03) < .02][:, 0]).max()), float(top - hc[1]), float((sk_[:, 2].max() - sk_[:, 2].min()) / 2)], 'eye': [float(ex), float(ey - hj[1]), float(ez - hj[2])]}}
-j = json.dumps(hdr, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); open(OUT + 'persona.bin', 'wb').write(b'PERS' + struct.pack('<I', len(j)) + j + bytes(buf)); print('teschio', hdr['skull'], 'pelle', hdr['skin']); print('byte', len(j), len(buf), [os.path.getsize(OUT + f) for f in ('persona.bin', 'persona.webp', 'volto.webp', 'peli.webp')])
+j = json.dumps(hdr, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); comprimi.scrivi(OUT + 'persona.bin', b'PERS' + struct.pack('<I', len(j)) + j + bytes(buf)); print('teschio', hdr['skull'], 'pelle', hdr['skin']); print('byte', len(j), len(buf), [os.path.getsize(OUT + f) for f in ('persona.bin', 'persona.webp', 'volto.webp', 'peli.webp')])

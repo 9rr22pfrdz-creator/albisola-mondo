@@ -2,11 +2,11 @@
 #   python tools/mosse.py <UAL1 .glb> <UAL2 .glb> <persona.bin> [cartella d'uscita, predefinita data]
 # Ogni mossa è riportata sullo scheletro di tools/personaggio.py (rotazioni a zero = sull'attenti), campionata a passo fisso; rotazioni
 # locali a 16 bit, più lo spostamento delle anche in frazioni della gamba. Le mosse cicliche combaciano tra ultimo e primo fotogramma.
-import sys, os, json, struct
+import sys, os, json, struct; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import comprimi
 import numpy as np
 F1, F2, PERS = sys.argv[1:4]
 OUT = (sys.argv[4] if len(sys.argv) > 4 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')).rstrip('/') + '/'
-b = open(PERS, 'rb').read(); n = struct.unpack('<I', b[4:8])[0]; HDR = json.loads(b[8:8 + n]); BONES = [x['n'] for x in HDR['bones']]; PAR = [x['p'] for x in HDR['bones']]
+b = comprimi.leggi(PERS); n = struct.unpack('<I', b[4:8])[0]; HDR = json.loads(b[8:8 + n]); BONES = [x['n'] for x in HDR['bones']]; PAR = [x['p'] for x in HDR['bones']]
 
 def qm(a, b):
     x1, y1, z1, w1 = np.moveaxis(a, -1, 0); x2, y2, z2, w2 = np.moveaxis(b, -1, 0)
@@ -390,4 +390,4 @@ if __name__ == '__main__':
                 y = f[:-1, 1]; vz = np.diff(f[:, 2]) * (n - 1) / d; vs += list(-vz[y < y.min() + .03])
             v = float(np.median(vs)) / S.leg
         hdr[nm] = {**({'D': RUN[nm]['D']} if not lib else {}), 'o': o, 'n': len(q), 'd': round(d, 4), 'l': loop, 'ph': round(ph, 3), 'v': round(v, 3)}; print(nm, src, len(q), round(d, 2), 'fase', round(ph, 2), 'passo', round(v * .91, 2), 'anche y', h[:, 1].min().round(2), h[:, 1].max().round(2))
-    j = json.dumps({'bones': len(BONES), 'clips': hdr}, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); open(OUT + 'mosse.bin', 'wb').write(b'MOSS' + struct.pack('<I', len(j)) + j + bytes(buf)); print('byte', len(buf))
+    j = json.dumps({'bones': len(BONES), 'clips': hdr}, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); comprimi.scrivi(OUT + 'mosse.bin', b'MOSS' + struct.pack('<I', len(j)) + j + bytes(buf)); print('byte', len(buf))

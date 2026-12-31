@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Atlante dei muri rilevati (gt81), disegnato in codice (nessuna foto): python3 tools/atlas_muri.py [anteprima.png]
-data/atlas_muri.png    RGB: 4 colonne x 8 righe di caselle da 256 px; ogni casella è un'apertura intera, da spalla a spalla e dalla soglia
+data/atlas_muri.webp   RGB: 4 colonne x 8 righe di caselle da 256 px; ogni casella è un'apertura intera, da spalla a spalla e dalla soglia
                        all'architrave: davanzali, spallette, tapparelle, inferriate e ombre le aggiunge lo shader (js/muri.js)
 data/atlas_muri_m.png  RGB: R quanto prende la tinta del serramento, G quanto è vetro (di sera si accende, di giorno specchia il cielo)
 Le caselle, in ordine (i numeri sono quelli di js/muri.js):
@@ -209,7 +209,7 @@ for n, v in {8: 0.46, 9: 0.46, 17: 0.55, 18: 0.55, 19: 0.52, 20: 0.52, 21: 0.45,
 A = Image.fromarray((a * 255 + 0.5).astype(np.uint8))
 
 if __name__ == '__main__':
-    A.save(os.path.join(ROOT, 'data', 'atlas_muri.png'), optimize=True); M.save(os.path.join(ROOT, 'data', 'atlas_muri_m.png'), optimize=True)
+    A.save(os.path.join(ROOT, 'data', 'atlas_muri.webp'), 'WEBP', lossless=True, quality=100, method=6, exact=True); M.save(os.path.join(ROOT, 'data', 'atlas_muri_m.png'), optimize=True)
     if len(sys.argv) > 1:   # anteprima con le parti da tingere in verde
         a, m = np.asarray(A).astype(float), np.asarray(M).astype(float) / 255; t = a[..., :1] / 200 * np.array([74, 116, 82]); Image.fromarray(np.clip(a * (1 - m[..., :1]) + t * m[..., :1], 0, 255).astype(np.uint8)).save(sys.argv[1])
     print('atlante dei muri', A.size)

@@ -4,7 +4,7 @@
 # capelli) si riduce una volta sola sul corpo di riferimento, in tre livelli di dettaglio; i suoi vertici si ritrovano poi sugli altri corpi
 # (stesso triangolo, stessa posizione dentro al triangolo): così i quattro corpi di un sesso hanno gli stessi triangoli e cambiano solo
 # posizioni e normali. Un solo atlante: tessuti in grigio da tingere, capelli, e i visi (età, carnagioni, barbe) uno accanto all'altro.
-import sys, os, json, struct, math
+import sys, os, json, struct, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import comprimi
 HERE = os.path.dirname(os.path.abspath(__file__)); _s = open(os.path.join(HERE, 'personaggio.py'), encoding='utf8').read()
 exec(compile(_s[:_s.index('P = closehands(shape(TG))')], 'personaggio.py', 'exec'))
 _fit = _s[_s.index('def jn(n)'):_s.index('# ---------------------------------------------------------------- pezzi')]
@@ -448,4 +448,4 @@ for s in 'mf':
             if nm == 'volto': m = MK[s]['scalp']; r['scalp'] = put(np.array([int(255 * m[int(np.clip(x[5] * VT, 0, VT - 1)), int(np.clip(x[4] * VT, 0, VT - 1))]) for x in vv], 'u1')); fr = [x[4:6] for x in vv if BP is not None and l['pos'][1][x[0]][2] > INFO[s][1]['skull']['eye'][2] * .75]; print('viso', s, np.min(fr, 0).round(2), np.max(fr, 0).round(2))
             R['L'].append(r)
         H['P'][nm] = R
-j = json.dumps(hdr, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); open(OUT + 'gente.bin', 'wb').write(b'GENT' + struct.pack('<I', len(j)) + j + bytes(buf)); print('byte', len(j), len(buf), os.path.getsize(OUT + 'gente.webp'))
+j = json.dumps(hdr, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); comprimi.scrivi(OUT + 'gente.bin', b'GENT' + struct.pack('<I', len(j)) + j + bytes(buf)); print('byte', len(j), len(buf), os.path.getsize(OUT + 'gente.webp'))

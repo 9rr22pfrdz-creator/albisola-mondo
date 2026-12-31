@@ -6,6 +6,7 @@
 // Per aggiungerne uno basta una riga in LUOGHI: n nome; ids: palazzi (l'inizio dell'id nei riquadri: prende anche le parti _q0, _k0);
 // p: punto del nome [x, z] (se manca, il centro); r: raccoglie anche gli oggetti senza palazzo e le mura di fortezza entro r metri da p;
 // t: triangoli al massimo se TETTO non basta; rc: colore del tetto; solai: anche i piani di un complesso (js/complesso.js). I campi di volo (data/piste.json) e i caselli (riquadri, chiave tl) si aggiungono da soli.
+import { gzipSync, gunzipSync } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { apri, root } from './mondo_nodo.mjs';
@@ -114,6 +115,6 @@ const aPosto = (n, t, x, z, fa) => { W.attorno(x, z, 2); const T = []; fa(attrez
 for (const c of W.J('piste.json').campi) if (c.pista.length) aPosto(c.nome, 'Campo di volo', c.torre.x, c.torre.z, (S) => campo(c, S));
 for (const [i, j] of meta.tiles) { let d; try { d = W.J(`t/${i}_${j}.json`); } catch { continue; } for (const q of d.tl || []) if (q[7]) aPosto('Casello di ' + q[5].split(' ').map((v) => v[0] + v.slice(1).toLowerCase()).join(' '), 'Casello', q[0], q[1], (S) => casello(q, S)); }
 const vb = Buffer.from(new Uint16Array(V).buffer), ib = Buffer.from(new Uint16Array(I).buffer), bin = Buffer.concat([vb, ib]), js = JSON.stringify({ q: [QX, QH, H0], nv: V.length / 4, ni: I.length, colori: [...TAV.keys()], luoghi: J }) + '\n', A = path.join(root, 'data/mappa3d_luoghi.bin'), B = path.join(root, 'data/mappa3d_luoghi.json');
-if (process.argv.includes('--prova')) { const ok = fs.readFileSync(A).equals(bin) && fs.readFileSync(B, 'utf8') === js; console.log(ok ? 'luoghi della mappa 3D aggiornati' : 'luoghi della mappa 3D DA RIFARE: node tools/mappa3d_luoghi.mjs'); process.exit(ok ? 0 : 1); }
-fs.writeFileSync(A, bin); fs.writeFileSync(B, js); console.log('triangoli veri', tri0, '-> tenuti', I.length / 3, 'vertici', V.length / 4, 'peso', bin.length + js.length); void Mappa3D;
+if (process.argv.includes('--prova')) { const ok = gunzipSync(fs.readFileSync(A)).equals(bin) && fs.readFileSync(B, 'utf8') === js; console.log(ok ? 'luoghi della mappa 3D aggiornati' : 'luoghi della mappa 3D DA RIFARE: node tools/mappa3d_luoghi.mjs'); process.exit(ok ? 0 : 1); }
+fs.writeFileSync(A, gzipSync(bin, { level: 9 })); fs.writeFileSync(B, js); console.log('triangoli veri', tri0, '-> tenuti', I.length / 3, 'vertici', V.length / 4, 'peso', bin.length + js.length); void Mappa3D;
 process.exit(0);

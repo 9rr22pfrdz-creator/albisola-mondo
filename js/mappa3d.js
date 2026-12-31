@@ -6,6 +6,7 @@
 // avvicinano all'occhio solo nella profondità, così il terreno non le mangia. Colori già da schermo (sRGB): niente luci, niente nebbia, niente toni.
 // I programmi sono RawShaderMaterial: uno solo per materiale, sulla tela del gioco come nella telina della minimappa; nascono tutti in prepara().
 import * as THREE from 'three';
+import { scomprimi } from './comprimi.js?v=gt89';
 
 const Q = 0.2, QY = 0.02, Y0 = 20;                    // passo delle coordinate compatte (m) e delle quote; quota 0 = 20 m sotto il mare
 const KT = 0.62;                                      // rilievo: le colline al 62% del vero, sennò inclinando coprono le valli
@@ -200,7 +201,7 @@ export class Mappa3D {
   scarica() {
     this.attese = new Set();
     const prendi = async (f, leggi) => { for (let n = 0; ; n++) try { const r = await fetch(`data/${f}?v=${this.V}`); if (!r.ok) throw new Error(r.status); return await leggi(r); } catch (e) { if (!n) console.warn('mappa 3D', f, e && e.message); await new Promise((ok) => { this.attese.add(ok); setTimeout(ok, [2, 5, 15, 30][Math.min(n, 3)] * 1000); }); } };
-    Promise.all([prendi('mappa3d.json', (r) => r.json()), ...'abc'.split('').map((k) => prendi(`mappa3d_${k}.webp`, (r) => this.trama(k, r))), prendi('mappa3d_luoghi.json', (r) => r.json()), prendi('mappa3d_luoghi.bin', (r) => r.arrayBuffer())]).then((d) => { this.dati = d; this.pronti(); });
+    Promise.all([prendi('mappa3d.json', (r) => r.json()), ...'abc'.split('').map((k) => prendi(`mappa3d_${k}.webp`, (r) => this.trama(k, r))), prendi('mappa3d_luoghi.json', (r) => r.json()), prendi('mappa3d_luoghi.bin', (r) => r.arrayBuffer().then(scomprimi))]).then((d) => { this.dati = d; this.pronti(); });
   }
   riprova() { if (this.attese) { for (const f of this.attese) f(); this.attese.clear(); } }
   * finisci() {

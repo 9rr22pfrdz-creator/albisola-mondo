@@ -4,6 +4,7 @@
 // ossa nuove. Spazio delle ossa: quello del gruppo dell'eroe (guarda verso +z); a riposo, braccia lungo il corpo, rotazioni tutte a zero.
 import * as THREE from 'three';
 import { Andatura } from './andatura.js?v=gt89';
+import { scomprimi } from './comprimi.js?v=gt89';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI2 = Math.PI * 2, sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const PERSONA = { on: true, ready: false, D: null };
@@ -13,7 +14,7 @@ export function whenReady(f) { if (PERSONA.ready) f(); else waits.push(f); }
 // scarica corpo, mosse e trame una volta sola
 export function loadPersona(v = '') {
   if (loading) return loading;
-  const bin = (u) => fetch(u + v).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer(); });
+  const bin = (u) => fetch(u + v).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer(); }).then(scomprimi);
   const img = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(u)); i.src = u + v; });
   const head = (b) => { const n = new DataView(b).getUint32(4, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), 8 + n]; };
   loading = Promise.all([bin('data/persona.bin'), bin('data/mosse.bin'), img('data/persona.webp'), img('data/volto.webp'), img('data/peli.webp')]).then(([pb, mb, atlas, face, hairs]) => {

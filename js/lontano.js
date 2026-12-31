@@ -12,6 +12,7 @@ import { soloScheda } from './leggera.js?v=gt89';
 import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt89';
 import { chiomaDi, SPECIE } from './alberi.js?v=gt89';
 import { seme } from './facciate.js?v=gt89';
+import { scomprimi } from './comprimi.js?v=gt89';
 
 const SFUMA = 450, PX = 10, PZ = 9, AP = 5;   // ms di passaggio; riquadri per pezzo (terreno e palazzi, alberi)
 const crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();
@@ -24,7 +25,7 @@ float retino(vec2 p) { vec2 q = floor(mod(p, 4.0)), a = floor(q * 0.5), b = q - 
 // legge data/lontano.bin: { step, nx, nz, h, b (palazzi, per chi vola: js/quota.js), S (sezioni) }
 export async function leggiLontano(url) {
   const r = await fetch(url); if (!r.ok) throw new Error('lontano.bin ' + r.status);
-  const buf = await r.arrayBuffer(), n = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), S = {};
+  const buf = await scomprimi(await r.arrayBuffer()), n = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), S = {};
   for (const k in H.sez) { const [t, off, cnt] = H.sez[k]; S[k] = new TIPI[t](buf, 4 + n + off, cnt); }
   const F = { step: H.step, nx: H.nx, nz: H.nz, S, H, h: S.h }; let b = null;
   Object.defineProperty(F, 'b', { get: () => b || (b = [...palazzi(F)].map((p) => [p.r, p.y0, p.y1 + (p.fl & 1 ? 0.7 : 0.8), p.c, p.rc, p.i, p.j])) });
@@ -228,7 +229,7 @@ export class Lontano {
   }
   async alberi() {
     if (this._al) return; this._al = true; const W = this.w; let buf;
-    try { const r = await fetch(`data/alberi.bin?v=${this.V}`); if (!r.ok) throw new Error(r.status); buf = await r.arrayBuffer(); } catch (e) { this._al = false; console.warn('alberi lontani', e && e.message); return; }
+    try { const r = await fetch(`data/alberi.bin?v=${this.V}`); if (!r.ok) throw new Error(r.status); buf = await scomprimi(await r.arrayBuffer()); } catch (e) { this._al = false; console.warn('alberi lontani', e && e.message); return; }
     const v2 = new DataView(buf).getUint32(0, true) > 1, nt = new DataView(buf).getUint32(4, true), num = new Uint16Array(buf, 8, nt), o = 8 + nt * 2, n = (buf.byteLength - o) / 3, X = new Uint8Array(buf, o, n), Z = new Uint8Array(buf, o + n, n), K = new Uint8Array(buf, o + 2 * n, n);
     const { forma, tinta, tronco } = this.chiome();
     const uSole = { value: new THREE.Vector3() }, uCielo = { value: new THREE.Vector3() }, uTerra = { value: new THREE.Vector3() }, uDir = { value: DN.dir }; this.uA = { uSole, uCielo, uTerra };
