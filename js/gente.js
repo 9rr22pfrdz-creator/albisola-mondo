@@ -6,8 +6,8 @@
 // fotogramma, chi è lontano ogni 2-4 fotogrammi, chi è fuori campo mai. Le pose speciali (mani in alto, volante, sella, ginocchio…) le
 // decide ancora il burattino a blocchi (js/foot.js) e qui si riportano sulle ossa. Se i file non arrivano resta la gente a blocchi.
 import * as THREE from 'three';
-import { PERSONA, loadPersona } from './persona.js?v=gt90';
-import { scomprimi } from './comprimi.js?v=gt90';
+import { PERSONA, loadPersona } from './persona.js?v=gt91';
+import { scomprimi } from './comprimi.js?v=gt91';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, PI2 = Math.PI * 2;
 const F32 = Float32Array, NB = 28, ROW = (NB + 2) * 3;   // ossa, radice (riga 28), oggetto in mano (riga 29): tre pixel ciascuna
