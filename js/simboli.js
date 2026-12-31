@@ -1,7 +1,7 @@
 // Simboli delle mappe (gt73): che cos'è ogni posto e il suo quadratino, uguali sulla mappa grande (js/mappone.js), sulla minimappa e nella
 // miniatura del menu di pausa (js/main.js). I segni sono quelli di js/icone.js.
-import { tracciati } from './icone.js?v=gt97';
-import { KINDN } from './menus.js?v=gt97';
+import { tracciati } from './icone.js?v=gt98';
+import { KINDN } from './menus.js?v=gt98';
 
 // che cos'è ogni punto: [categoria, tipo nel menu, segno, precedenza (0 la più alta: resta sempre), da che ingrandimento si vede]
 const FISSI = {

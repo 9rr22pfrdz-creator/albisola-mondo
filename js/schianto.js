@@ -1,7 +1,7 @@
 // Incidenti (palestra; PALESTRA.md): chi viene sbalzato da una moto, chi viene investito, la moto che cade, i veicoli come sagome solide.
 // Usa js/fisica.js (corpi rigidi) e js/anatomia.js (il corpo umano). Solo numeri: chi disegna legge posizione e rotazione dai corpi.
-import { Fisica, corpo, scatola, profilo, qasse, ruota } from './fisica.js?v=gt97';
-import { Abbandono } from './anatomia.js?v=gt97';
+import { Fisica, corpo, scatola, profilo, qasse, ruota } from './fisica.js?v=gt98';
+import { Abbandono } from './anatomia.js?v=gt98';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), hyp = Math.hypot;
 export const SCHIANTO = {
   alza: 1.2, alzaV: 0.13, alzaMax: 5,   // quanto il pilota si alza dalla sella: m/s fissi, per ogni m/s perso dalla moto, al massimo (la ruota dietro si solleva e lo lancia)

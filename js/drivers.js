@@ -5,11 +5,11 @@
 // Colpito a morte si accascia, l'auto scarta un poco, rallenta e resta ferma con lui dentro: lo tira giù chi la prende (js/board.js) o
 // l'ambulanza (js/rescue.js). p.held di chi è qui: { q, c, cab: true, still: l'auto col morto si è fermata }.
 import * as THREE from 'three';
-import { VEHICLES, aperta } from './vehicles.js?v=gt97';
-import { HERO_P, seatFit, wheelAt, levaAt } from './cabin.js?v=gt97';
-import { seatOf, seatedPose, roofOver } from './occupants.js?v=gt97';
-import { placeScale } from './gente.js?v=gt97';
-import { autoDi } from './auto.js?v=gt97';
+import { VEHICLES, aperta } from './vehicles.js?v=gt98';
+import { HERO_P, seatFit, wheelAt, levaAt } from './cabin.js?v=gt98';
+import { seatOf, seatedPose, roofOver } from './occupants.js?v=gt98';
+import { placeScale } from './gente.js?v=gt98';
+import { autoDi } from './auto.js?v=gt98';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const NEAR = 37, FAR = 41, VIEW = 34;   // si siede, sparisce; fin dove lo si può mirare (dove il vetro lascia ancora vedere)

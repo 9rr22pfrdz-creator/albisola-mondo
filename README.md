@@ -237,6 +237,8 @@ Savona, Albisola Superiore, Albissola Marina e Celle Ligure da guidare nel brows
 - Personaggio: corpo, vestiti e capelli dalle risorse di [MakeHuman](http://www.makehumancommunity.org/) (CC0), rielaborati con Blender; mosse dalla [Universal Animation Library](https://quaternius.com/) 1 e 2 di Quaternius (CC0).
 - Motore grafico: three.js (MIT). Il mondo è diviso in riquadri da 200 m caricati attorno all'auto, i più vicini per primi; un riquadro che non arriva (rete lenta, interrotta o una richiesta rimasta appesa) viene richiesto di nuovo con attese crescenti, invece di restare a bassa definizione, e quelli lasciati indietro mentre si guida smettono di caricarsi per lasciare il posto a quelli davanti. Oltre il raggio di caricamento ci sono la mappa lontana e i volumi semplici degli edifici, che hanno anche loro le finestre: di giorno vetri scuri, di notte in parte accese.
 
+**gt98**: la luce dei fari ha un pavimento (`js/fari.js`, `profilo`): ogni fascio segue la strada su cui viaggia l'auto e non illumina quello che sta sotto un cavalcavia, un viadotto o dietro un dosso; le facce girate dall'altra parte restano buie. Fari accesi visti da davanti (`js/fanali.js`): posizione, anabbagliante e abbagliante sono tre luci diverse, con un alone che dipende da dove si guarda e che da lontano si legge meglio; di notte, coi fari spenti, restano le luci di posizione. Notte meno seppia (ambra dei lampioni e tinta più neutre) e più nitida da vicino: il bagliore prende solo le luci vere, non più targhe, strisce e muri chiari (`js/bagliori.js`). Lezione: un fascio senza limite in basso attraversa i ponti, perché i muri si cercano in pianta e un ponte non è un muro.
+
 Progetto personale, non commerciale.
 
 ## Rigenerare i dati

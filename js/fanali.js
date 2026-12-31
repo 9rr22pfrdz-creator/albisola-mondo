@@ -5,7 +5,7 @@
 // Un quadrato per faro, girato verso chi guarda, tutti in un disegno solo; quelli girati dall'altra parte non costano nemmeno un punto. Da lontano restano larghi
 // qualche pixel: una fila d'auto di notte si legge dai fari. I muri li coprono
 import * as THREE from 'three';
-import { ARIA, ARIA_VELO } from './aria.js?v=gt97';
+import { ARIA, ARIA_VELO } from './aria.js?v=gt98';
 const TANTI = 160, _v = new THREE.Vector3(), FORME = new WeakMap();
 
 // dove sono i fari di un modello già in scena (una geometria o un gruppo): [x (0 = uno solo in mezzo), y, z]. Le lenti dei proiettori (2.1-2.4) contano più delle
@@ -33,7 +33,7 @@ export class Fanali {
       vertexShader: `uniform vec4 uAria[ 6 ];${ARIA_VELO}attribute vec4 faro, verso; varying vec2 vU; varying vec2 vF;   // faro: centro, quanto è acceso; verso: dove guarda, abbagliante 0…1
         void main() { vec3 w = cameraPosition - faro.xyz; float d = max(length(w), 0.01), c = max(dot(w / d, verso.xyz), 0.0), su = w.y / d;
           float bassa = 0.55 * smoothstep(0.02, 0.6, c) + 0.55 * pow(c, 10.0) * (1.0 - 0.5 * smoothstep(0.05, 0.25, su)), alta = 0.9 * smoothstep(0.02, 0.6, c) + 1.7 * pow(c, 8.0) + 1.8 * pow(c, 50.0);
-          float A = mix(bassa, alta, verso.w) * faro.w * sqrt(ariaPassa(-w, d)); vU = position.xy; float r = max(0.45 + 0.38 * A, d * (0.014 + 0.018 * A));   // larghezza dell'alone: almeno qualche pixel
+          float A = mix(bassa, alta, verso.w) * faro.w * sqrt(ariaPassa(-w, d)) * (1.0 + 0.7 * smoothstep(18.0, 60.0, d)); vU = position.xy; float r = max(0.45 + 0.38 * A, d * (0.014 + 0.018 * A));   // larghezza dell'alone: almeno qualche pixel
           vF = vec2(A, 0.095 / r * max(1.0, d * 0.035)); vec4 mv = viewMatrix * vec4(faro.xyz, 1.0); mv.xy += position.xy * r; mv.xyz *= 1.0 - min(0.3, 0.5 / d);
           gl_Position = A > 0.02 && d < 420.0 && d > 0.8 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: `varying vec2 vU; varying vec2 vF;   // forza, raggio del nucleo
