@@ -2,10 +2,10 @@
 // (o della luna), cielo, nebbia, luce diffusa, e i valori condivisi con cui il resto del mondo accende di sera
 // finestre, vetrine, insegne, lampioni e fari. Nessun caso particolare: chi vuole "accendersi" usa glow() o DN.u.
 import * as THREE from 'three';
-import { ARIA, TONO, STATO, ARIA_VELO } from './aria.js?v=gt96';   // (gt91) per primo: cambia i pezzi di shader di three.js
-import { conSpigoli } from './spigoli.js?v=gt96';
-import { luceCitta, tintaDi, LUCE } from './luce.js?v=gt96';
-import { fariUpdate, MONUMENTI } from './fari.js?v=gt96';
+import { ARIA, TONO, STATO, ARIA_VELO } from './aria.js?v=gt97';   // (gt91) per primo: cambia i pezzi di shader di three.js
+import { conSpigoli } from './spigoli.js?v=gt97';
+import { luceCitta, tintaDi, LUCE } from './luce.js?v=gt97';
+import { fariUpdate, MONUMENTI } from './fari.js?v=gt97';
 
 const C = (h) => new THREE.Color(h);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

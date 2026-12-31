@@ -1,7 +1,7 @@
 // Corpi sopra i tetti dei palazzi rilevati (gt85): attici arretrati, torrette delle scale, un piano in più su metà casa, pergolati, verande di vetro.
 // Vengono dalle schede (tools/muri.py, "sopra"): b.fa.S = [[x, z × 4 (fronte prima, poi dietro), quota della gronda, tetto, tinta, tinta della gronda, aperture sul fronte]].
-import { asse } from './luoghi_centro.js?v=gt96';
-import { TR } from './trame.js?v=gt96';
+import { asse } from './luoghi_centro.js?v=gt97';
+import { TR } from './trame.js?v=gt97';
 export function sopra(b, S) {
   for (const [r, y, tipo, c, cg, ap] of b.fa.S) {
     const cx = (r[0] + r[2] + r[4] + r[6]) / 4, cz = (r[1] + r[3] + r[5] + r[7]) / 4, m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], F = asse(S, [r[0], r[1]], [r[2], r[3]], [2 * m[0] - cx, 2 * m[1] - cz]), L = F.L, D = Math.hypot(r[6] - r[0], r[7] - r[1]), M = S.lin(c), G = S.lin(cg), y0 = b.y1 - 0.4, P = F.P, V = S.lin(0x2b333a);

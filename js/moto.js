@@ -9,9 +9,9 @@
 //   tempo coi passi, lo scatto di data/mosse.bin. Il bacino sta sopra ai piedi: il peso va sulla gamba che lo porta, mai oltre la caviglia.
 // Armi puntate, guardia, colpi, nuoto, aria e atterraggi restano quelli di js/andatura.js. Con MOTO.nuovo = false torna tutto com'era.
 import * as V from './andatura.js?v=base';
-import { PERSONA } from './persona.js?v=gt96';
-import { scomprimi } from './comprimi.js?v=gt96';
-import { SALTO } from './salto.js?v=gt96';
+import { PERSONA } from './persona.js?v=gt97';
+import { scomprimi } from './comprimi.js?v=gt97';
+import { SALTO } from './salto.js?v=gt97';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, PI = Math.PI, PI2 = PI * 2, wrap = (a) => a - PI2 * Math.round(a / PI2), lerp = (a, b, t) => a + (b - a) * t, fraz = (x) => x - Math.floor(x), wrapU = (x) => x - Math.round(x);
 export const CARICA = V.CARICA, stima = V.stima;
 // peso: secondi di solo spostamento del peso prima del passo; spinta, frena, curva: m/s²; giro: prontezza con cui si volta il corpo;

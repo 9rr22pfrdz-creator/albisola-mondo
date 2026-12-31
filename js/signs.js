@@ -5,8 +5,8 @@
 // nome solo fra altri negozi. La merce in vetrina dipende dal mestiere (CELLE).
 // Tutto è disegnato in codice: nessun logo, solo testo e simboli generici (croce verde, T).
 import * as THREE from 'three';
-import { solida } from './solida.js?v=gt96';
-import { glow } from './daynight.js?v=gt96';
+import { solida } from './solida.js?v=gt97';
+import { glow } from './daynight.js?v=gt97';
 
 // ---------------------------------------------------------------- caratteri (liberi, in fonts/)
 export const SIGN_FONTS = [

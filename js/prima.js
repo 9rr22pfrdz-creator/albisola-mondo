@@ -7,9 +7,9 @@
 //    dietro»: la vista si stringe sullo specchio e l'immagine vera compare in dissolvenza. Chi non ha specchi (barche, velivoli, bici) si volta.
 // L'interno dei veicoli è in js/abitacolo.js, le mani in js/drivers.js.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt96';
-import { VETRO_MIO } from './models.js?v=gt96';
-import { Abitacolo, SPECCHI, NOTTE } from './abitacolo.js?v=gt96';
+import { VEHICLES } from './vehicles.js?v=gt97';
+import { VETRO_MIO } from './models.js?v=gt97';
+import { Abitacolo, SPECCHI, NOTTE } from './abitacolo.js?v=gt97';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, giro = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const V3 = THREE.Vector3, F = new V3(), U = new V3(), L = new V3(), T = new V3(), E = new V3(), Y = new V3(0, 1, 0), M4 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QF = new THREE.Quaternion();
