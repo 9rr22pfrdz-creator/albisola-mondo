@@ -32,7 +32,7 @@ class Forma {
 export class Sosta {
   constructor(scene, tiles) {
     this.scene = scene; this.tiles = tiles; this.F = new Map(); this.vecchia = true; this.tutte = false; this.giro = -1; this.n = 0; this.q = new THREE.Vector3(1e9, 0, 0); this.dq = new THREE.Quaternion(); this.e = new Float64Array(16);
-    scene.onBeforeRender = (r, s, cam, tela) => this.guarda(cam, !tela); scene.onAfterRender = () => { if (this.tutte) { this.giro = -1; this.conta(false); } };   // un disegno dentro un altro (specchi) lascia i conti come li ha trovati
+    scene.onBeforeRender = (r, s, cam, tela) => this.guarda(cam, !tela); scene.onAfterRender = () => { if (this.tutte) { this.giro = -1; this.conta(false); this.contaVicine(false); } };   // un disegno dentro un altro (specchi) lascia i conti come li ha trovati
   }
   forma(v, media = false) { const k = media ? 'm' + v : loKey(v); let f = this.F.get(k); if (!f) this.F.set(k, f = new Forma(this, v, media)); return f; }
   conta(tutte) { const V = !tutte && this.vista && this.vista.on ? this.vista : null, g = V ? V.giro : -1; if (V && g === this.giro) return; this.giro = g; this.tutte = tutte; for (const f of this.F.values()) if (f.m) { const n = tutte ? f.L.length : V ? this.quante(f, f.nv, V) : f.nv; f.m.count = n; f.m.visible = n > 0; } }
@@ -42,6 +42,26 @@ export class Sosta {
     let i = 0, j = n - 1, a = n, b = -1; for (;;) { while (i <= j && vede(L[i])) i++; while (i < j && !vede(L[j])) j--; if (i >= j) break; const c = L[i]; L[i] = L[j]; L[j] = c; if (i < a) a = i; if (j > b) b = j; i++; j--; }
     if (b >= 0) f.riga(a, b + 1); return i;
   }
+  // (gt95) le vicine, col modello pieno, stanno nei riquadri (js/world.js, carLod): si disegnavano tutte quelle attorno, anche alle spalle. Quelle in vista passano
+  // in testa e si disegnano solo loro; le ombre e i vetri contano sempre tutte. S.hi: per veicolo le sue mesh, con .auto la lista di chi sta in ogni posto
+  vicine(P) {
+    const q = this.q; for (const t of this.tiles.values()) if (t.carNear && t.cars) for (const S of t.cars) for (const [v, M] of S.hi) {
+      const L = M.auto, n = L ? L.length : 0; if (!n) continue; const r = VEHICLES[v].L / 2 + 1.2; let i = 0, j = n - 1, b = -1;
+      const vede = (c) => { if (c._b.dead) return true; const x = c[0], y = c._y + 0.7, z = c[1], m = r + PASSO + 1.5 * GIRO * Math.hypot(x - q.x, y - q.y, z - q.z); for (let k = 0; k < 6; k++) { const N = P[k].normal; if (N.x * x + N.y * y + N.z * z + P[k].constant < -m) return false; } return true; };
+      for (;;) { while (i <= j && vede(L[i])) i++; while (i < j && !vede(L[j])) j--; if (i >= j) break; this.scambia(M, i, j); b = j; i++; j--; }
+      M.nv = i; if (b >= 0) for (const m of M) { m.riordini = (m.riordini || 0) + 1; for (const e of [m.instanceMatrix, m.instanceColor]) if (e) e.needsUpdate = true; }
+    }
+  }
+  scambia(M, i, j) {
+    const L = M.auto, c = L[i], d = L[j]; L[i] = d; L[j] = c; for (const p of c._b.parts) p[1] = j; for (const p of d._b.parts) p[1] = i;
+    for (const m of M) for (const e of [m.instanceMatrix, m.instanceColor]) if (e) { const A = e.array, k = e.itemSize; for (let u = 0, x = i * k, y = j * k; u < k; u++, x++, y++) { const s = A[x]; A[x] = A[y]; A[y] = s; } }
+  }
+  contaVicine(tutte) {
+    for (const t of this.tiles.values()) if (t.carNear && t.cars) for (const S of t.cars) for (const M of S.hi.values()) {
+      const L = M.auto, n = L ? L.length : 0; if (!n) continue; let k = tutte || M.nv === undefined || !M.ombra ? n : M.nv; for (let i = k; i < n; i++) if (L[i]._b.dead) { k = n; break; }   // abbattuta mentre non si vedeva: fino al prossimo conto si disegnano tutte
+      for (const m of M) { m.count = k; m.visible = k > 0; }
+    }
+  }
   // schermo: è la camera del gioco, che vede solo il suo; le altre vedono tutto
   guarda(cam, schermo) {
     if (this.vecchia) this.elenco();
@@ -49,7 +69,7 @@ export class Sosta {
       const e = cam.projectionMatrix.elements; _p.setFromMatrixPosition(cam.matrixWorld); cam.getWorldQuaternion(_d); let k = _p.distanceTo(this.q) > PASSO || _d.angleTo(this.dq) > GIRO; for (let i = 0; i < 16 && !k; i++) k = Math.abs(e[i] - this.e[i]) > (i === 0 || i === 5 ? 0.015 * e[i] : 0);   // andando più forte il campo si allarga di un niente a ogni fotogramma: fino all'1,5% basta il margine
       if (k) { this.q.copy(_p); this.dq.copy(_d); this.e.set(e); this.scegli(cam); }
     } else if (this.q.x === 1e9) for (const f of this.F.values()) f.scrivi();
-    this.conta(!schermo);
+    this.conta(!schermo); this.contaVicine(!schermo);
   }
   // chi c'è: i posti di prima restano dove sono, chi se n'è andato lascia il suo all'ultimo
   elenco() {
@@ -65,6 +85,7 @@ export class Sosta {
       const vede = (c) => { if (alto && c._t.finiOff) return false; if (c._volata) return true; const x = c[0], y = c._y + 0.7, z = c[1], m = r + 0.7 + PASSO + 1.5 * GIRO * Math.hypot(x - q.x, y - q.y, z - q.z); for (let i = 0; i < 6; i++) { const n = P[i].normal; if (n.x * x + n.y * y + n.z * z + P[i].constant < -m) return false; } return true; };
       let i = 0, j = L.length - 1; for (;;) { while (i <= j && vede(L[i])) i++; while (i < j && !vede(L[j])) j--; if (i >= j) break; const c = L[i]; L[i++] = L[j]; L[j--] = c; } f.nv = i; f.scrivi();
     }
+    this.vicine(P);
   }
   // sono arrivate le forme disegnate: geometrie nuove, e forse altri raggruppamenti
   rifai() { for (const f of this.F.values()) f.via(); this.F.clear(); for (const t of this.tiles.values()) for (const S of t.cars || []) this.del(S); this.vecchia = true; }

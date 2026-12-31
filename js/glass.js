@@ -43,12 +43,12 @@ export class Glass {
     const t = ++this.t, on = this.on, B = this.mesh;
     // in sosta: una lista di posti per ogni mesh di istanze; si riscrivono solo se la mesh è cambiata (riordino o auto abbattuta)
     for (const T of world.tiles.values()) if (T.cars) for (const S of T.cars) if (S.hi.size) for (const i of S.hi.keys()) {
-      const m = S.hi.get(i)[0]; if (!m.visible || !m.count) continue;
+      const m = S.hi.get(i)[0]; const nT = S.hi.get(i).auto ? S.hi.get(i).auto.length : 0; if (!nT) continue;   // (gt95) tutte, anche quelle che adesso non si disegnano (js/sosta.js)
       const gid = this.geoId(i); if (gid < 0) continue;
       let e = on.get(m); if (!e) on.set(m, e = { ids: [], v: -1, t });
-      e.t = t; const v = m.instanceMatrix.version; if (e.v === v && e.ids.length === m.count) continue; e.v = v;
-      while (e.ids.length < m.count) e.ids.push(this.take(gid)); while (e.ids.length > m.count) this.drop(e.ids.pop());
-      for (let k = 0; k < m.count; k++) if (e.ids[k] >= 0) { m.getMatrixAt(k, this._m); B.setMatrixAt(e.ids[k], this._m); }
+      e.t = t; const v = m.instanceMatrix.version - (m.riordini || 0); if (e.v === v && e.ids.length === nT) continue; e.v = v;
+      while (e.ids.length < nT) e.ids.push(this.take(gid)); while (e.ids.length > nT) this.drop(e.ids.pop());
+      for (let k = 0; k < nT; k++) if (e.ids[k] >= 0) { m.getMatrixAt(k, this._m); B.setMatrixAt(e.ids[k], this._m); }
     }
     for (const c of traffic.cars) {
       if (c.two || c.own || c.dead) continue;

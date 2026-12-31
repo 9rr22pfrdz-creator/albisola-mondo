@@ -903,12 +903,12 @@ export class World {
           if (set[0].geometry.index !== vehLo(c._v)[0].geo.index) { const m = set.ombra = ombraDi(set[0], vehLo(c._v)[0].geo); for (const q of set) q.castShadow = false; S.group.add(m); }
           S.hi.set(c._v, set);
         }
-        const slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
+        const slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1); if (!slot) { set.auto = []; set.nv = undefined; } set.auto.push(c);
         let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(-c._p, c[2], -c._r, 'YXZ'); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
         for (const m of set) { m.setMatrixAt(slot, mm); tintaIstanza(col, c[3], VEHICLES[c._v]); m.setColorAt(slot, col); }
         c._b.parts = set.map((m) => [m, slot]);
       }
-      const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } if (L.ombra) { L.ombra.count = n; L.ombra.visible = n > 0; } };
+      const fin = (L, n) => { if (!n) L.auto = null; for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } if (L.ombra) { L.ombra.count = n; L.ombra.visible = n > 0; } };
       for (const [v, L] of S.hi) fin(L, nh.get(v) || 0);
     }
     this.sosta.vecchia = true;
