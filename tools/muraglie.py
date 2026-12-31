@@ -8,7 +8,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 import terreno as T, vie_quote as Q; from fantasmi_osm import orecchie
-I = T.I; PRIMA = os.path.join(T.ROOT, 'tools', 'rilievo', 'muraglie_prima.json'); f_ = T.f_; rette = Q.rette; FASCIA, MIN = Q.FASCIA, Q.MIN
+I = T.I; PRIMA = os.path.join(T.ROOT, 'tools', 'rilievo', 'muraglie_prima.json'); f_ = T.f_; rette = Q.rette; BOCCHE = [(-23.1, 361.35, 1.9)]; FASCIA, MIN = Q.FASCIA, Q.MIN
 def main():
     pr = json.load(open(PRIMA)) if os.path.exists(PRIMA) else {}; D = {}
     for k, v in pr.items():
@@ -239,11 +239,14 @@ def riquadro(t, K0, M, F, V, C, S, A=None, storte=()):
             o.append(p[-1])
             if math.dist(o[0][:2], o[-1][:2]) < .1 and len(o) < 3: continue
             G = []
+            for bx, bz, r in BOCCHE:   # la faccia si apre dove esce un sottopasso: il muro li' lo disegna js/luoghi_*.js
+                if LineString([v[:2] for v in o]).distance(Point(bx, bz)) < r: o = [v for a, b in zip(o, o[1:]) for v in [[round(a[i] + (b[i] - a[i]) * e / 8, 3) for i in range(4)] for e in range(8)]] + [o[-1]]
             for a, b in zip(o, o[1:]):   # materiale e cima dal recinto che c'era
                 m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); c = [C[i] for i in TC.query(m, predicate='dwithin', distance=1.6)] if C else []; ty = {v[1] for v in c}
                 st = 'cemento' if 14 in ty else 'pietra'; cima = ('ferro', 1.0) if ty & {1, 3} else ('cordolo', max(v[2] for v in c if v[1] == 0)) if 0 in ty and k >= 0 and M[k].su else ('', 0)
                 if (k < 0 or basso) and max(a[2] - a[3], b[2] - b[3]) < .6: st, cima = 'nudo', ('', 0)   # gradino basso accanto all'asfalto: solo il fianco
+                if any(m.distance(Point(bx, bz)) < r for bx, bz, r in BOCCHE): G.append([None, None, []]); continue
                 if G and G[-1][:2] == [st, cima]: G[-1][2].append(b)
                 else: G.append([st, cima, [a, b]])
-            for st, (su_, hs), q in G: tz['m'].append([st, su_, round(hs, 2), [v for a in q for v in a]]); S['facce'] += len(q) - 1
+            for st, (su_, hs), q in (g for g in G if g[0]): tz['m'].append([st, su_, round(hs, 2), [v for a in q for v in a]]); S['facce'] += len(q) - 1
 if __name__ == '__main__': main()

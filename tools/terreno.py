@@ -22,7 +22,7 @@ FERMI = [(-140, 890, 130, 'piazzale Marinetti, tools/salti.py')] + [(x, z, 15, '
 # muri della carta la cui quota e' la testa di un muro di cinta o di una scala, non il terreno di sopra: (x, z, raggio, perche')
 FALSI = [(269, 820, 4, "cinta fra via Balbi e il cortile: le quote al suolo li' attorno sono 3-4,5 m"), (294, 809, 4, 'scala della casa sul giardino')]
 # dove il muro si interrompe, il resto del tratto si fa: (x, z, raggio, perche')
-VARCHI = [(-46.75, 254.45, 7, 'imbocco nord del sottopasso pedonale'), (-23.1, 361.35, 7, 'imbocco sud'), (-1421, 1036, 16, 'via Nomaxio: la via del gioco sta 3 m a ponente di quella vera e il muro finirebbe in mezzo')]
+VARCHI = [(-46.75, 254.45, 7, 'imbocco nord del sottopasso pedonale'), (-1421, 1036, 16, 'via Nomaxio: la via del gioco sta 3 m a ponente di quella vera e il muro finirebbe in mezzo')]
 FINTI = {460690728, '144256767x35'}   # impalcati bassi sopra via dei Siri che non esistono
 f_ = lambda i, j: os.path.join(ROOT, 'data', 't', f'{i}_{j}.json')
 def autostrada(Z):

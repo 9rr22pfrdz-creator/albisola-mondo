@@ -2,10 +2,10 @@
 // Dante, chiesa con la cupola verde, supermercato, cabina, sottopasso, lungomare, via Colombo. Piante e posti dal rilievo, misure e
 // colori guardando dal vero; pannelli, ceramiche, statue e scritte sono originali e generici. Mattoni, pietre, coppi e vetri: js/trame.js.
 // s = metri lungo il muro (da sinistra per chi lo guarda, dove si può), t = verso fuori, y = quota.
-import { lunaPark, VUOTI_LUNA } from './giostre.js?v=gt87';
+import { lunaPark, VUOTI_LUNA } from './giostre.js?v=gt88';
 import * as THREE from 'three';
-import { asse } from './luoghi_centro.js?v=gt87';
-import { TR } from './trame.js?v=gt87';
+import { asse } from './luoghi_centro.js?v=gt88';
+import { TR } from './trame.js?v=gt88';
 
 const PI = Math.PI, sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const caso = (a, b = 0, c = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
@@ -497,7 +497,7 @@ function sostegno(S, p, y1, fuori, arch = 1) {
 // tracciati dei muri (punti, da che parte si guarda): il terreno, che nei dati sale a scarpata, si ferma dietro la pietra. (gt87) Il fronte verso il paese sta dove lo
 // mette la carta regionale, 14 m più a sud di prima: la strada passa sotto una copertura sola, binari e piazzale della stazione insieme
 const SOT = { E: [[[-162.7, 314.4], [-149.45, 349.4]], [-170, 330]], W: [[[-169.8, 354.6], [-184.1, 319]], [-168, 330]], s1: [[[-149.45, 349.4], [-148.1, 348.9], [-141.6, 347], [-127.1, 342.9], [-124.8, 342.2]], [-130, 380]], s3: [[[-124.8, 342.2], [-125.4, 333.7]], [-100, 338]], s4: [[[-125.4, 333.7], [-120.8, 333], [-116, 330.6], [-98, 328.2]], [-130, 380]], s2: [[[-169.8, 354.6], [-184, 357.8], [-207.2, 363.1]], [-185, 390]], n1: [[[-165.7, 306.8], [-162.7, 314.4]], [-172, 308]], n2: [[[-184.1, 319], [-195, 321.6]], [-185, 300]],
-  p: [[[1.5, 355.4], [-19, 360.4], [-38, 364.8], [-48.4, 370.8]], [-15, 390]],
+  p: [[[16.4, 349.9], [7.8, 353.5], [1.5, 355.4], [-19, 360.4], [-38, 364.8], [-48.4, 370.8]], [-15, 390]],
   o: [[[-207.2, 363.1], [-208.4, 354.2], [-213, 353.6], [-216.5, 355.8], [-226, 356.2], [-231.5, 358.8], [-241, 359.4]], [-215, 390]] };
 function spianaSotto(d) {
   const h0 = d.h.slice(), al = (x, z) => h0[Math.max(0, Math.min(80, Math.round((z - d.oz) / 2.5))) * 81 + Math.max(0, Math.min(80, Math.round((x - d.ox) / 2.5)))];
@@ -535,8 +535,8 @@ function sottopasso(S) {
 }
 // (gt87) muro di sostegno di via Papa Sisto Quarto fin dove comincia quello ad archetti (carta regionale), aperto dove esce il sottopasso pedonale (js/luoghi_nord.js)
 function muroSisto(S) {
-  const [q, f] = SOT.p, l = S.lin, P = l(0xb3a184), K = l(0xc9c0ae), T = l(0x8f8a78), CI = [8.75, 9.35, 9.6, 9.6], B = [-23.1, 361.35], M = 2.45; for (let i = 0; i + 1 < q.length; i++) {
-    const F = asse(S, q[i], q[i + 1], f), L = F.L, Y = (s) => CI[i] + (CI[i + 1] - CI[i]) * s / L, c = (B[0] - q[i][0]) * F.u[0] + (B[1] - q[i][1]) * F.u[1], buco = i === 1, V = (s, t, y) => F.P(s, t, y);
+  const [q, f] = SOT.p, l = S.lin, P = l(0xb3a184), K = l(0xc9c0ae), T = l(0x8f8a78), CI = [12.35, 12.35, 12.3, 12.1, 11.85, 11.75], B = [-23.1, 361.35], M = 2.45; for (let i = 0; i + 1 < q.length; i++) {
+    const F = asse(S, q[i], q[i + 1], f), L = F.L, Y = (s) => CI[i] + (CI[i + 1] - CI[i]) * s / L, c = (B[0] - q[i][0]) * F.u[0] + (B[1] - q[i][1]) * F.u[1], buco = i === 3, V = (s, t, y) => F.P(s, t, y);
     for (const [a, b] of buco ? [[0, c - M], [c + M, L]] : [[0, L]]) { const n = Math.ceil((b - a) / 5); for (let k = 0; k < n; k++) { const s = a + (b - a) * k / n, e = a + (b - a) * (k + 1) / n, g = Math.min(terra(S, F, s, 0.6), terra(S, F, e, 0.6)) - 0.7; S.trama(TR.incerta); S.quad(V(s, 0, g), V(e, 0, g), V(e, 0, Y(e)), V(s, 0, Y(s)), P); S.trama(TR.cemento); S.quad(V(s, 0.08, Y(s) - 0.02), V(e, 0.08, Y(e) - 0.02), V(e, 0.08, Y(e) + 0.14), V(s, 0.08, Y(s) + 0.14), K); S.quad(V(s, 0.08, Y(s) + 0.14), V(e, 0.08, Y(e) + 0.14), V(e, -0.42, Y(e) + 0.14), V(s, -0.42, Y(s) + 0.14), K); S.quad(V(s, -0.42, Y(s) - 0.6), V(e, -0.42, Y(e) - 0.6), V(e, -0.42, Y(e) + 0.14), V(s, -0.42, Y(s) + 0.14), K); S.trama(0); }
       const g = Math.min(terra(S, F, a, 0.6), terra(S, F, b, 0.6)); S.coll.push({ seg: [...[V(a, -0.1, 0), V(b, -0.1, 0)].flatMap((v) => [v[0], v[2]])], y: g - 0.7, h: 0, ya: Y(a) + 0.14, yb: Y(b) + 0.14, hw: 0.2 }); urto(S, F, a, b, -5.2, -0.4, g - 0.7, Math.min(Y(a), Y(b)) - 0.3); }
     if (buco) urto(S, F, c - M, c + M, -5.2, -0.6, 6.3, Y(c) - 0.3);

@@ -1,14 +1,14 @@
 // Luoghi di Albisola fra la ferrovia e il centro di Superiore disegnati a mano dai video (gt86): il muro di pietra con gli archetti di via Papa Sisto Quarto, le tre rotonde di corso Mazzini alto,
 // la bocca del sottopasso pedonale, il passaggio voltato di via Spotorno, i tabelloni di via Saettone.
-import { asse } from './luoghi_centro.js?v=gt87';
-import { TR } from './trame.js?v=gt87';
+import { asse } from './luoghi_centro.js?v=gt88';
+import { TR } from './trame.js?v=gt88';
 
 const PI = Math.PI, caso = (a) => { const s = Math.sin(a * 127.1) * 43758.5453; return s - Math.floor(s); };
 function giro(S, x, z, r0, y0, r1, y1, c, n = 16) { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, b = (i + 1) / n * 2 * PI, P = (r, t, y) => [x + Math.cos(t) * r, y, z + Math.sin(t) * r]; if (r1 < .001) S.tri(P(r0, b, y0), P(r0, a, y0), P(0, 0, y1), c); else S.quad(P(r0, b, y0), P(r0, a, y0), P(r1, a, y1), P(r1, b, y1), c); } }
 const urto = (S, a, b, y, Y, hw = .22) => S.coll.push({ seg: [...a, ...b], y, h: 0, ya: Y, yb: Y, hw });
 
 // ---- muro della ferrovia in via Papa Sisto Quarto: pietra a vista fino alla quota del piazzale, sopra il parapetto ad archi di mattoni da cui si vede il cielo
-const MURO = [[178.6, 277.6], [177, 277.9], [140, 286.4], [129.8, 288.7], [112.2, 294.6], [97.9, 300.4], [86.3, 306.2], [61.7, 321.1], [31.5, 340.9]], CIMA = [7.75, 7.8, 8.9, 9.0, 9.1, 9.1, 9.1, 9.1, 9.1];
+const MURO = [[178.6, 277.6], [177, 277.9], [140, 286.4], [129.8, 288.7], [112.2, 294.6], [97.9, 300.4], [86.3, 306.2], [61.7, 321.1], [31.5, 340.9], [16.4, 349.9]], CIMA = [6.95, 6.95, 8.1, 8.45, 8.8, 9.6, 10.15, 11, 12.4, 12.35];   // (gt88) quote della carta regionale, sale verso il centro
 function archi(S, i) {
   const a = MURO[i], b = MURO[i + 1], F = asse(S, a, b, [a[0] - 3, a[1] + 8]), L = F.L, l = S.lin, P = l(0xab9372), P2 = l(0x9a8264), M = l(0x9c5f45), M2 = l(0x84503b), y0 = CIMA[i], y1 = CIMA[i + 1], Y = (s) => y0 + (y1 - y0) * s / L;
   const g = Math.min(S.ground(...a), S.ground(...b), S.ground(a[0] - 1, a[1] + 3), S.ground(b[0] - 1, b[1] + 3)) - .6, q = (s0, s1, t, h0, h1, c) => S.quad(F.P(s0, t, h0(s0)), F.P(s1, t, h0(s1)), F.P(s1, t, h1(s1)), F.P(s0, t, h1(s0)), c), piano = () => g;
@@ -57,7 +57,7 @@ function bocca(S) {
   const R = l(0x7d8583); for (let s = -1; s <= 11.5; s += 2.5) F.box(s - 0.025, s + 0.025, -1.0, -0.95, T - 0.6, T + 1.25, R, { d: 1 }); for (const y of [0.3, 0.75, 1.2]) F.box(-1, 11.5, -0.99, -0.96, T + y, T + y + 0.02, R, { s: 1, d: 1 });
 }
 function boccaSud(S) {
-  const u = Math.hypot(23.65, 106.9), dx = 23.65 / u, dz = 106.9 / u, c = SP[1], F = asse(S, [c[0] - dz * 3, c[1] + dx * 3], [c[0] + dz * 3, c[1] - dx * 3], [c[0] + dx * 9, c[1] + dz * 9]), l = S.lin, m = 3, g = 3.74, T = 9.45, P = l(0xa8977c), C = l(0x9a5f45), O = l(0xc6beae), N = 10, A = (i, r) => { const a = PI * (1 - i / N); return [m + Math.cos(a) * (1.4 + r), g + 1.5 + Math.sin(a) * (1.02 + r)]; };
+  const u = Math.hypot(23.65, 106.9), dx = 23.65 / u, dz = 106.9 / u, c = SP[1], F = asse(S, [c[0] - dz * 3, c[1] + dx * 3], [c[0] + dz * 3, c[1] - dx * 3], [c[0] + dx * 9, c[1] + dz * 9]), l = S.lin, m = 3, g = 3.74, T = 12, P = l(0xa8977c), C = l(0x9a5f45), O = l(0xc6beae), N = 10, A = (i, r) => { const a = PI * (1 - i / N); return [m + Math.cos(a) * (1.4 + r), g + 1.5 + Math.sin(a) * (1.02 + r)]; };
   S.trama(TR.incerta); for (const [s0, s1] of [[m - 2.5, m - 1.4], [m + 1.4, m + 2.5]]) { F.box(s0, s1, -0.6, 0.02, g - 0.6, T, P, { d: 1 }); const a = F.P(s0, -0.2, 0), b = F.P(s1, -0.2, 0); urto(S, [a[0], a[2]], [b[0], b[2]], g - 0.5, T, 0.22); }
   for (let i = 0; i < N; i++) { const a = A(i, 0), b = A(i + 1, 0); for (const t of [0.02, -0.6]) S.quad(F.P(a[0], t, a[1]), F.P(b[0], t, b[1]), F.P(b[0], t, T), F.P(a[0], t, T), P); S.quad(F.P(a[0], 0.02, a[1]), F.P(b[0], 0.02, b[1]), F.P(b[0], -0.6, b[1]), F.P(a[0], -0.6, a[1]), C); }
   S.trama(TR.mattoni); for (let i = 0; i < N; i++) { const a = A(i, 0), b = A(i + 1, 0), e = A(i, 0.3), f = A(i + 1, 0.3); S.quad(F.P(a[0], 0.06, a[1]), F.P(b[0], 0.06, b[1]), F.P(f[0], 0.06, f[1]), F.P(e[0], 0.06, e[1]), C); } for (const e of [-1, 1]) F.box(Math.min(m + e * 1.4, m + e * 1.7), Math.max(m + e * 1.4, m + e * 1.7), 0, 0.06, g - 0.3, g + 1.5, C);

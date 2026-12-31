@@ -158,7 +158,7 @@ export function imbocco(stile, push, Fa, { hw, HR, W2, TOP, wL, wR }) {
   // rivestimento a conci (pietra) o a pannelli (cemento), solo fuori dall'arco e dalla parte dove il muro esiste
   const dh = pietra ? 0.55 : 0.8, dl = pietra ? 1.1 : 3.2, nr = Math.ceil((Y + 0.6) / dh), fuga = pietra ? 0.03 : 0;
   for (let r = 0; r < nr; r++) {
-    const h0 = -0.6 + r * dh, h1 = Math.min(Y, h0 + dh - fuga), ha = h0 + dh, m0 = mezza(h0) + 0.15, m1 = mezza(h1) + 0.15;   // il bordo resta sotto l'anello
+    const h0 = -0.6 + r * dh, h1 = Math.min(Y, h0 + dh - fuga), ha = h0 + dh, m0 = mezza(h0) && mezza(h0) + 0.15, m1 = mezza(h1) && mezza(h1) + 0.15;   // il bordo resta sotto l'anello
     const X1 = X - (pietra ? Math.floor(Math.max(0, h0 - 4.6) / 1.1) * 0.35 : 0);
     for (let sg = -1; sg <= 1; sg += 2) {
       if (!(sg > 0 ? wL : wR) && h0 < HR) continue;

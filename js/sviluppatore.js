@@ -3,10 +3,10 @@
 // funzioni che toccano il suo stato. Regole: a modalità spenta nessuno di questi pezzi lavora (main.js guarda solo «on» e «cam»);
 // uscendo ogni effetto si spegne; soldi, armi e veicoli presi da qui restano nella partita.
 import * as THREE from 'three';
-import { icona, metti } from './icone.js?v=gt87';
-import { Scatti } from './scatti.js?v=gt87';
-import { Consumo } from './consumo.js?v=gt87';
-import { Rilievo } from './rilievo.js?v=gt87';
+import { icona, metti } from './icone.js?v=gt88';
+import { Scatti } from './scatti.js?v=gt88';
+import { Consumo } from './consumo.js?v=gt88';
+import { Rilievo } from './rilievo.js?v=gt88';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
