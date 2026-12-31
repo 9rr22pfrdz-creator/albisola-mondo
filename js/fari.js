@@ -37,7 +37,7 @@ if ( uFaroP[ 0 ].w > 0.0 ) {
 		float fw = abs( fb ) / ( 1.6 + fa * mix( 0.74, 0.46, fd.w ) ); if ( fw > 1.0 ) continue;
 		float fx = clamp( fs * ${(0.5 * (RAG - 1) / SM).toFixed(4)} + ${(0.5 * (RAG - 1)).toFixed(2)}, 0.0, ${(RAG - 1.001).toFixed(3)} ); int f0 = int( fx ), f1 = f0 + 1;
 		float fl = mix( uFaroS[ i * ${RAG / 4} + f0 / 4 ][ f0 % 4 ], uFaroS[ i * ${RAG / 4} + f1 / 4 ][ f1 % 4 ], fract( fx ) );   // fra due direzioni cambia dritto l'inverso della distanza: su un muro piano è esatto
-		float fo = 1.0 - clamp( ( ( fa + ${IND.toFixed(1)} ) * fl - 1.0 - ( 0.25 + 0.03 * fa ) * fl ) / max( ( 0.6 + 0.04 * fa ) * fl, 1e-4 ), 0.0, 1.0 ); if ( fo <= 0.0 ) continue;
+		float fo = 1.0 - clamp( ( ( fa + ${IND.toFixed(1)} ) * fl - 1.0 - ( 0.2 + 0.02 * fa ) * fl ) / max( ( 0.5 + 0.03 * fa ) * fl, 1e-4 ), 0.0, 1.0 ); if ( fo <= 0.0 ) continue;
 		float de = 1.0 - smoothstep( -0.20, 0.10, fs );   // la parte destra dell'anabbagliante va più lontano
 		float fr = fa / mix( mix( 46.0, 76.0, de ), fm, fd.w ), fg = max( 0.0, 1.0 - fr * fr ); fg *= fg * mix( 0.5, 1.0, smoothstep( 2.0, 14.0, fa ) );
 		float fj = mix( ( 0.05 * de - 0.01 ) * fa, 0.5 + 0.010 * fa, fd.w ), fk = 1.0 - smoothstep( fj, fj + mix( 0.4 + 0.10 * fa, 2.1 + 0.026 * fa, fd.w ), fe );   // il taglio in alto; quello dell'abbagliante corre quasi parallelo alla strada
