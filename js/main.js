@@ -202,6 +202,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.Sha
 sky.onBeforeRender = (R) => { const t = R.getRenderTarget(); sky.material.uniforms.uSrgb.value = t && !t.isXRRenderTarget ? 0 : 1; }; sky.renderOrder = 50; scene.add(sky);   // (gt74) dopo tutto il mondo pieno e prima delle cose trasparenti: sta alla profondità massima, quindi si calcola solo dove non c'è niente davanti
 // mare (js/mare.js, gt59)
 const MARE = new Mare(scene, { q: OPT.q, far: QUAL.far + 2000 }), MARE_READY = MARE.load('?v=' + V);
+if (MARE.oriz) MARE_READY.then(() => { const L = far && far.S && far.S.lam; if (L) LAV.metti(() => MARE.oriz.riva(L, (x, z) => MARE.costa(x, z), (x, z) => MARE.dentro(x, z)), 1, 'riva'); });
 // colline sullo sfondo oltre i bordi della mappa (nord, est, ovest)
 {
   const g = new THREE.BufferGeometry(); const P = [];
@@ -2996,6 +2997,16 @@ function abbagliante(c, m) {
 // luci della città che fanno luce davvero (js/daynight.js): i lampioni vicini a dove guarda la camera, il riverbero dei fari
 // davanti ai veicoli del traffico (un po' meno importanti) e ai miei; in ordine di distanza, i primi accesi, gli altri restano macchie e aloni
 const LC = [], LS = [], LR = [], LRO = [], _lcd = new THREE.Vector3(), _lcp = new THREE.Vector3(), WARM = [1.22, 0.76, 0.34], HEAD = [1.0, 0.94, 0.82], NEONC = [0.92, 0.97, 1.0];
+const TL = { t: 0, x: 1e9, z: 1e9 }, _sc = new Float32Array(6);
+function torrentiLuci(c) {   // (gt91) i lampioni attorno, per le strisce di luce su torrenti e piscine (js/riflessi.js)
+  const O = MARE.oriz, t = performance.now();
+  if (t - TL.t > 400 || Math.hypot(c.x - TL.x, c.z - TL.z) > 4) {
+    TL.t = t; TL.x = c.x; TL.z = c.z; const l = [];
+    world.lampsNear(c.x, c.z, 90, (x, y, z) => { _sc[0] = x - 0.5; _sc[1] = y - 0.5; _sc[2] = z - 0.5; _sc[3] = x + 0.5; _sc[4] = y + 0.5; _sc[5] = z + 0.5; if (VISTA.orizz && VISTA.pieno && VISTA.coperta(_sc)) return; l.push([x, z, y, O.constructor.bianca(x, z), 1]); });
+    O.L[1] = l; O.p[1][0] = 1e9;
+  }
+  O.passo(c.x, c.z, 1, 90);
+}
 function cityLights(cam = camera) {   // cam: anche quelle della vista dalle finestre (windowView)
   const cp = cam === camera ? camera.position : cam.getWorldPosition(_lcp);
   LS.length = 0;
@@ -3010,6 +3021,7 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
     RESCUE.lights(add, ST.t, cp);
   }
   if (cam === camera) fasci(cx, cz); else fariUpdate(FA); monumentiPasso(cp.x, cp.z, DN.lamps);
+  if (cam === camera && MARE.oriz && DN.lamps > 0.01) torrentiLuci(cp);
   LS.sort((a, b) => a.k - b.k);
   // sulle auto si specchiano le sei luci più vicine, lampioni compresi
   LR.length = 0; for (const o of LS) LR.push(o); let m = 0;

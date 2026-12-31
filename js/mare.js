@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { SEAW } from './car.js?v=gt90';
 import { DN } from './daynight.js?v=gt90';
+import { Orizzonte } from './riflessi.js?v=gt90';
 import { ARIA, ARIA_GLSL, ARIA_VELO } from './aria.js?v=gt90';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -119,7 +120,7 @@ void main(){
   gl_Position = projectionMatrix * mv; gl_Position.z = min(gl_Position.z, gl_Position.w * 0.999999);
 }`;
 const FRAG = `
-uniform sampler2D tMap, tRip; uniform vec4 uL0, uL1, uL2, uL3; uniform vec2 uO0, uO1, uO2, uO3; uniform vec3 uEye, uSun, uHor, uGlow, uTint; uniform mediump vec3 uTop, uDeep, uMid, uTurq, uSunC, uFoam, uLamp; uniform float uT, uSw, uNear, uSrgb;
+uniform sampler2D tMap, tRip; uniform highp sampler2D tAz; uniform vec4 uL0, uL1, uL2, uL3; uniform vec2 uO0, uO1, uO2, uO3; uniform vec3 uEye, uSun, uHor, uGlow, uTint; uniform mediump vec3 uTop, uDeep, uMid, uTurq, uSunC, uFoam, uLamp; uniform float uT, uSw, uNear, uSrgb;
 varying highp vec4 vA; varying vec4 vW; varying mediump vec4 vM, vHz, vK; varying mediump vec3 vG;
 void main(){
   // colori, pesi e letture di trama in mezza precisione (sui telefoni costano meno); posizioni, normale e luccichio restano in precisione piena
@@ -189,7 +190,17 @@ void main(){
   if (vic) { float cr = E * smoothstep(0.7, 0.95, r1.b * (0.6 + 0.5 * gust) + 0.12 * r0.b) * smoothstep(20.0, 58.0, s) * 0.7 * max(0.0, 1.0 - 2.8 * far); c = mix(c, uFoam, cr * smoothstep(0.42, 0.72, r0.a) * w0); }   // creste bianche al largo
 #endif
   // di notte le luci della costa tremolano sull'acqua (sotto i piedi no: lì sarebbero chiazze marroni)
+#if Q > 0
+  if (uLamp.r > 0.0) {   // (gt91) ogni lampione della riva fa la sua striscia (js/riflessi.js)
+    vec3 R = 2.0 * nv * n - v; float a1 = abs(R.x) + abs(R.z) + 1e-4, pa = R.x / a1;
+    highp vec4 Lz = texture2D(tAz, vec2((R.z >= 0.0 ? 1.0 - pa : 3.0 + pa) * 0.25, 0.25));   // forza, forza * bianco, distanza, quota della lampada
+    float ds = Lz.b - length(V.xz), e = R.y / max(length(R.xz), 0.05) - Lz.a / max(ds, 3.0), lo = max(0.0, 1.0 - 7.7 * e * e); lo *= lo * smoothstep(-2.0, 6.0, ds);
+    mediump vec3 lu = (vec3(1.0, 0.6, 0.26) * Lz.r + vec3(-0.2, 0.3, 0.74) * Lz.g) * (uLamp.r * 1.9 * lo * F * (0.2 + 1.9 * smoothstep(0.25, 0.6, r0.b * (0.5 + r1.b))));
+    c += lu + uLamp * (0.35 * m.a * smoothstep(0.1, 0.5, r0.b * r1.b) * (0.03 + F) * min(4.6, far * 13.0)); a = min(1.0, a + lu.r);
+  }
+#else
   if (uLamp.r > 0.0) c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * r1.b) * (0.03 + F) * min(4.6, far * 13.0));
+#endif
   { mediump float mx = max(c.r, max(c.g, c.b)); if (mx > 0.6) c *= (1.0 - 0.16 / (mx - 0.2)) / mx; }   // (gt91) i luccichi forti tengono la tinta, come nel cielo (js/aria.js, ariaSpalla)
   c = mix(c, vHz.rgb, vHz.a);
   // allo schermo in sRGB con due radici al posto delle tre potenze (scarto sotto 1/255, all'orizzonte combacia col cielo); nelle viste dalle finestre resta lineare
@@ -203,7 +214,8 @@ export class Mare {
     const deep = new THREE.DataTexture(new Uint8Array([255, 255, 255, 0]), 1, 1, THREE.RGBAFormat); deep.needsUpdate = true;   // finché la mappa non arriva (o se manca): mare aperto
     const v2 = () => ({ value: new THREE.Vector2() }), v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }), co = () => ({ value: new THREE.Color() });
     this.rip = rippleTex();
-    const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 }, uAria: { value: ARIA }, uSrgb: { value: 1 },
+    this.oriz = this.q ? new Orizzonte(512) : null;
+    const U = this.u = { tAz: { value: this.oriz && this.oriz.tex }, tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 }, uAria: { value: ARIA }, uSrgb: { value: 1 },
       uHor: co(), uTop: co(), uGlow: co(), uDeep: co(), uMid: co(), uTurq: co(), uSunC: co(), uFoam: co(), uLamp: co(), uTint: co(), fogColor: co(), fogNear: { value: 250 }, fogFar: { value: 3000 }, uNear: { value: 300 } };
     U.uMapA.value.set(0, 0, 0, 0); U.uMapO.value.set(0.5, 0.7);   // senza mappa si legge sempre un punto di mare aperto (il vettore di serie finiva in 1 e mezzo mare era foschia)
     if (!this.q) LAY[0][0] = 9.3;   // con una trama sola la piastrella è più grande: la ripetizione si nota meno
@@ -222,6 +234,11 @@ export class Mare {
       this.map = { ...J, D }; this.u.tMap.value = t; const kx = 1 / (J.s * w), kz = 1 / (J.s * h); this.u.uMapA.value.set(J.u[0] * kx, J.u[1] * kx, -J.u[1] * kz, J.u[0] * kz);
       SEAW.calm = (x, z) => this.calm(x, z); this.follow(this.eye);
     } catch (e) { if (prove > 1) return new Promise((ok) => setTimeout(ok, 4000)).then(() => this.load(q, prove - 1)); console.warn('mare: mappa del fondale non caricata', e); }   // rete che salta un attimo: si riprova
+  }
+  dentro(x, z) { const M = this.map; if (!M) return false; const dx = (x - M.o[0]) / M.s, dz = (z - M.o[1]) / M.s, a = dx * M.u[0] + dz * M.u[1], b = -dx * M.u[1] + dz * M.u[0]; return a >= 0 && a < M.w - 1 && b >= 0 && b < M.h - 1; }
+  costa(x, z) {   // metri dalla riva, positivi in acqua (fra -6 e 58)
+    const M = this.map; if (!M || !this.dentro(x, z)) return -6; const dx = (x - M.o[0]) / M.s, dz = (z - M.o[1]) / M.s, a = dx * M.u[0] + dz * M.u[1], b = -dx * M.u[1] + dz * M.u[0], i = a | 0, j = b | 0, fa = a - i, fb = b - j, k = (j * M.w + i) * 4 + 1, k2 = k + M.w * 4, D = M.D;
+    return ((D[k] * (1 - fa) + D[k + 4] * fa) * (1 - fb) + (D[k2] * (1 - fa) + D[k2 + 4] * fa) * fb) / 255 * 64 - 6;
   }
   // ampiezza delle onde (0..1) dalla mappa, come nel vertex (bilineare)
   calm(x, z) {
@@ -245,6 +262,7 @@ export class Mare {
     LAY.forEach(([L, a, sp], i) => { const c = Math.cos(a) / L, s = Math.sin(a) / L; U['uO' + i].value.set((O.x * c + O.z * s + this.t * sp / L) % 1, (-O.x * s + O.z * c + this.t * sp * 0.23 / L) % 1); });
     if (this.map) { const M = this.map, dx = (O.x - M.o[0]) / M.s, dz = (O.z - M.o[1]) / M.s; U.uMapO.value.set((dx * M.u[0] + dz * M.u[1] + 0.5) / M.w, (-dx * M.u[1] + dz * M.u[0] + 0.5) / M.h); }
     U.uNear.value = [310, 390, 500][this.q] * (1 - 0.98 * ss(30, 110, p.y));   // salendo i riquadri veri si stringono (js/quota.js): dall'alto il fondo lo fa solo il colore
+    if (this.oriz && DN.lamps > 0.01) this.oriz.passo(p.x, p.z, 0, 1500);
     U.uHaze.value = 0.78 + 0.12 * ss(8, 90, p.y);   // dal basso l'orizzonte ha la sua riga, dall'alto sfuma nel cielo
   }
   update(t, p) { this.t = t; this.u.uT.value = (t * 0.085) % 1; this.u.uSw.value = Math.sin(t * 0.62 % TAU) * 0.75 + Math.sin(t * 0.41 % TAU) * 0.25; if (this.uFl) this.uFl.value.set((t * 0.09) % 1, (t * 0.05) % 1); this.follow(p); }
@@ -253,13 +271,16 @@ export class Mare {
   wet(mat, L = 3.3, k = 0.42, foce = 0) {
     const U = this.u, f = this.uFl || (this.uFl = { value: new THREE.Vector2() }); mat.userData.wet = 1;
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.tRip = U.tRip; sh.uniforms.uHor = U.uHor; sh.uniforms.uTop = U.uTop; sh.uniforms.uFl = f; sh.uniforms.uTint = U.uTint;
+      sh.uniforms.tRip = U.tRip; sh.uniforms.uHor = U.uHor; sh.uniforms.uTop = U.uTop; sh.uniforms.uFl = f; sh.uniforms.uTint = U.uTint; sh.uniforms.tAz = U.tAz; sh.uniforms.uLamp = U.uLamp;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec4 vWv; uniform vec2 uFl;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vWq = wq.xz / ${L.toFixed(2)} + uFl; vWv = vec4(cameraPosition - wq.xyz, ${foce ? 'smoothstep(-0.1, 0.5, wq.y)' : '1.0'}); }`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec4 vWv; uniform sampler2D tRip; uniform vec3 uHor, uTop, uTint;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec4 vWv; uniform sampler2D tRip; uniform vec3 uHor, uTop, uTint, uLamp; uniform highp sampler2D tAz;')
         .replace('#include <opaque_fragment>', `{ vec4 rp = texture2D(tRip, vWq); vec3 wn = normalize(vec3((0.5 - rp.x) * 0.5, 1.0, (0.5 - rp.y) * 0.5)), wv = normalize(vWv.xyz); float q = 1.0 - clamp(dot(wn, wv), 0.05, 1.0), F = 0.03 + ${k.toFixed(2)} * q * q * q * q, up = reflect(-wv, wn).y, lon = smoothstep(60.0, 380.0, length(vWv.xyz)); F *= 1.0 - 0.75 * lon;   // da lontano (in volo) prende il colore del torrente dipinto sul terreno lontano: niente gradino dove finiscono i riquadri veri
-          outgoingLight = mix(outgoingLight * (0.82 + 0.45 * rp.z), mix(uHor, uTop, sqrt(clamp(up, 0.0, 1.0))) * uTint, F); outgoingLight *= mix(vec3(1.0), vec3(0.55, 0.94, 0.9), lon); diffuseColor.a = mix(diffuseColor.a, 1.0, lon * 0.85) * vWv.w; }\n#include <opaque_fragment>`);
+          outgoingLight = mix(outgoingLight * (0.82 + 0.45 * rp.z), mix(uHor, uTop, sqrt(clamp(up, 0.0, 1.0))) * uTint, F); ${this.q ? `if (uLamp.r > 0.0) { vec3 R = reflect(-wv, wn); float a1 = abs(R.x) + abs(R.z) + 1e-4, pa = R.x / a1; highp vec4 Lz = texture2D(tAz, vec2((R.z >= 0.0 ? 1.0 - pa : 3.0 + pa) * 0.25, 0.75));
+          float ds = Lz.b - length(vWv.xz), h = max(Lz.a - cameraPosition.y + vWv.y, 0.5), e = R.y / max(length(R.xz), 0.05) - h / max(ds, 3.0), lo = max(0.0, 1.0 - 7.7 * e * e);
+          outgoingLight += (vec3(1.0, 0.6, 0.26) * Lz.r + vec3(-0.2, 0.3, 0.74) * Lz.g) * (uLamp.r * 1.6 * lo * lo * F * smoothstep(-1.0, 3.0, ds) * (0.4 + 1.2 * rp.z)); }` : ''}
+          outgoingLight *= mix(vec3(1.0), vec3(0.55, 0.94, 0.9), lon); diffuseColor.a = mix(diffuseColor.a, 1.0, lon * 0.85) * vWv.w; }\n#include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'acqua' + L + '|' + k + '|' + foce;
+    mat.customProgramCacheKey = () => 'acqua2' + L + '|' + k + '|' + foce;
   }
   // colori dal cielo del momento (js/daynight.js)
   light(sun) {
