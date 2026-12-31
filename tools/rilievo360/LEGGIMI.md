@@ -231,3 +231,5 @@ Problemi di questo giro:
 - **I dossi veri delle vie di collina tornano:** quello che resta fuori per più di 32 m di fila e di più di una spanna non è rumore. Senza questo passo le strade ripide venivano spianate fino a un metro.
 - **Piazze, marciapiedi e isole sono una superficie sola:** si liscia anche il suolo fra una via e l'altra, fino a 6 m oltre il bordo, senza passare i muri e senza mai spostare più di mezzo metro.
 - **Prima di pubblicare un cambio di quote:** `python3 tools/rilievo/cunette.py b18c3b3c ORA` (la gt87 è il metro di paragone) e una vista ad altezza d'uomo delle piazze. I controlli della gt88 guardavano se le quote erano giuste e non se la strada era liscia.
+- **Bordo della zona:** la correzione delle quote finiva di colpo a 100 m dal confine e le vie a cavallo restavano inchiodate alle misure. Ora sfuma in 90 m verso il terreno di prima (`sfuma` in `tools/terreno.py`) e fuori dal confine non nascono muri.
+- **Punti dei ponti (`br`, chiave `p`):** sono terne x, quota, z. Letti come x, z proteggevano posti a caso.

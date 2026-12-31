@@ -76,7 +76,7 @@ def pesi(P, X0, Z0, NX, NZ, ok, U):
     A = np.repeat(P[:, :2], 16, 0); B = np.stack([X0 + ii.ravel() * G, Z0 + jj.ravel() * G], 1); vis = ~U.coperti(A, B).reshape(-1, 16) & ok[jj, ii]; e = np.hypot(u[:, None] - ii, v[:, None] - jj)
     bil = np.clip(1 - abs(u[:, None] - ii), 0, 1) * np.clip(1 - abs(v[:, None] - jj), 0, 1); w = np.where(vis, bil, 0); s = w.sum(1); w2 = np.where(vis & (e < 1.7), 1 / (e + .1) ** 2, 0); w = np.where((s > .12)[:, None], w, w2); s = w.sum(1); return jj * NX + ii, w / np.maximum(s, 1e-9)[:, None], s > 0
 BORDO = 90.   # (gt94) oltre il confine della zona la correzione cala fino a niente in questi metri: prima finiva di colpo, e le vie a cavallo restavano inchiodate alle misure
-def fuori(Z, x, z): return np.maximum.reduce([Z[0] - x, x - Z[2], Z[1] - z, z - Z[3], 0. * x + 0. * z])
+def fuori(Z, x, z): return np.maximum(np.maximum(Z[0] - x, x - Z[2]), np.maximum(Z[1] - z, z - Z[3])).clip(0)
 def sfuma(Z, x, z): t = np.clip(1 - fuori(Z, x, z) / BORDO, 0, 1); return t * t * (3 - 2 * t)
 def campo(Z, parla=print):
     X0, Z0, X1, Z1 = Z[0] - 120, Z[1] - 120, Z[2] + 220, Z[3] + 220; NX, NZ = int((X1 - X0) / G) + 1, int((Z1 - Z0) / G) + 1; H = np.full((NZ, NX), np.nan)
