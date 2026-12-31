@@ -53,7 +53,7 @@ import { Explosives } from './explosives.js?v=gt96';
 import { loadSignFonts } from './signs.js?v=gt96';
 import { Campi } from './campo.js?v=gt96';   // (gt59 campo)
 import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra, bordoOmbra, tonoStanza } from './daynight.js?v=gt96';
-import { fariSetup, fariFine, fariUpdate, FASCI, MONUMENTI, monumentiPasso } from './fari.js?v=gt96';
+import { fariSetup, fariFine, fariUpdate, raccogli, ombra, libero, FASCI, MONUMENTI, monumentiPasso } from './fari.js?v=gt96';
 import { LUCE, luceSetup, lucePasso, luceRifai } from './luce.js?v=gt96';   // luce dei lampioni (gt91)
 import { ARIA, ARIA_GLSL, ariaNebbia, ariaTono } from './aria.js?v=gt96';   // cielo, nebbia e tono (gt91)
 import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt96';
@@ -824,7 +824,7 @@ const MECH = new Mechanic(scene), SV = { g: null, near: null, nearT: 0, st: '', 
 const _svP = new THREE.Vector3(), _svL = new THREE.Vector3(), _gn = [];
 function repairPrice() {   // a misura del danno: salute persa, ammaccature, pezzi allentati o persi, fari rotti, fuoco
   const D = NOW.dmg; if (!D) return 0;
-  const parts = D.parts.filter((p) => p.st).length, lamps = D.lampF || D.lampR;
+  const parts = D.parts.filter((p) => p.st).length, lamps = D.fariR[0] || D.fariR[1] || D.lampR;
   const glass = D.broken.size * 2 + D.cracked.size;
   if (D.hp >= HP.MAX - 1 && !D.dents.length && !parts && !lamps && !glass && D.fireT < 0) return 0;
   return Math.min(250, Math.round((15 + (HP.MAX - D.hp) * 0.15 + D.dents.length * 2 + parts * 8 + glass * 4 + (lamps ? 10 : 0) + (D.fireT >= 0 ? 40 : 0)) / 5) * 5);
@@ -1480,9 +1480,11 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
   const set = (x, y) => { const volo = !!car.S.volo, H = half(), r = volo ? (x < x0 ? rS : 60) : x < x0 ? Math.min(rS, H) : H, d = clamp((x - x0) / r, -1, 1), due = !volo && dueNuova(), v = volo ? clamp((y - y0) / (y > y0 ? rG : 60), -1, 1) : due ? clamp((y - y0) / (y > y0 ? rV : 85), -1, 1) : 0, k = volo ? track.clientWidth * 0.37 : r;   // due (gt96): in moto su e giù è il peso di chi guida
     touch.slide = d; touch.slideY = v; touch.slideC = Math.pow(0.8 * r / H, 1.25); kn.style.transform = `translate(${d * k}px,${v * (due ? 26 : k)}px)`; };   // slideC: quanto pesa la parte dolce della risposta (readInput)
   const place = (x, y) => { const zr = zone.getBoundingClientRect(); const w = track.offsetWidth, hh = track.offsetHeight;
-    track.style.left = clamp(x - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; track.style.bottom = 'auto'; track.style.top = clamp(y - zr.top - hh / 2, 0, zr.height - hh - 4) + 'px';
+    track.style.left = clamp(x - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; track.style.bottom = 'auto'; const q = quadro(), su = q && x - w / 2 < q.right ? Math.max(0, q.bottom - zr.top + (dueNuova() ? 30 : 6)) : 0; track.style.top = clamp(y - zr.top - hh / 2, Math.min(su, zr.height - hh - 4), zr.height - hh - 4) + 'px';
     const tr = track.getBoundingClientRect(); x0 = tr.left + tr.width / 2; };
-  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; rS = clamp(x0 - 12, 32, car.S.volo ? 60 : 400); rG = clamp(innerHeight - y0 - 12, 32, 60); rV = clamp(innerHeight - y0 - 12, 45, 85); set(t.clientX, t.clientY); }, { passive: false });
+  const quadro = () => { const q = $('#gauge').getBoundingClientRect(); return q.width && isTouch && !car.S.volo ? q : null; };   // (gt97) la zona dello sterzo arriva sopra gli strumenti: lì un tocco cambia i fari, il cursore resta sotto
+  zone.addEventListener('touchstart', (e) => { e.preventDefault(); const q = quadro(); for (const t of e.changedTouches) if (q && t.clientY < q.bottom && t.clientX < q.right + 10) { if (t.clientX > q.left - 10 && t.clientY > q.top) { colpetto(); fariGira(); } continue; } else { parti(t); return; } }, { passive: false });
+  const parti = (t) => { if (sid !== null) return; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; rS = clamp(x0 - 12, 32, car.S.volo ? 60 : 400); rG = clamp(innerHeight - y0 - 12, 32, 60); rV = clamp(innerHeight - y0 - 12, 45, 85); set(t.clientX, t.clientY); };
   zone.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) set(t.clientX, t.clientY); }, { passive: false });
   const end = (e) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.slide = touch.slideY = 0; kn.style.transform = ''; track.style.left = track.style.top = track.style.bottom = ''; zone.classList.remove('on'); } };
   zone.addEventListener('touchend', end); zone.addEventListener('touchcancel', end);
@@ -2997,29 +2999,31 @@ function fariGira() {   // il primo colpo fa sempre vedere qualcosa: di notte ab
   ST.fari = g[(i + 1) % 3]; audio.click(0.2, 1500); flash(FARI[ST.fari]);
 }
 // fasci dei fari (gt91, js/fari.js): il mio e quelli delle auto del traffico più vicine a dove si guarda
-const FA = [], FAO = [], MIOFARO = { abb: 0 }, FARO_K = 9.5; let faroG = 0, faroT = 0;
+const FA = [], FAO = [], MURI = [], MIOFARO = { abb: 0 }, FARO_K = 9.5; let faroG = 0, faroT = 0;
 function fasci(cx, cz) {
   FA.length = 0; let n = 0; const notte = DN.lamps, t = performance.now(), dt = Math.min(0.1, (t - faroT) / 1000), v = VEHICLES[NOW.veh]; faroT = t; faroG++;
-  const metti = (c, x, y, z, yaw, p, I, abb, L, k) => { const o = FAO[n] || (FAO[n] = { c: null }); n++; const sx = Math.sin(yaw), sz = Math.cos(yaw); o.x = x + sx * L * 0.42; o.z = z + sz * L * 0.42; o.y = y + 0.72; o.sx = sx; o.sz = sz; o.p = p; o.I = I; o.abb = abb; o.c = HEAD; o.M = c.muroF; o.k = k; FA.push(o); };
-  // i muri fermano il fascio: tre raggi, davanti e 20 gradi a sinistra e a destra (1 / distanza lungo l'asse). Un'auto appena arrivata si misura subito: se no
-  // per qualche fotogramma il suo fascio passava attraverso i palazzi (gt95)
-  const muro = (c, x, y, z, yaw) => { const m = c.muroV || (c.muroV = [0, 0, 0]), D = 175; for (let i = 0; i < 3; i++) { const t = i ? (i === 1 ? 0.357 : -0.357) : 0, dx = Math.sin(yaw) + Math.cos(yaw) * t, dz = Math.cos(yaw) - Math.sin(yaw) * t, k = camBlocked(x, z, x + dx * D, z + dz * D, y); m[i] = k < 1 ? 1 / Math.max(3, k * D) : 0; } if (!c.muroF) c.muroF = m.slice(); };
-  const verso = (c) => { for (let i = 0; i < 3; i++) c.muroF[i] += (c.muroV[i] - c.muroF[i]) * Math.min(1, dt * 7); };
-  if (ST.mode === 'car' && !v.volo && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF) && !car.rib) {
+  const metti = (c, x, y, z, yaw, p, I, abb, L, k, lam) => { const o = FAO[n] || (FAO[n] = { c: null }); n++; const sx = Math.sin(yaw), sz = Math.cos(yaw); o.x = x + sx * L * 0.42; o.z = z + sz * L * 0.42; o.y = y + 0.72; o.sx = sx; o.sz = sz; o.p = p; o.I = I; o.abb = abb; o.c = HEAD; o.di = c; o.k = k; o.lam = lam; FA.push(o); return o; };
+  // i muri attorno a un faro: si cercano ogni tanto, le ombre si rifanno a ogni fotogramma (gt97, js/fari.js)
+  const muri = (o, R) => { MURI.length = 0; raccogli(o.di, world.nearColliders(o.x + o.sx * R * 0.5, o.z + o.sz * R * 0.5, R * 0.62, MURI), o.x, o.y, o.z, o.sx, o.sz, o.p, R); };
+  const buoni = NOW.dmg ? 1 - (NOW.dmg.fariR[0] + NOW.dmg.fariR[1]) * 0.5 : 1;   // con un faro rotto metà luce
+  if (ST.mode === 'car' && !v.volo && !NOW.dead && buoni > 0 && !car.rib) {
     const on = luciMie(); MIOFARO.abb += ((ST.fari === 'abb' ? 1 : 0) - MIOFARO.abb) * Math.min(1, dt * 12);
-    if (on > 0.01) { if (faroG % 4 === 0 || !MIOFARO.muroF) muro(MIOFARO, car.x, car.y, car.z, car.yaw); verso(MIOFARO); metti(MIOFARO, car.x, car.y, car.z, car.yaw, Math.sin(car.pitch || 0), FARO_K * FASCI.k * on * (0.25 + 0.75 * notte) * (v.bici ? 0.3 : v.two ? 0.8 : 1), MIOFARO.abb, v.L, -1); }
+    if (on > 0.01) { const o = metti(MIOFARO, car.x, car.y, car.z, car.yaw, Math.sin(car.pitch || 0), FARO_K * FASCI.k * on * buoni * (0.25 + 0.75 * notte) * (v.bici ? 0.3 : v.two ? 0.8 : 1), MIOFARO.abb, v.L, -1, 0.6); if (faroG % 5 === 0 || !MIOFARO.faL || Math.hypot(o.x - MIOFARO.qx, o.z - MIOFARO.qz) > 6) { MIOFARO.qx = o.x; MIOFARO.qz = o.z; muri(o, MIOFARO.abb > 0.02 ? 170 : 80); } }
   }
-  if (notte > 0.01 && FASCI.n > 1 && OPT.traffic !== 'off') {
+  if (notte > 0.01 && OPT.traffic !== 'off') {
     const m = traffic.cars; let g = 0;
     for (const c of m) {
-      if (c.dead || c.fly || c.burn || c.wreck || c.rib) continue; const dx = c.x - cx, dz = c.z - cz, d = Math.hypot(dx, dz); if (d > 150) continue;
+      c.faF = 0; if (c.dead || c.fly || c.burn || c.wreck || c.rib) continue; const dx = c.x - cx, dz = c.z - cz, d = Math.hypot(dx, dz); if (d > 150) continue;
       // conta di più chi illumina la scena: il punto venti metri davanti al suo muso
-      const k = Math.hypot(dx + Math.sin(c.yaw) * 20, dz + Math.cos(c.yaw) * 20); if ((faroG + g++) % 12 === 0 || !c.muroF) { muro(c, c.x, c.y, c.z, c.yaw); c.abbV = abbagliante(c, m); }
-      verso(c); c.abb = (c.abb || 0) + ((c.abbV || 0) - (c.abb || 0)) * Math.min(1, dt * 6); metti(c, c.x, c.y, c.z, c.yaw, Math.sin(c.pitch || 0), FARO_K * FASCI.k * 0.75 * notte, c.abb, c.L, k);
+      const k = Math.hypot(dx + Math.sin(c.yaw) * 20, dz + Math.cos(c.yaw) * 20), rifai = (faroG + g++) % 12 === 0 || !c.faL; if (rifai) c.abbV = abbagliante(c, m);
+      const p = Math.sin((c.pitch || 0) - (c.bp || 0)); c.faP = c.faP === undefined ? p : c.faP + (p - c.faP) * Math.min(1, dt * 3);   // la pendenza della via, non il ballo della scocca: sulle cunette la luce tremava
+      c.abb = (c.abb || 0) + ((c.abbV || 0) - (c.abb || 0)) * Math.min(1, dt * 6); const o = metti(c, c.x, c.y, c.z, c.yaw, c.faP, FARO_K * FASCI.k * 0.75 * notte, c.abb, c.L, k, 1.3);
+      if (rifai) { muri(o, c.abb > 0.02 || c.abbV ? 170 : 80); c.faLi = libero(ombra(c, o.x, o.z, o.sx, o.sz)); }
     }
     const mio = FA.length && FA[0].k < 0 ? 1 : 0; FA.sort((a, b) => a.k - b.k); const P = FASCI.n, cut = FA.length > P ? Math.min(120, FA[P].k) : 120;
-    for (let i = mio; i < FA.length; i++) { const o = FA[i], f = clamp((cut - o.k) / (0.3 * cut), 0, 1); o.I *= f; }
+    for (let i = mio; i < FA.length; i++) { const o = FA[i], f = i < P ? clamp((cut - o.k) / (0.3 * cut), 0, 1) : 0; o.I *= f; o.di.faF = f; }
   }
+  for (const o of FA) if (o.I > 0.004) o.S = ombra(o.di, o.x, o.z, o.sx, o.sz);
   fariUpdate(FA);
 }
 // chi guida nel traffico tiene gli abbaglianti solo dove non ci sono lampioni e nessuno gli viene incontro o gli sta davanti
@@ -3346,7 +3350,7 @@ function frame(now) {
   for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; if (w.prop || car.S.volo) w.spin.rotation.x = car.wheelRot; else { const d = car.wheelRot - giroV[0] + (w.front ? 0 : car.rotR - giroV[1]); if (d) w.spin.rotation.x = (w.spin.rotation.x + passoVisto(d, passoMax(w.spin.geometry))) % (Math.PI * 2); } if (w.front) w.steer.rotation.y = car.steer * (due96 && ST.mode === 'car' ? (car.wh > 0.05 ? 0.4 : 1) : NOW.two ? 0.5 : 1); }
   giroV[0] = car.wheelRot; giroV[1] = car.rotR;
   poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
-  NOW.night(ST.mode === 'car' || CORSA.on || (car.S.volo && car.fly) ? luciMie() * (ST.fari === 'abb' ? 1.7 : 1) : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
+  NOW.night(ST.mode === 'car' || CORSA.on || (car.S.volo && car.fly) ? luciMie() * (ST.fari === 'abb' ? 1.7 : 1) * (NOW.dmg && NOW.dmg.fariR[0] && NOW.dmg.fariR[1] ? 0 : 1) : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand || car.reg > 0.08), car.gear === -1);   // reg: anche il recupero di un'elettrica accende gli stop (gt65)
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo

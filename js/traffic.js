@@ -298,7 +298,7 @@ export class Traffic {
     this.mat = carMaterial(true); this.mat.userData.u.uLamp.value.set(0, 0.3, 0.001);
     world.dynT = []; this.pool = [];
     this._o = {}; this._w = []; this.sx = new Float32Array(64); this.sz = new Float32Array(64); this.stx = new Float32Array(64); this.stz = new Float32Array(64); this.sd = new Float32Array(64);
-    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._c = new THREE.Color();
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._s = new THREE.Vector3(1, 1, 1); this._s2 = new THREE.Vector3(1, 1, 1); this.maN = 0; this._p = new THREE.Vector3(); this._c = new THREE.Color();
   }
   async load(url) { try { const j = await (await fetch(url)).json(); this.raw = j; this.net = new Net(j); this.lights(); } catch (e) { console.warn('rete stradale non caricata', e); } }   // raw: la rete com'è nel file, per la mappa e il navigatore
 
@@ -1283,7 +1283,7 @@ export class Traffic {
     // matrici e luci
     const U = this.mat.userData.u.uLamp.value, night = DN.lamps; U.z = (this.t * 2.2) % 1 + 0.001; U.x = 2.4 * night; U.y = 0.3 + 0.8 * night;
     // di sera: la macchia dei fari sulla strada davanti a ogni auto
-    const B = this.beams || (this.beams = this.makeBeams()); let nb = 0;
+    const B = this.beams || (this.beams = this.makeBeams()); let nb = 0; this.maN++;
     for (const sh of this.made) { for (const m of sh.meshes) m.m.count = 0; sh.x0 = sh.y0 = sh.z0 = 1e9; sh.x1 = sh.y1 = sh.z1 = -1e9; }
     for (const c of this.cars) {
       rotola(c, VEHICLES[c.k], this.shapes[c.k].giro, this.dt);
@@ -1303,9 +1303,9 @@ export class Traffic {
       }
       const sh = this.shapes[c.k]; if (!c.own) { if (c.x < sh.x0) sh.x0 = c.x; if (c.x > sh.x1) sh.x1 = c.x; if (c.y < sh.y0) sh.y0 = c.y; if (c.y > sh.y1) sh.y1 = c.y; if (c.z < sh.z0) sh.z0 = c.z; if (c.z > sh.z1) sh.z1 = c.z; }
       sh.usati[c.slot] = 1; for (const m of sh.meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
-      if (night > 0.01 && !c.fly && !c.rib && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
+      if (night > 0.01 && nb < CAP) nb += this.macchia(c, B, nb);
     }
-    B.count = nb; B.visible = nb > 0; if (nb) B.instanceMatrix.needsUpdate = true;
+    B.count = nb; B.visible = nb > 0; if (nb) B.instanceMatrix.needsUpdate = B.instanceColor.needsUpdate = true;
     for (const sh of this.made) {
       for (const slot of sh.free) if (sh.usati[slot]) { sh.usati[slot] = 0; for (const m of sh.meshes) m.m.setMatrixAt(slot, this._m.makeScale(0, 0, 0)); }   // posti liberi in mezzo: invisibili (scritti una volta sola)
       // (gt67) la sfera attorno alle sue auto: i tipi che stanno tutti alle spalle, o fuori dalla portata dell'ombra, non si disegnano. E si manda solo quello che c'è
@@ -1320,12 +1320,12 @@ export class Traffic {
 
   // (gt71 foto) a traffico fermo è cambiata l'ora: fari e macchie sull'asfalto. Al primo fotogramma di gioco li rifà update
   luci(night) {
-    const U = this.mat.userData.u.uLamp.value, B = this.beams; U.x = 2.4 * night; U.y = 0.3 + 0.8 * night; if (!B) return; let nb = 0;
+    const U = this.mat.userData.u.uLamp.value, B = this.beams; U.x = 2.4 * night; U.y = 0.3 + 0.8 * night; if (!B) return; let nb = 0; this.maN++;
     for (const c of this.cars) {
       if (c.own) { const u = c.own.u.uLamp.value, lit = !c.fly && !c.burn; u.x = lit ? 2.4 * night : 0; u.y = lit ? (c.brk ? 2.6 : 0.3 + 0.8 * night) : 0; }
-      if (night > 0.01 && !c.fly && !c.rib && nb < CAP) { this._e.set(-c.pitch + c.tuf, c.yaw, c.roll || 0); this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q.setFromEuler(this._e), this._s); B.setMatrixAt(nb++, this._m); }
+      if (night > 0.01 && nb < CAP) nb += this.macchia(c, B, nb);
     }
-    B.count = nb; B.visible = nb > 0; B.instanceMatrix.needsUpdate = true;
+    B.count = nb; B.visible = nb > 0; B.instanceMatrix.needsUpdate = B.instanceColor.needsUpdate = true;
   }
 
   // un'auto ammaccata prende il suo modello (le istanze sono tutte uguali); al massimo 10 alla volta
@@ -1343,9 +1343,22 @@ export class Traffic {
     c.fly = { vel: new THREE.Vector3(vx, vy, vz), w: new THREE.Vector3(rnd(spin), rnd(spin * 0.6), rnd(spin)), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-c.pitch, c.yaw, 0, 'YXZ')), t: 0 };
     c.y += 0.15;
   }
+  // (gt97) la luce a terra delle auto che non hanno un fascio vero (js/fari.js: ce l'hanno le più vicine). Era un disco chiaro sotto tutte, rigido come la scocca:
+  // si vedeva tondo, sulle cunette entrava nell'asfalto e passava i muri. Ora ha la forma di un fascio, si posa sulla strada che ha davanti e si ferma al muro
+  macchia(c, B, i) {
+    if (c.fly || c.rib || c.burn || c.wreck) return 0; const k = 1 - (c.faF || 0), lib = c.faLi === undefined ? 99 : c.faLi - 1, lu = Math.min(1, lib / 18); if (k < 0.02 || lu < 0.25) { c.maY = undefined; return 0; }
+    const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw), x = c.x + sx * c.L * 0.5, z = c.z + sz * c.L * 0.5;
+    if (c.maY === undefined || (this.maN + i) % 5 === 0) { const w = this.world, a = w.surfaceAt(x + sx * 3, z + sz * 3, c.y + 1.2), b = w.surfaceAt(x + sx * 11, z + sz * 11, c.y + 2.5), p = Math.max(-0.3, Math.min(0.3, (b - a) / 8)); if (c.maY === undefined) { c.maY = a - c.y; c.maP = p; } c.maYv = Math.max(-0.5, Math.min(0.5, a - c.y)); c.maPv = p; }
+    const f = Math.min(1, this.dt * 6); c.maY += (c.maYv - c.maY) * f; c.maP += (c.maPv - c.maP) * f;
+    this._e.set(-Math.atan(c.maP), c.yaw, 0); this._m.compose(this._p.set(x, c.y + c.maY - c.maP * 3, z), this._q.setFromEuler(this._e), this._s2.set(1, 1, lu)); B.setMatrixAt(i, this._m); B.setColorAt(i, this._c.setScalar(k * Math.min(1, (lu - 0.25) * 3))); return 1;
+  }
   makeBeams() {
-    const g = new THREE.PlaneGeometry(8, 15).rotateX(-Math.PI / 2).translate(0, 0.06, 8.3); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
-    const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = m.matrixAutoUpdate = false; m.renderOrder = MACCHIE; this.scene.add(m); return m;
+    const g = new THREE.PlaneGeometry(13, 24).rotateX(-Math.PI / 2).translate(0, 0.12, 12.3); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
+    const W = 32, H = 64, D = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {   // in basso il muso: parte stretto, si allarga, sfuma ovunque
+      const a = 1 - (j + 0.5) / H, u = Math.abs((i + 0.5) / W * 2 - 1) / (0.28 + 0.7 * a), q = Math.max(0, 1 - u * u), l = q * q * Math.min(1, a / 0.16) * (1 - a) ** 1.3, o = (j * W + i) * 4; D[o] = D[o + 1] = D[o + 2] = Math.round(255 * Math.min(1, l * 1.25)); D[o + 3] = 255; }
+    const tx = new THREE.DataTexture(D, W, H); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.generateMipmaps = true; tx.needsUpdate = true;
+    const M = lightMaterial('#ffe8c8', 0.075); M.map = tx; M.polygonOffsetFactor = -4; M.polygonOffsetUnits = -40;
+    const m = new THREE.InstancedMesh(g, M, CAP); m.setColorAt(0, this._c.setScalar(1)); m.count = 0; m.frustumCulled = m.matrixAutoUpdate = false; m.renderOrder = MACCHIE; this.scene.add(m); return m;
   }
   // toglie tutte le auto (traffico spento)
   clear() { for (const c of this.cars) { c.dead = true; togli(c); this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) { for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (sh.om) { sh.om.count = 0; sh.om.visible = false; } } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }

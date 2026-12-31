@@ -417,7 +417,7 @@ export function passoUrti(ms) { if (!URTI.length) return 0; const t = performanc
 export class Dmg {
   constructor(M) {
     this.M = M; this.v = VEHICLES[M.veh]; this.L = layoutOf(M.veh); this.hp = HP.MAX; this.ready = false;
-    this.dents = []; this.parts = []; this.fireT = -1; this.dead = false; this.t = 0; this.broken = new Set(); this.cracked = new Set(); this.shatter = []; this.lampF = false; this.lampR = false;
+    this.dents = []; this.parts = []; this.fireT = -1; this.dead = false; this.t = 0; this.broken = new Set(); this.cracked = new Set(); this.shatter = []; this.fariR = [0, 0]; this.fariU = [0, 0]; this.lampR = false;
   }
   // la prima volta che serve: geometrie proprie, pezzi separati sui loro cardini
   prep() {
@@ -494,7 +494,7 @@ export class Dmg {
       if ((p.hp > off && p.st === 1) || add > off * 0.8) { yield* this.detachA(p, dx, dz, amount); yield; }
       else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = (2 + Math.random() * 3) * (p.h.giu && p.h.giu < 0.1 ? 0.2 : 1); if (this.M.dis && p.kind === 'bump') { yield* this.underA(p); yield; } }
     }
-    if (lz > L.F - 0.8 && amount > 60) this.lampF = true;
+    if (lz > L.F - 0.8 && amount > 120) for (const i of [0, 1]) { const k = 1 - Math.abs(lx - (i ? -1 : 1) * L.W * 0.7) / (L.W * 1.3); if (k > 0 && (this.fariU[i] += (amount - 120) * k) > 420) this.fariR[i] = 1; }   // (gt97) un faro per volta, e solo a forza di botte serie: ammaccati funzionano ancora (richiesta dell'utente). Prima un urto leggero li spegneva tutti e due
     if (lz < L.R + 0.8 && amount > 60) this.lampR = true;
   }
   dent(...a) { for (const _ of this.dentA(...a)); }
@@ -737,14 +737,14 @@ export class Dmg {
     for (const p of this.parts) if (p.st === 1) { p.ang = p.h.max * 0.7; p.piv.rotation[p.h.ax] = p.ang * p.h.s; }
   }
   // per il salvataggio e per rifare gli stessi danni alla ripresa
-  state() { this.pari(); return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => (p.st === 1 ? [p.id, 1, +(p.ang * p.h.s).toFixed(3)] : [p.id, p.st])), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked], cq: this.dove }; }
+  state() { this.pari(); return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => (p.st === 1 ? [p.id, 1, +(p.ang * p.h.s).toFixed(3)] : [p.id, p.st])), lg: this.fariR[0] + this.fariR[1] * 2, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked], cq: this.dove }; }
   restore(s) {
     if (!s) return; this.pari(); this.hp = s.hp ?? HP.MAX; if (!(s.d && s.d.length) && !(s.g && s.g.length) && !(s.c && s.c.length)) return;
     this.prep(); this.dopo = new Set(); for (const [x, y, z, dx, dz, dep, R] of s.d || []) this.dent(x, y, z, dx, dz, dep, R); { const Q = this.dopo; this.dopo = null; for (const e of Q) { this.targa(e); this.liscia(e); } }   // (gt67) targa e normali una volta sola, alla fine
     this.dents = (s.d || []).slice();
     for (const k of s.c || []) this.crack(k, s.cq && s.cq[k]); for (const k of s.g || []) this.smash(k); this.shatter = [];
     for (const [id, st, ang] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (p.kind !== 'door') this.under(p); } else { p.st = 1; p.ang = clamp(Math.abs(ang ?? p.h.giu ?? 0.12), 0, p.h.max); if (ang && p.kind === 'bump') p.h.s = Math.sign(ang); p.piv.rotation[p.h.ax] = p.ang * p.h.s; if (this.M.dis && p.kind === 'bump') this.under(p); } }   // allentato, aperto quanto lo era e, il paraurti, giù dallo stesso lato: un'auto ferma non lo muove più da sola (gt70; i salvataggi di prima non hanno l'angolo)
-    this.lampF = !!s.lf; this.lampR = !!s.lr;
+    this.fariR = [s.lg & 1, s.lg >> 1 & 1]; this.fariU = this.fariR.map((q) => q * 420); this.lampR = !!s.lr;
   }
   // quanto spinge ancora il motore
   power() { return this.hp > HP.FIRE ? this.v.volo && this.hp < HP.GREY ? (this.hp < HP.DARK ? 0.66 : 0.84) : 1 : 0.38; }   // il motore va come nuovo fino all'ultimo: solo quando prende fuoco crolla (i velivoli calano a gradi, gt59)
