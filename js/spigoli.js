@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 
 const PEZZO = `
+  float spK = 0.0;   // quanto si è sullo spigolo: serve a chi ha una luce diversa da faccia a faccia (portici, js/daynight.js)
   void spigoli(inout vec3 N, inout vec3 col, vec2 o, float onda, float raggio) {
     vec3 V = - vViewPosition, sx = dFdx(V), sy = dFdy(V); vec2 ox = dFdx(o), oy = dFdy(o); float px = sqrt(length(sx) * length(sy));
     if (px > 0.05) return; float vic = 1.0 - smoothstep(0.018, 0.05, px); mat3 R = mat3(viewMatrix); vec3 w = V * R + cameraPosition, n0 = N;
@@ -16,7 +17,7 @@ const PEZZO = `
       if (abs(det) > 1e-12) for (int i = 0; i < 2; i ++) {
         vec3 G = (r1 * ox[i] + r2 * oy[i]) / det; float g = length(G); if (g < 1e-4) continue;
         float m = 0.28 * sin(dot(w, vec3(2.6, 3.7, 2.9)) + 1.3 * sin(w.y * 1.9)) + 0.14 * sin(dot(w, vec3(-7.0, 11.0, 8.0)) + 1.5 * sin(w.y * 5.3)), r = min(raggio * (1.0 + m), 0.55 / g), k = clamp(1.0 - (1.0 - abs(o[i])) / (g * r), 0.0, 1.0) * vic;
-        N += G * (sign(o[i]) * k / g); col *= 1.0 + k * k * (0.16 + 0.3 * m);   // sullo spigolo l'intonaco è battuto: più chiaro, a tratti
+        N += G * (sign(o[i]) * k / g); spK = max(spK, k); col *= 1.0 + k * k * (0.16 + 0.3 * m);   // sullo spigolo l'intonaco è battuto: più chiaro, a tratti
       }
     }
     N = normalize(N);

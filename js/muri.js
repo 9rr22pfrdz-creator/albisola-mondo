@@ -124,7 +124,7 @@ const CORPO = `
             el = mCasella(casella, u, gx, gy, m); el = mix(el, tin * (0.03 + 1.6 * el.g), m.r); if (vC.x > 15.5 && !alto) el = mix(el, vCs * dot(el, vec3(0.3, 0.6, 0.1)) * (casella < 12.5 ? 9.0 : casella < 13.5 ? 14.0 : casella < 14.5 ? 3.0 : 17.0), 1.0 - m.g);
             float acc, forza = 0.5; vec3 wc = tintaCasa(h21(vec2(hb * 3.1, hb)));
             if (alto) { acc = step(cod == 8.0 ? h21(vec2(vA.z + seme, 3.0)) * 0.8 : h21(vec2(hb * 5.7, fl + seme * 0.1)), uWin); if (cod == 8.0) wc = vec3(1.0, 0.86, 0.6); }
-            else if (tipo == 4.0 || tipo == 10.0) { acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop); wc = vec3(1.0, 0.86, 0.62); forza = 0.7; } else if (tipo == 2.0) { acc = step(0.001, uWin); wc = vec3(1.0, 0.84, 0.58); forza = 0.4; } else acc = step(st, uWin) * step(7.5, tipo);
+            else if (tipo == 4.0 || tipo == 10.0) { acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop); wc = vec3(1.0, 0.86, 0.62); forza = 0.4; } else if (tipo == 2.0) { acc = step(0.001, uWin); wc = vec3(1.0, 0.84, 0.58); forza = 0.3; } else acc = step(st, uWin) * step(7.5, tipo);
             nGlow = wc * m.g * acc * forza * (0.3 + 2.2 * dot(el, vec3(0.3, 0.6, 0.1))) * fondo;
           }
           if (cod == 8.0) el = mix(el, vec3(0.27, 0.32, 0.31), m.g * 0.55);   // le vetrate delle scale di giorno sono chiare
@@ -181,7 +181,7 @@ export function materialeMuri(muri, maschera, atlas, atlasTint, noise, DN) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
     conSpigoli(sh);
   };
-  m.customProgramCacheKey = () => 'muri5'; return m;
+  m.customProgramCacheKey = () => 'muri6'; return m;
 }
 export const ATTRIBUTI = ' mA:s4 mB:s4 mC:h4 mD:h4 cwall:u3n cgf:u3n csh:u3n csign:u3n';   // per i campioni (js/provini.js)
 
