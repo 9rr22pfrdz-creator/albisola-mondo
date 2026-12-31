@@ -6,8 +6,8 @@
 //   { t, bar: { a, b, p, get, set, f } }  barra { t, az: [{ t, act }] }  le azioni stanno nel dettaglio
 //   { tit }              titoletto (non si sceglie)
 // e può avere: ico, col (campione di colore), sub, val (testo a destra), d (spiegazione), det(el), off, ko (in rosso).
-import { icona, metti } from './icone.js?v=gt95';
-import { paginaPad } from './padpagina.js?v=gt95';
+import { icona, metti } from './icone.js?v=gt96';
+import { paginaPad } from './padpagina.js?v=gt96';
 
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -40,7 +40,8 @@ const COM = [
     ['Gas o pedalata', 'W|↑', '=gas', 'GAS o PEDALA'],
     ['Freno e retromarcia', 'S|↓', '=freno', 'FRENO'],
     ['Sterzo e piega', 'A D|← →', '=muovi', 'Pollice a sinistra e scorri'],
-    ['Impennata, in corsa', 'Maiusc+W', '=impenna', 'GAS e FRENO insieme'],
+    ['Impennata: peso indietro e gas', 'Maiusc+W', '=impenna', 'GAS e pollice dello sterzo in giù'],
+    ['Stoppie: peso avanti e freno', 'Maiusc+S', '=muovi+freno', 'FRENO e pollice dello sterzo in su'],
     ['Sgommata, da fermo', 'W+S', '=gas+freno', 'GAS e FRENO insieme'],
     ['NOS, se è montato', 'N', '=nos', '@nos tieni premuto'],
     ['Freno a mano', 'Spazio', '=mano', '@freno'],

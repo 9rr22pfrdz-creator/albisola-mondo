@@ -6,7 +6,7 @@
 //   walker.lancio = r;   ogni fotogramma: F.passo(dt); r.segui(dt); poi hero.pose(walker, dt)
 // Pesi delle parti: Zatsiorsky-Seluyanov corretti da de Leva (1996). Ampiezze delle articolazioni: valori clinici di riferimento (AAOS e
 // tabelle DVA), un po' oltre perché in un urto i legamenti cedono qualche grado.
-import { corpo, qper, qinv, ruota, qasse } from './fisica.js';
+import { corpo, qper, qinv, ruota, qasse } from './fisica.js?v=gt96';
 const RAD = Math.PI / 180, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), hyp = Math.hypot;
 // limiti in gradi: x piega avanti (-) e indietro (+) per braccia, gambe e piedi, il contrario per busto e collo; fuori: verso l'esterno; dentro:
 // verso l'altro lato; gira: attorno all'osso. La spalla è un cono attorno al braccio alzato in avanti e in fuori (da): arriva sopra la testa,
@@ -29,21 +29,25 @@ const PARTI = [
     ['foot' + s, 0.0137, [0, -0.04, 0.05], [0.09, 0.08, 0.25], [[0, -0.055, -0.045, 0.035], [0, -0.055, 0.16, 0.03]]],
   ]),
 ];
-// giunti: parte sopra, parte sotto, osso dove sta il giunto, limiti, forza dei muscoli tesi (N·m/rad), smorzamento, posa di chi si ripara [x, z]
-const GIUNTI = [['hips', 'sp3', 'sp2', 'busto', 160, 14, [22, 0]], ['sp3', 'head', 'neck', 'collo', 26, 16, [18, 0]], ...['R', 'L'].flatMap((s) => [['sp3', 'uarm' + s, 'uarm' + s, 'spalla', 22, 9, [-82, 14]], ['uarm' + s, 'fore' + s, 'fore' + s, 'gomito', 14, 9, [-62, 0]], ['hips', 'thigh' + s, 'thigh' + s, 'anca', 70, 11, [-34, 6]], ['thigh' + s, 'shin' + s, 'shin' + s, 'ginocchio', 45, 10, [48, 0]], ['shin' + s, 'foot' + s, 'foot' + s, 'caviglia', 10, 10, [10, 0]]])];
+// giunti: parte sopra, parte sotto, osso dove sta il giunto, limiti, quanto si irrigidiscono i muscoli (N·m/rad), quanta forza hanno al massimo (N·m:
+// un po' meno di quella di un adulto in palestra), smorzamento, posa di chi si ripara in gradi [x, z in fuori, giro in dentro]. La posa: avambracci alzati
+// davanti alla faccia, mento sul petto, schiena curva, ginocchia verso il petto. La forza ha un tetto: in un urto forte non basta, e il gesto riesce a metà
+const GIUNTI = [['hips', 'sp3', 'sp2', 'busto', 300, 150, 14, [44, 0, 0]], ['sp3', 'head', 'neck', 'collo', 60, 26, 16, [32, 0, 0]], ...['R', 'L'].flatMap((s) => [['sp3', 'uarm' + s, 'uarm' + s, 'spalla', 110, 48, 10, [-84, -4, 34]], ['uarm' + s, 'fore' + s, 'fore' + s, 'gomito', 80, 42, 10, [-122, 0, 0]], ['hips', 'thigh' + s, 'thigh' + s, 'anca', 190, 120, 12, [-78, 7, 0]], ['thigh' + s, 'shin' + s, 'shin' + s, 'ginocchio', 130, 90, 11, [88, 0, 0]], ['shin' + s, 'foot' + s, 'foot' + s, 'caviglia', 24, 25, 10, [14, 0, 0]]])];
+const RIFLESSO = 0.09, SALITA = 0.22;   // secondi prima che ci si cominci a riparare, e per arrivare a tutta forza
 let numero = 0;
 const mul = (a, b) => qper([0, 0, 0, 1], a, b), inv = (a) => qinv([0, 0, 0, 1], a), gir = (q, v) => ruota([0, 0, 0], q, v), quota = (q, k) => { const s = hyp(q[0], q[1], q[2]), w = q[3] < 0 ? -1 : 1, a = Math.atan2(s, q[3] * w) * k, g = s > 1e-7 ? Math.sin(a) / s * w : 0; return [q[0] * g, q[1] * g, q[2] * g, Math.cos(a)]; };
 export class Abbandono {
-  constructor(F, B, w, { v = [0, 0, 0], w: W = [0, 0, 0], massa = 78, tono = 1, D, q } = {}) {
-    this.F = F; this.B = B; this.h = w; this.nuovo = !!q; this.ts = 1; this.t = 0; this.tono = tono; this.sveglio = tono; this.gruppo = ++numero; this.testa = 0; this.torace = 0; this.suMax = 3.5 + 0.09 * Math.min(50, hyp(v[0], v[2]) + 8); this.p = {}; this.g = []; this.O = D.bones; const BI = this.BI = {}; D.bones.forEach((b, i) => { BI[b.n] = i; });
+  constructor(F, B, w, { v = [0, 0, 0], w: W = [0, 0, 0], massa = 78, tono = 1, pronto = 0, D, q } = {}) {
+    this.F = F; this.B = B; this.h = w; this.nuovo = !!q; this.ts = 1; this.t = 0; this.tono = tono; this.sveglio = tono; this.gruppo = ++numero; this.testa = 0; this.torace = 0; this.presa = 0; this.pronto = pronto; this.suMax = 3.5 + 0.09 * Math.min(50, hyp(v[0], v[2]) + 8); this.p = {}; this.g = []; this.O = D.bones; const BI = this.BI = {}; D.bones.forEach((b, i) => { BI[b.n] = i; });
     const R = []; D.bones.forEach((b, i) => { R[i] = b.p < 0 ? b.o.slice() : b.o.map((c, k) => c + R[b.p][k]); }); this.R = R; const q0 = q || qasse(0, 1, 0, w.a), cm = B.WP[0], C = gir(q0, cm);
     for (const [n, m, c, d, S] of PARTI) {
       const i = BI[n], qi = mul(q0, B.WQ[i]), a = gir(q0, B.WP[i]), o = gir(qi, c), M = massa * m, b = corpo({ nome: n, m: M, I: [M * (d[1] ** 2 + d[2] ** 2) / 12, M * (d[0] ** 2 + d[2] ** 2) / 12, M * (d[0] ** 2 + d[1] ** 2) / 12].map((k) => Math.max(k, 0.006)), p: [w.x + a[0] + o[0], w.y + a[1] + o[1], w.z + a[2] + o[2]], q: qi, S: S.map((s) => [s[0] - c[0], s[1] - c[1], s[2] - c[2], s[3]]), mu: n === 'head' ? 0.5 : /foot|shin|fore/.test(n) ? 0.42 : 0.6, e: 0.04 });
       b.c = c; b.i = i; b.gruppo = this.gruppo; b.massaTot = massa; const r = [b.p[0] - w.x - C[0], b.p[1] - w.y - C[1], b.p[2] - w.z - C[2]]; b.v = [v[0] + W[1] * r[2] - W[2] * r[1], v[1] + W[2] * r[0] - W[0] * r[2], v[2] + W[0] * r[1] - W[1] * r[0]]; b.w = W.slice(); this.p[n] = b; F.corpi.push(b);
     }
-    for (const [a, b, o, L, f, sm, [px, pz]] of GIUNTI) {
+    const caso = {}; for (const [a, b, o, L, f, co, sm, [px, pz, pt]] of GIUNTI) {
       const A = this.p[a], Bb = this.p[b], j = R[BI[o]], l = LIMITI[L], s = /R$/.test(b) ? 1 : -1, da = (X, n) => j.map((c, k) => c - R[BI[n]][k] - X.c[k]), fu = (l.fuori ?? l.lato) * RAD, de = (l.dentro ?? l.lato) * RAD, lim = { x0: l.x[0] * RAD, x1: l.x[1] * RAD, z0: -(s > 0 ? fu : de), z1: s > 0 ? de : fu, t0: -l.gira * RAD, t1: l.gira * RAD, cono: !!l.cono, base: l.da && mul(qasse(0, 0, 1, -s * l.da[1] * RAD), qasse(1, 0, 0, l.da[0] * RAD)) };
-      const g = { nome: b, a: A, b: Bb, ra: da(A, a), rb: da(Bb, b), lim, f0: f, smorza: sm, sm0: sm, forza: f, duro: 0, posa: mul(qasse(0, 0, 1, -s * pz * RAD), qasse(1, 0, 0, px * RAD)) }; this.g.push(g); F.giunti.push(g);
+      const k = /arm|fore/.test(b) ? caso[b.slice(-1)] ??= 0.55 + 0.55 * Math.random() : 0.8 + 0.3 * Math.random(), e = 0.85 + 0.25 * Math.random();   // ognuno si ripara a modo suo: a volte con un braccio solo
+      const g = { nome: b, a: A, b: Bb, ra: da(A, a), rb: da(Bb, b), lim, f0: f * k, c0: co * k, smorza: sm, sm0: sm, forza: f, coppia: co, duro: 0, posa: mul(mul(qasse(0, 0, 1, -s * pz * RAD), qasse(1, 0, 0, px * e * RAD)), qasse(0, 1, 0, s * pt * RAD)) }; this.g.push(g); F.giunti.push(g);
     }
     // braccia e gambe non passano attraverso il busto né l'una nell'altra
     const P = this.p, C2 = (a, i, b, j) => F.coppie.push([P[a], P[a].S[i], P[b], P[b].S[j]]); for (const s of ['R', 'L']) { for (const i of [1, 2]) { C2('fore' + s, i, 'sp3', 0); C2('fore' + s, i, 'sp3', 1); C2('fore' + s, i, 'sp3', 2); C2('fore' + s, i, 'head', 0); C2('fore' + s, i, 'hips', 0); C2('fore' + s, i, 'hips', 1); } C2('uarm' + s, 1, 'sp3', 0); C2('uarm' + s, 1, 'sp3', s === 'R' ? 1 : 2); C2('thigh' + s, 1, 'sp3', 0); } C2('thighR', 1, 'thighL', 1); C2('thighR', 0, 'thighL', 0); C2('shinR', 0, 'shinL', 0); C2('shinR', 1, 'shinL', 1); C2('shinR', 1, 'thighL', 1); C2('shinL', 1, 'thighR', 1);
@@ -51,17 +55,20 @@ export class Abbandono {
   via() { const F = this.F, no = new Set(Object.values(this.p)); F.corpi = F.corpi.filter((b) => !no.has(b)); F.giunti = F.giunti.filter((g) => !no.has(g.a)); F.coppie = F.coppie.filter((c) => !no.has(c[0]) && !no.has(c[2])); if (this.h.lancio === this) this.h.lancio = null; }
   // non passa attraverso un altro corpo (la moto da cui è caduto, un'altra persona)
   scontra(b) { for (const [n, k] of [['sp3', 0], ['sp3', 1], ['sp3', 2], ['hips', 0], ['hips', 1], ['head', 0], ['thighR', 0], ['thighL', 0], ['shinR', 0], ['shinL', 0], ['foreR', 1], ['foreL', 1]]) for (const s of b.S) if (s.r > 0.09) this.F.coppie.push([b, s, this.p[n], this.p[n].S[k], { v: true }]); }
-  get fermo() { return !!this.p.hips.fermo; }
+  get fermo() { return !!this.p.hips.fermo || this.calmo > 1.2; }   // anche se un braccio si assesta ancora piano
   get centro() { return this.p.sp3.p; }
   get velocita() { return hyp(...this.p.sp3.v); }
-  // dopo ogni passo: i muscoli. Chi è cosciente si raccoglie e si ripara; una botta forte in testa lo spegne; a terra si lascia andare
+  // dopo ogni passo: i muscoli. Chi è cosciente si raccoglie e si copre la faccia, per quel che la forza gli permette; una botta forte in testa lo spegne
   segui(dt) {
-    this.t += dt; const P = this.p; this.testa = Math.max(this.testa, P.head.urto); this.torace = Math.max(this.torace, P.sp3.urto); if (P.head.urto > 5.5) this.sveglio = Math.min(this.sveglio, clamp(1 - (P.head.urto - 5.5) / 4, 0, 1)); for (const k in P) P[k].urto = 0;
+    this.t += dt; const P = this.p; this.testa = Math.max(this.testa, P.head.urto); this.torace = Math.max(this.torace, P.sp3.urto); if (P.head.urto > 7) this.sveglio = Math.min(this.sveglio, clamp(1 - (P.head.urto - 7) / 5, 0.12, 1)); for (const k in P) P[k].urto = 0;
     // contro qualcosa di verticale ci si affloscia, non si rimbalza: per un attimo il corpo intero non se ne allontana in fretta
     for (const u of this.F.urti) if (u.b.gruppo === this.gruppo && u.v > 5 && Math.abs(u.ny) < 0.45) this.contro = { x: u.nx, z: u.nz, o: u.o, t: 0.3 };
     if (this.contro && (this.contro.t -= dt) > 0) { const c = this.contro, o = c.o || {}; let s = 0; for (const n in P) s += P[n].m * ((P[n].v[0] - (o.vx || 0)) * c.x + (P[n].v[2] - (o.vz || 0)) * c.z); s = s / P.hips.massaTot - 0.6; if (s > 0) for (const n in P) { P[n].v[0] -= c.x * s; P[n].v[2] -= c.z * s; } }
+    for (const u of this.F.urti) if (u.b.gruppo === this.gruppo && u.v > 6 && Math.abs(u.ny) < 0.3 && u.o && !u.o.m && u.y > 1.3) this.suMax = Math.min(this.suMax, 3.4);   // contro un muro alto ci si ferma, non lo si scala
     { let s = 0; for (const n in P) s += P[n].m * P[n].v[1]; s = s / P.hips.massaTot - this.suMax; if (s > 0) for (const n in P) P[n].v[1] -= s; }   // e nessun urto lancia una persona alta come una casa
-    const v = this.velocita, k = clamp(v / 3, 0.06, 1) * this.tono * this.sveglio; for (const g of this.g) { g.forza = g.f0 * Math.max(k, 0.03); g.smorza = g.sm0 * (0.45 + 0.55 * k) + (v < 1 ? 3 : 0); }
+    // i muscoli: un attimo per accorgersene, poi a tutta forza finché ci si muove; da fermi ci si scioglie un po' alla volta. Prima che il riflesso arrivi il corpo è già teso (0,3), non molle
+    this.calmo = this.velocita < 0.25 ? (this.calmo || 0) + dt : 0;
+    const v = this.velocita, vuole = clamp((v - 0.3) / 1.5, 0, 1); this.presa += (vuole - this.presa) * Math.min(1, dt / (vuole > this.presa ? 0.12 : 0.55)); const r = clamp((this.t + this.pronto - RIFLESSO) / SALITA, 0, 1), k = Math.max(0.03, this.tono * this.sveglio * (0.3 + 0.7 * r) * Math.max(this.presa, 0.05)); for (const g of this.g) { g.forza = g.f0 * k; g.coppia = g.c0 * k; g.smorza = g.sm0 * (0.45 + 0.55 * k) + (v < 1 ? 3 : 0); }
     const h = this.h, b = P.hips; h.x = b.p[0]; h.z = b.p[2]; h.y = Math.min(Math.max(this.F.suolo(h.x, h.z, b.p[1] + 0.3), b.p[1] - 1), b.p[1]); h.vx = b.v[0]; h.vz = b.v[2]; h.vy = b.v[1]; h.speed = 0;
   }
   // la posa intera, scritta sulle ossa (js/persona.js, libera)

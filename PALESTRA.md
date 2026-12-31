@@ -1,19 +1,20 @@
 # Palestra: movimento, salti, motore fisico e guida di moto e auto
 
-Istruzioni per chi entra in questo ramo (per primo la chat «Albisola opus»). Il ramo è `claude/trusting-knuth-igg3zx`, nato da `main` alla gt93. Controllato con la gt94: i file del gioco a cui si appoggia sono rimasti uguali.
+Istruzioni per chi entra in questo ramo (per primo la chat «Albisola opus»). Il ramo è `claude/trusting-knuth-igg3zx`, nato da `main` alla gt93. Dalla gt96 è riunito a `main`.
 
 ## In breve
 
 - Qui si costruiscono **le animazioni del personaggio e il motore fisico del gioco**, lontano dal gioco vero.
-- Il ramo contiene **solo file nuovi**: nessun file del gioco è stato toccato. Finché non lo si monta, il gioco resta identico.
-- **Non unirlo e non montarlo finché l'utente non lo dice.** Prima l'utente prova la palestra e sceglie i valori.
+- **Montati nel gioco con la gt96** (chiesto dall'utente il 31-12-2026): la guida di moto e scooter (parte 3) e i corpi veri di chi cade dalla moto, di chi viene investito e di chi è vicino a uno scoppio (dalla parte 2).
+- **Non ancora montati, e da non montare finché l'utente non lo dice**: movimento a piedi e salto (parte 1), auto contro i muri (`js/impatto.js`, dalla parte 2), regolazioni delle auto (parte 4).
+- I file di queste parti (`js/duerote.js`, `js/pilota.js`, `js/fisica.js`, `js/anatomia.js`, `js/schianto.js`) adesso servono sia al gioco sia alla palestra: chi li cambia prova tutti e due.
 - Le parti si montano anche separatamente: **1** movimento a piedi e salto, **2** incidenti, **3** guida delle moto, **4** regolazioni delle auto.
 
 | Fatto | Non ancora fatto |
 | --- | --- |
 | Camminata, corsa, scatto, arresto, dietrofront, curve, scale, peso sulla gamba | Porte, sedersi, armi |
 | Salto con lo slancio, atterraggi secondo l'altezza | Mosse di parkour nuove: restano quelle del gioco |
-| Corpo abbandonato con pesi e limiti delle articolazioni | Montaggio nel gioco, protagonista e passanti (`js/peds.js`, `js/gente.js`) |
+| Corpo abbandonato con pesi e limiti delle articolazioni, che si ripara e si rannicchia; nel gioco dalla gt96 | Cadute dall'alto e pugni: restano quelli di prima |
 | Cadute dalla moto, moto che cade da sola | Passeggero, chi guida le altre moto nel traffico |
 | Auto contro muri e contro auto, muso che si schiaccia | Portiere e fianchi: restano i danni di prima (`js/damage.js`) |
 | Ribaltamenti: la palestra usa `js/ribalta.js` del gioco, che va già bene | |
@@ -30,6 +31,8 @@ Istruzioni per chi entra in questo ramo (per primo la chat «Albisola opus»). I
 | `js/anatomia.js` | Il corpo di una persona: pezzi, pesi, `LIMITI` delle articolazioni, `class Abbandono` | sì (2) |
 | `js/schianto.js` | Moto che cade (`motoLibera`), pilota sbalzato (`disarciona`), pedone investito (`travolto`), valori `SCHIANTO` | sì (2) |
 | `js/impatto.js` | Auto contro i muri (`monta`), muso che si schiaccia (`accartoccia`), valori `IMPATTO` | sì (2) |
+| `js/caduta.js` | Nel gioco: la caduta del protagonista (dalla moto, investito, scoppio), dal botto a quando si rialza (`Caduta`) | nel gioco (2) |
+| `js/investiti.js` | Nel gioco: i corpi veri dei passanti (`Corpi`), quanti insieme e che cosa hanno attorno | nel gioco (2) |
 | `js/duerote.js` | Guida di moto e scooter (`montaDue`), valori `DUE` | sì (3) |
 | `js/pilota.js` | Il corpo di chi guida la moto: entra in curva per primo, si sposta avanti e indietro | sì (3) |
 | `js/quattroruote.js` | Regolazioni della guida delle auto (`montaAuto`), valori `AUTO` | sì (4) |
@@ -54,6 +57,8 @@ Comandi in guida: grilletto destro gas, sinistro freno, levetta di lato sterza, 
 Prove automatiche: `node tools/prova_palestra.cjs`, `node tools/prova_fisica.cjs` e `node tools/prova_barre.cjs`. Finiscono con «tutto a posto» o con l'elenco di ciò che non va. Per provare una pagina già preparata: `node tools/prova_fisica.cjs <cartella> index.html`.
 
 Dalla console, `PAL` dà tutto: `PAL.U.parti('Moto contro il muro', 80)`, `PAL.guida('Moto naked')`, `PAL.SCHIANTO`, `PAL.IMPATTO`, `PAL.DUE`, `PAL.AUTO`, `PAL.SALTO`.
+
+`node tools/prova_corpi.cjs` prova invece il gioco vero: cadute dalla moto e persone investite.
 
 La palestra usa i veri `js/foot.js` e `js/persona.js`: una mappa degli import in `palestra.html` mette `js/moto.js` al posto di `js/andatura.js` e indica i file delle auto (`palestra:car` e simili). Auto, danni e ribaltamenti sono quelli veri del gioco. La versione la legge da `VERSION`.
 
@@ -98,15 +103,24 @@ Dopo il montaggio `palestra.html` e `tools/palestra.mjs` non funzionano più cos
 ### Come funziona
 
 - **Motore** (`js/fisica.js`). Dinamica a posizioni a piccoli passi. I contatti fermano, non rilanciano, e non aggiungono energia. Un corpo fermo si addormenta e non costa niente.
-- **Persona** (`js/anatomia.js`). Tredici pezzi con il peso che hanno nel corpo vero. Ogni articolazione ha un cono e una torsione massimi (`LIMITI`), ginocchia e gomiti si piegano da una parte sola. Per un attimo i muscoli tengono la posa, poi cedono.
+- **Persona** (`js/anatomia.js`). Tredici pezzi con il peso che hanno nel corpo vero. Ogni articolazione ha un cono e una torsione massimi (`LIMITI`), ginocchia e gomiti si piegano da una parte sola. Dopo un decimo di secondo chi è cosciente porta le braccia davanti alla faccia e si raccoglie: ogni articolazione ha una forza massima (`GIUNTI`), quindi se l'urto è più forte non ci riesce. La forza cambia un po' ogni volta e da un braccio all'altro, e un colpo forte alla testa la toglie quasi tutta. È una richiesta dell'utente: i primi corpi erano «un po' troppo molli».
 - **Caduta dalla moto** (`js/schianto.js`). Il pilota conserva la velocità che aveva **prima** dell'urto. Le auto non sono più scatole alte: hanno cofano, parabrezza e tetto, quindi ci si passa sopra. La moto è un corpo a parte.
+- **Chi viene investito** (`Investe` e valori `INVESTE` in `js/schianto.js`, regola dell'utente). Preso dritto da un'auto bassa (`cofano`) viene alzato, passa sopra cofano, vetro e tetto e resta dietro. Preso di spigolo, piano, da una moto o da un furgone (`spigolo`) scivola lungo la fiancata. In nessuno dei due casi prende più di un quinto della velocità del veicolo: **mai sparato in avanti**. Se lo colpiscono fianco o coda (`fianco`), per esempio in derapata, va dove va quel punto dell'auto.
 - **Auto contro il muro** (`js/impatto.js`). La velocità contro il muro si spegne in pochi decimi mentre il muso si schiaccia; nessun rimbalzo. Di striscio resta quasi tutta la velocità lungo il muro e l'auto si raddrizza.
 
 ### Perché nel gioco si vola all'indietro (misurato sulla gt93)
 
 Per chi cade ogni veicolo è un muro alto 2,2 m (`js/rotola.js`), e la velocità con cui parte è letta dopo che l'urto l'ha già invertita. In circa una prova su quattro il pilota torna indietro, fino a 30 m. Le auto contro un muro perdono tutto in un fotogramma e ripartono all'indietro a 8-11 km/h, per 7-17 m. Una traccia di regole più vecchie resta in `js/car.js` (verso le righe 613-635): un'auto che abbatte un oggetto o un muretto perde solo il 5% di velocità.
 
-### Come si monta (non ancora provato nel gioco)
+### Com'è montato nel gioco (gt96)
+
+- `js/caduta.js`: `fallOff` in `js/main.js` chiama `CADE`; se non può partire (`DUE.nuovo = false`, guida «Classica» o «Precedente», bicicletta) resta la caduta di prima. A piedi, `CADE.cadi` quando un veicolo investe il protagonista o qualcosa scoppia vicino.
+- `js/investiti.js`: `crowd.corpi`, al massimo quattro corpi insieme (due sui telefoni) entro 60 m. Oltre, il volo semplice di `js/peds.js` con la stessa regola. Il disegno passa da `Anima.fisico` in `js/gente.js`.
+- Prova nel gioco vero: `node tools/prova_corpi.cjs`.
+
+### Come si monta il resto
+
+I punti 2 e 6 (auto contro i muri) sono ancora da fare; gli altri sono fatti e restano come spiegazione.
 
 Il giro è già scritto in `js/palestra_urti.js`: conviene leggere quello. I punti del gioco (numeri di riga della gt93):
 
@@ -126,18 +140,20 @@ La levetta comanda subito la curva, la piega la insegue (richiesta dell'utente d
 - I valori di serie di `DUE` sono quelli mandati dall'utente (preset «La tua», aggiornato il 31-12-2026): ha detto «così mi piace». Lo stesso vale per `AUTO`. Le barrette `corpo` e `aiuto` non ci sono più: vedi il punto su impennata e stoppie.
 - Scendendo in piega sono le ruote a spostarsi sotto al peso, dalla parte opposta (controsterzo): può rallentare l'ingresso in curva, mai rovesciarlo. La ruota dietro segue quella davanti senza strisciare.
 - Il peso di chi guida (`inp.peso`: −1 indietro, 1 avanti) conta davvero. Impennata: gas e peso indietro. Stoppie: freno e peso avanti. Senza spostarsi non succede né l'una né l'altro.
-- **Impennata e stoppie** (`C.wheelie`, richiesta dell'utente del 31-12-2026). Gas e levetta indietro, freno e levetta avanti. Si sale, si resta in bilico (circa 41-64° impennando, 29-50° in stoppie), e **a tenere tutto a fondo ci si ribalta sempre**: nessun valore lo impedisce. A metà levetta si resta su, mollando si torna giù. Per ognuna delle due ci sono tre valori: quanto si alza facilmente (`alzaI`, `alzaS`), quanto sale in fretta (`saleI`, `saleS`), secondi di bilico (`reggeI`, `reggeS`). `coppia` dice quanto conta la spinta vera del mezzo in quel momento, quindi motore, marcia e velocità. Andando piano uno stoppie può finire prima, perché la moto si ferma.
+- **Impennata e stoppie** (`C.wheelie`, richiesta dell'utente del 31-12-2026). Gas e levetta indietro, freno e levetta avanti. Si sale, si resta in bilico (circa 41-64° impennando, 29-50° in stoppie), e **a tenere tutto a fondo ci si ribalta sempre**: nessun valore lo impedisce. A metà levetta si resta su, mollando si torna giù. Su una ruota si curva un po', a elastico: all'inizio la moto resiste, poi si lascia andare, e fatica anche a raddrizzarsi; più si va forte meno curva (`curvaU` quanto, `molla` quanto resiste). Per ognuna delle due ci sono tre valori: quanto si alza facilmente (`alzaI`, `alzaS`), quanto sale in fretta (`saleI`, `saleS`), secondi di bilico (`reggeI`, `reggeS`). `coppia` dice quanto conta la spinta vera del mezzo in quel momento, quindi motore, marcia e velocità. Andando piano uno stoppie può finire prima, perché la moto si ferma.
 - **Ribaltandosi** (`cade` in `js/palestra_guida.js`) moto e pilota continuano la rotazione che avevano attorno alla ruota a terra. Tre cose da non perdere nel montaggio: partire con le gomme appoggiate e non dentro l'asfalto, azzerare l'inclinazione del gruppo del personaggio (è già nel corpo), e per mezzo secondo la gomma dietro che rotola senza attrito.
 - **Il corpo di chi guida** (`js/pilota.js`, valori `PILOTA`; solo da vedere) dipende dalla velocità. Con i valori scelti dall'utente il 31-12-2026, sotto 35 km/h resta quasi dritto rispetto al terreno e va giù la moto, con il braccio interno steso e quello esterno piegato; a velocità medie piega con lei; da 125 km/h si sporge verso l'interno, del tutto a 180. Segue la levetta: al centro torna sulla sella, dall'altra parte passa dall'altro lato. Sugli scooter si sporge poco.
 - **Sterzando non si cade mai**: si cade solo per un urto sopra 4,5 m/s, come adesso.
 
-Montaggio: `montaDue(Car)`, una riga in `js/main.js` dopo `monta(Car)`. In `inp` va aggiunto `peso`, dalla levetta su e giù quando si guida una moto; il vecchio tasto dell'impennata continua a valere (è come il peso tutto indietro). Per il corpo, `Pilota` di `js/pilota.js` al posto di `HeroMoto`. `car.steer` delle moto diventa l'angolo del manubrio da disegnare, `car.stp` l'angolo dello stoppie, `car.y1` quanto il muso guarda fuori dalla strada: come disegnarli è in `js/palestra_guida.js`. Biciclette, freno a mano e sgommata da fermi passano ancora dal codice di prima, e così tutto con `DUE.nuovo = false`. Da ricontrollare dopo il montaggio: moto del traffico e della polizia, missioni e gare a tempo, perché le moto ora girano più largo.
+**Montata nel gioco dalla gt96** per moto e scooter del protagonista; le moto del traffico e della polizia hanno il loro movimento di sempre. Com'è fatto: `montaDue(Car)`, una riga in `js/main.js`. In `inp` va aggiunto `peso`, dalla levetta su e giù quando si guida una moto; il vecchio tasto dell'impennata continua a valere (è come il peso tutto indietro). Per il corpo, `Pilota` di `js/pilota.js` al posto di `HeroMoto`. `car.steer` delle moto diventa l'angolo del manubrio da disegnare, `car.stp` l'angolo dello stoppie, `car.y1` quanto il muso guarda fuori dalla strada: come disegnarli è in `js/palestra_guida.js`. Biciclette, freno a mano e sgommata da fermi passano ancora dal codice di prima, e così tutto con `DUE.nuovo = false`.
 
 ## 4. Regolazioni delle auto
 
 La guida delle auto è quella del gioco: `js/quattroruote.js` moltiplica i suoi numeri (levetta, volante, prontezza a girare, tenuta, retro, motore, freni, scocca, aiuti). **Con tutti i valori a 1 (pulsante «Come nel gioco») è identica al gioco**, verificato su sei auto. È separata dalle moto: `AUTO` e `DUE` non hanno niente in comune.
 
 Montaggio: `montaAuto(Car)` dopo gli altri, e `car.regolata = true` sull'auto del protagonista. Le auto senza quel segno, cioè il traffico, non cambiano.
+
+Non montate: aspettano il sì dell'utente.
 
 ## Che cosa non cambiare intanto
 
@@ -184,9 +200,9 @@ La velocità in avanti resta tutta. Fra due salti di fila si sta a terra almeno 
 | Piega dopo 0,1 / 0,2 / 0,5 / 1 s | 0° / 4° / 34° / 50° |
 | Lasciando la levetta, quanto gira ancora | circa 7° |
 | Quanto sposta un colpetto di levetta in autostrada («Equilibrata») | 0,65-0,75 m |
-| Impennata tenuta a fondo da 30 km/h: ruota su / ribaltata | 1,0 s / 2,8 s |
-| La stessa da 110 km/h; scooter 50 da 25 km/h | 1,8 s / 4,3 s; 2,2 s / 4,9 s |
-| Stoppie tenuto a fondo da 90 km/h: ribaltata | 1,6 s |
+| Impennata tenuta a fondo, valori dell'utente, naked da 30 km/h: ruota su / ribaltata | 0,7 s / 1,8 s |
+| La stessa da 110 km/h; stoppie da 90 km/h | 1,0 s / 2,5 s; 0,8 s / 1,6 s |
+| Curva in impennata, levetta a fondo per 1,7 s: a 35 / 130 km/h | 57° / 5° |
 | Calcolo a fotogramma in autostrada con quindici auto | 0,2-0,5 ms |
 
 Con i primi valori del pilota (0,75; 70; 1; 100), inclinazione del busto con la moto a 52-53°, levetta a fondo: 15° a 30 km/h, 56° a 85, 73° a 180 (bacino fuori di 19 cm). Misurata dal bacino al collo.

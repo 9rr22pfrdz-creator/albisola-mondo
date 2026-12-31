@@ -6,7 +6,7 @@
 // Dal 12 in su (gt79) sono solo etichette di materiale: 12 ceramica e smalto, 13 legno, 14 metallo, 15 lastre di pietra levigata, 16 cemento. Qui restano
 // colore pieno; js/rilievo.js, quando i materiali veri sono accesi, legge da lì che superficie è.
 import * as THREE from 'three';
-import { conSpigoli } from './spigoli.js?v=gt95';
+import { conSpigoli } from './spigoli.js?v=gt96';
 
 export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10, foglie: 11, smalto: 12, legno: 13, metallo: 14, lastre: 15, cemento: 16, consumato: 17 };
 

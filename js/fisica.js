@@ -5,7 +5,7 @@
 //   const F = new Fisica({ suolo: (x, z, y) => quota });  F.corpi.push(...); F.giunti.push(...); F.ostacoli = [...]; F.passo(dt);
 // Corpo: corpo({ m, I: [x, y, z] kg·m², p, q, S: [[x, y, z, raggio], ...] }) S: le sfere con cui tocca, nel suo sistema.
 // Giunto: { a, b, ra, rb: attacco nei due corpi, lim: limiti in radianti { x0, x1, z0, z1, t0, t1, cono, base: rotazione attorno a cui si misurano }, posa: quaternione voluto dai muscoli,
-//   forza: N·m/rad, smorza: 1/s }.  Rotazioni di b rispetto ad a: x piega, z di lato, t attorno all'osso (asse y).
+//   forza: N·m/rad, coppia: N·m al massimo, smorza: 1/s }.  Rotazioni di b rispetto ad a: x piega, z di lato, t attorno all'osso (asse y).
 // Ostacoli: { P: [solido, ...] ogni solido è convesso: [[nx, ny, nz, d], ...] le sue facce; R: raggio in pianta; x, y, z, yaw, vx, vz, w, m }  (veicoli, casse) oppure
 //   { r: anello [x, z, ...], y0, y1 } (palazzi e muri della mappa) o { c: [x, z, raggio], y0, y1 } (pali e alberi).
 const { sqrt, abs, min, max, sin, cos, hypot, acos, atan2, ceil, PI } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -41,9 +41,9 @@ function angoli(o, qr, L) {
   an = hypot(x, z); sn = an > 1e-7 ? sin(an / 2) / an : 0; q2[0] = x * sn; q2[1] = 0; q2[2] = z * sn; q2[3] = cos(an / 2); q1[1] = sin(tor / 2); q1[3] = cos(tor / 2); qper(o, q2, q1); return true;
 }
 // porta b (e a, all'opposto) verso la rotazione relativa qc; cedi: cedevolezza (0 rigido)
-function verso(a, b, qc, cedi, max) {
+function verso(a, b, qc, cedi, max, tetto = 1e9) {
   qper(q3, a.q, qc); qinv(q4, b.q); qper(q3, q3, q4); if (q3[3] < 0) { q3[0] = -q3[0]; q3[1] = -q3[1]; q3[2] = -q3[2]; q3[3] = -q3[3]; } const s = hypot(q3[0], q3[1], q3[2]); if (s < 1e-6) return; const an = 2 * atan2(s, q3[3]); n[0] = q3[0] / s; n[1] = q3[1] / s; n[2] = q3[2] / s;
-  const l = min(an, max) / (cedeA(a, n) + cedeA(b, n) + cedi); giraQ(b, n[0] * l, n[1] * l, n[2] * l); giraQ(a, -n[0] * l, -n[1] * l, -n[2] * l);
+  const l = min(min(an, max) / (cedeA(a, n) + cedeA(b, n) + cedi), tetto); giraQ(b, n[0] * l, n[1] * l, n[2] * l); giraQ(a, -n[0] * l, -n[1] * l, -n[2] * l);
 }
 
 export class Fisica {
@@ -53,7 +53,7 @@ export class Fisica {
   terreno() { const f = this.suolo, d = 0.25; for (const b of this.corpi) { if (b.fermo) continue; let gx = null, gz = 0; for (const s of b.S) { ruota(t1, b.q, s.o); const x = b.p[0] + t1[0], y = b.p[1] + t1[1], z = b.p[2] + t1[2]; s.x = x; s.z = z; s.g = f(x, z, y + 0.3); if (y - s.r - s.g > 1.2) { s.nx = s.nz = 0; s.ny = 1; continue; } if (gx === null) { gx = (f(x + d, z, y + 0.3) - f(x - d, z, y + 0.3)) / (2 * d); gz = (f(x, z + d, y + 0.3) - f(x, z - d, y + 0.3)) / (2 * d); if (abs(gx) > 0.9 || abs(gz) > 0.9) gx = gz = 0; } const l = 1 / sqrt(1 + gx * gx + gz * gz); s.nx = -gx * l; s.ny = l; s.nz = -gz * l; } } }
   passo(dt) {
     this.urti.length = 0; let v = 0, svegli = 0; for (const b of this.corpi) { if (b.fermo) continue; svegli++; v = max(v, hypot(b.v[0], b.v[1], b.v[2])); } if (!svegli) return; this.t += dt; this.terreno();
-    const k = this.passi = clamp(ceil(max(dt / 0.0022, v * dt / 0.05)), 4, 20), h = dt / k; for (let i = 0; i < k; i++) this.sotto(h);
+    const k = this.passi = clamp(ceil(max(dt / 0.0022, v * dt / 0.03)), 4, 26), h = dt / k; for (let i = 0; i < k; i++) this.sotto(h);
     for (const b of this.corpi) { if (b.fermo) continue; const m = b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2] + 0.05 * (b.w[0] * b.w[0] + b.w[1] * b.w[1] + b.w[2] * b.w[2]); b.quieto = m < 0.02 ? (b.quieto || 0) + dt : 0;
       const f = b.rif || (b.rif = [1e9, 0, 0]); if (hypot(b.p[0] - f[0], b.p[1] - f[1], b.p[2] - f[2]) > 0.02) { f[0] = b.p[0]; f[1] = b.p[1]; f[2] = b.p[2]; b.saldo = 0; } else b.saldo = (b.saldo || 0) + dt; if (b.saldo > 1.2) b.quieto = max(b.quieto, 0.51); }   // chi trema sul posto senza spostarsi è fermo lo stesso
     // si addormentano insieme quelli uniti fra loro
@@ -91,7 +91,7 @@ export class Fisica {
       for (let i = 0; i < 3; i++) { b.pp[i] = p[i]; p[i] += v[i] * h; } for (let i = 0; i < 4; i++) b.pq[i] = q[i]; const x = w[0] * h / 2, y = w[1] * h / 2, z = w[2] * h / 2, qx = q[0], qy = q[1], qz = q[2], qw = q[3]; q[0] += x * qw + y * qz - z * qy; q[1] += y * qw + z * qx - x * qz; q[2] += z * qw + x * qy - y * qx; q[3] -= x * qx + y * qy + z * qz; norma(q);
     }
     for (const g of this.giunti) {
-      const a = g.a, b = g.b; if (a.fermo && b.fermo) continue; if (g.forza > 0 && g.posa) verso(a, b, g.posa, ih * ih / g.forza, 1);
+      const a = g.a, b = g.b; if (a.fermo && b.fermo) continue; if (g.forza > 0 && g.posa) verso(a, b, g.posa, ih * ih / g.forza, 1, g.coppia ? g.coppia * h * h : 1e9);
       qinv(q0, a.q); qper(q0, q0, b.q); if (limita(q0, q0, g.lim)) verso(a, b, q0, g.duro || 0, 0.5);
     }
     for (let k = 0; k < 2; k++) for (const g of this.giunti) { const a = g.a, b = g.b; if (a.fermo && b.fermo) continue; ruota(rA, a.q, g.ra); ruota(rB, b.q, g.rb); const x = b.p[0] + rB[0] - a.p[0] - rA[0], y = b.p[1] + rB[1] - a.p[1] - rA[1], z = b.p[2] + rB[2] - a.p[2] - rA[2], d = sqrt(x * x + y * y + z * z); if (d < 1e-7) continue; n[0] = x / d; n[1] = y / d; n[2] = z / d; const l = d / (cede(a, rA, n) + cede(b, rB, n)), nx = n[0] * l, ny = n[1] * l, nz = n[2] * l; sposta(a, rA, nx, ny, nz); sposta(b, rB, -nx, -ny, -nz); }

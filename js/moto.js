@@ -9,9 +9,9 @@
 //   tempo coi passi, lo scatto di data/mosse.bin. Il bacino sta sopra ai piedi: il peso va sulla gamba che lo porta, mai oltre la caviglia.
 // Armi puntate, guardia, colpi, nuoto, aria e atterraggi restano quelli di js/andatura.js. Con MOTO.nuovo = false torna tutto com'era.
 import * as V from './andatura.js?v=base';
-import { PERSONA } from './persona.js?v=gt93';
-import { scomprimi } from './comprimi.js?v=gt93';
-import { SALTO } from './salto.js?v=gt93';
+import { PERSONA } from './persona.js?v=gt96';
+import { scomprimi } from './comprimi.js?v=gt96';
+import { SALTO } from './salto.js?v=gt96';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, PI = Math.PI, PI2 = PI * 2, wrap = (a) => a - PI2 * Math.round(a / PI2), lerp = (a, b, t) => a + (b - a) * t, fraz = (x) => x - Math.floor(x), wrapU = (x) => x - Math.round(x);
 export const CARICA = V.CARICA, stima = V.stima;
 // peso: secondi di solo spostamento del peso prima del passo; spinta, frena, curva: m/s²; giro: prontezza con cui si volta il corpo;
@@ -258,7 +258,7 @@ export class Andatura extends V.Andatura {
     this.quieto = v < 0.15 && Math.abs(va) < 0.3 ? this.quieto + dt : 0; const R = rest(), to = this.tA;
     for (let j = 0; j < 2; j++) {
       const p = P[j], o = P[1 - j], b = B0[j], q = Q0[j], B = Vv[j], yw = (w.a || 0) + Math.atan2(-2 * (q[0] * q[2] - q[3] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2])), piu = j ? 1 : -1, X = w.x + b[0] * c + b[2] * s, Z = w.z - b[0] * s + b[2] * c; let alza = 0, tallone = 0;
-      if (!p.mio) { p.mio = 1; const dx = p.dx === p.dx && Math.hypot(p.dx - w.x, p.dz - w.z) < 0.9; if (!p.on || !dx) { p.x = dx ? p.dx : X; p.z = dx ? p.dz : Z; p.r = dx ? p.dr : yw; if (!this.va && b[1] < R[BI[j ? 'toeL' : 'toeR']][1] + (this.az2 ? 0.24 : 0.07)) { p.on = 1; p.s = -1; p.d = 0; p.gl = undefined; p.h = Math.max(0, b[1] - R[BI[j ? 'toeL' : 'toeR']][1]); } else if (this.va || !dx) p.on = dx ? 0 : 1; if (!p.on) { this.stacca(p, yw, clamp(fraz(this.f - PH[j]), to, 0.9)); if (!this.va) p.d = 0.22; } } }   // si prende il posto di js/andatura.js: il piede resta dov'è
+      if (!p.mio || p.dx !== p.dx) { p.mio = 1; const dx = p.dx === p.dx && Math.hypot(p.dx - w.x, p.dz - w.z) < 0.9; if (!p.on || !dx) { p.x = dx ? p.dx : X; p.z = dx ? p.dz : Z; p.r = dx ? p.dr : yw; if (!this.va && b[1] < R[BI[j ? 'toeL' : 'toeR']][1] + (this.az2 ? 0.24 : 0.07)) { p.on = 1; p.s = -1; p.d = 0; p.gl = undefined; p.h = Math.max(0, b[1] - R[BI[j ? 'toeL' : 'toeR']][1]); } else if (this.va || !dx) p.on = dx ? 0 : 1; if (!p.on) { this.stacca(p, yw, clamp(fraz(this.f - PH[j]), to, 0.9)); if (!this.va) p.d = 0.22; } } }   // si prende il posto di js/andatura.js: il piede resta dov'è
       if (libero) { p.on = 1; p.s = -1; p.x = X; p.z = Z; p.r = yw; }
       else if (this.va) {   // in cammino: il ritmo dice chi sta a terra
         const g = fraz(this.f - PH[j]); if (p.on) { if (g >= to && g < 0.97 && !(p.nuovo > 0)) this.stacca(p, yw, g); }

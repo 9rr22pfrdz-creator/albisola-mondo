@@ -1,5 +1,5 @@
-// Guida nuova di moto e scooter (palestra; PALESTRA.md). Nel gioco le due ruote girano come le auto: lo sterzo muove subito il muso e la piega si
-// vede e basta. Qui la levetta comanda la curva, e la piega (peso in equilibrio su due gomme) la insegue:
+// Guida di moto e scooter (nel gioco dalla gt96; si prova e si regola nella palestra, PALESTRA.md). Prima le due ruote giravano come le auto: lo sterzo
+// muoveva subito il muso e la piega si vedeva e basta. Qui la levetta comanda la curva, e la piega (peso in equilibrio su due gomme) la insegue:
 //   · la strada comincia a girare subito, senza mai andare prima dalla parte sbagliata; la piega parte 'ritardo' secondi dopo
 //   · la levetta è dolce al centro e la curva cresce finché la si tiene: un colpetto corregge la strada, tenuta a fondo si va giù
 //   · scendendo in piega (e rialzandosi) le ruote si spostano sotto al peso, dalla parte opposta: è il controsterzo. Il peso di moto e pilota
@@ -46,16 +46,16 @@ export function montaDue(Car) {
   const C = Car.prototype; if (C.stepPrima) return; const step = C.stepPrima = C.step, gira = C.twoTurn, alza = C.wheelie;
   C.step = function (dt, inp) {
     const S = this.S, fermo = Math.abs(this.u) < 3 && inp.thr > 0.4 && (inp.brk > 0.3 || inp.hand);
-    if (!DUE.nuovo || !S.two || S.pedal || this.boOn || this.bo > 0.02 || inp.hand || this.der > 0.05 || fermo) { this.y1 = this.stp = this.stpV = this.ten = 0; this.rS = this.r; this.kP = null; return step.call(this, dt, inp); }
+    if (!DUE.nuovo || !this.drive.nuova || !S.two || S.pedal || this.boOn || this.bo > 0.02 || inp.hand || this.der > 0.05 || fermo) { this.y1 = this.stp = this.stpV = this.ten = 0; this.rS = this.r; this.kP = null; return step.call(this, dt, inp); }
     const d = this.drive, lat = clamp(Math.abs(Math.tan(this.lean)) / Math.tan(piegaMax(this)), 0, 1), I = this.inD || (this.inD = {}), avanti = this.gear > 0; Object.assign(I, inp); I.wh = 0; const st = this.stp || 0;
-    // chi guida si sposta: il corpo ci mette un attimo
-    const vp = clamp(inp.wh ? -1 : inp.peso || 0, -1, 1); this.peso = (this.peso || 0) + (vp - (this.peso || 0)) * Math.min(1, dt * 7);
+    // chi guida si sposta: il corpo ci mette un attimo. inp.wh: gas e freno insieme vogliono dire tirarsi indietro, non frenare
+    const vp = clamp(inp.peso || (inp.wh ? -1 : 0), -1, 1), brk = inp.wh && inp.thr > 0.2 ? 0 : inp.brk; this.peso = (this.peso || 0) + (vp - (this.peso || 0)) * Math.min(1, dt * 7);
     // in retro gas e freno sono scambiati (Car.step): lì non si tocca niente
     if (avanti) {
       const lim = this.u < 0.8 ? 1 : Math.min(1, DUE.frena * g * S.m / S.brake) * (1 - 0.3 * lat * lat);   // da fermi il freno a fondo mette la retro
-      I.brk = inp.brk * (inp.brk > 0 ? lim : 0); if (this.wh > 0.05) I.brk *= 0.35;   // impennando c'è solo il freno dietro
+      I.brk = brk * lim; if (this.wh > 0.05) I.brk *= 0.35;   // impennando c'è solo il freno dietro
       if (st > 0.05) I.brk *= 1 - 0.45 * sst(0.05, 0.45, st);   // su una ruota sola si frena meno: lo stoppie dura di più
-      I.thr = inp.thr * (1 - 0.35 * lat * lat) * (st > 0.03 ? 0 : 1); this.kb = inp.brk;
+      I.thr = inp.thr * (1 - 0.35 * lat * lat) * (st > 0.03 ? 0 : 1); this.kb = brk;
     } else this.kb = 0;
     this.thD = I.thr; this.brD = I.brk; this.drive = PIANO; this.due = true; step.call(this, dt, I); this.drive = d; this.due = false;
     const ax = clamp(this.lastAx || 0, -14, 12), t = clamp(ax * 0.0062, -0.062, 0.05) - 0.014 * this.peso; this.bodyPitch = this.bpD ?? this.bodyPitch; this.pbV += ((t - this.bodyPitch) * 170 - this.pbV * 13) * dt; this.bodyPitch += this.pbV * dt; this.bpD = this.bodyPitch; this.bodyRoll = 0;   // la forcella e il mono

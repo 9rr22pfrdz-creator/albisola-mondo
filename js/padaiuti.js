@@ -14,7 +14,7 @@ export const AIUTI = {
   mira: (h) => 'Il triangolo segna chi è agganciato. ' + (h('mira', 'bersDx') ? '{mira_bersSx} e {mira_bersDx} cambiano bersaglio.' : '{mira_armaBers} passa al prossimo.'),
   nos: (h) => 'NOS: ' + nos(h), spunto: (h) => 'Spunto: ' + nos(h),
   sgomma: () => '{auto_gas} e {auto_freno} insieme da fermo: sgommi. Sterza per girarti sul posto.',
-  sgommaM: (h) => '{moto_gas} e {moto_freno} insieme: da fermo sgommi' + (h.tasto('moto', 'impenna') === 'lt+rt' ? ', in corsa impenni.' : '. In corsa {moto_impenna} indietro col gas: impenni.'),
+  sgommaM: (h) => '{moto_gas} e {moto_freno} insieme: da fermo sgommi' + (h.tasto('moto', 'impenna') === 'lt+rt' ? ', in corsa impenni. ' : '. In corsa {moto_impenna} indietro col gas: impenni. ') + 'Non tenerlo troppo: ti ribalti.',
   cappotto: () => '{auto_muovi} a destra e a sinistra, a ritmo, per raddrizzarti, o {auto_sali} e spingi.',
   cappottone: () => 'Troppo pesante per dondolare: scendi con {auto_sali} e spingilo.',
   barca: () => 'Barca: {barca_gas} avanti, {barca_freno} indietro, {barca_muovi} timone. {barca_sali} scende al molo.',

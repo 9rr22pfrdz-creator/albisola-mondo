@@ -2,7 +2,7 @@
 // indici (i due triangoli di un riquadro hanno in comune due vertici: 4 invece di 6) e coi colori e le normali in un byte per componente.
 // Stesso disegno con meno di metà della memoria e dei dati da mandare alla scheda grafica quando il riquadro entra in scena.
 import * as THREE from 'three';
-import { orli, attributoOrlo } from './spigoli.js?v=gt95';
+import { orli, attributoOrlo } from './spigoli.js?v=gt96';
 
 const BYTE = new Set(['color', 'cwall', 'cgf', 'csh', 'csign']);   // colori lineari fra 0 e 1 (chi sale sopra, come i lampadari dei portici, resta com'è)
 // tre componenti con passo di quattro byte (Metal vuole passi multipli di quattro); itemSize resta 3, così i programmi non cambiano

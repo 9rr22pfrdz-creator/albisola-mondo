@@ -1,7 +1,7 @@
 // Luoghi di Albisola Capo disegnati a mano dai video (gt85), parte di ponente e pezzi sparsi: la spalla di pietra del viadotto della ferrovia sopra via Casarino col parapetto
 // ad archetti di mattoni, il canneto lungo il muro del Sansobbia, la torre dell'acqua, il lampione a bracci della rotonda di via De Rege, le palme di via al Mare.
-import { asse } from './luoghi_centro.js?v=gt95';
-import { TR } from './trame.js?v=gt95';
+import { asse } from './luoghi_centro.js?v=gt96';
+import { TR } from './trame.js?v=gt96';
 
 const PI = Math.PI, sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k], caso = (a) => { const s = Math.sin(a * 127.1) * 43758.5453; return s - Math.floor(s); };
 // spalla fra la strada e il torrente: blocco di pietra sotto i binari, da s0 a s1 lungo la ferrovia, coi due parapetti ad archetti

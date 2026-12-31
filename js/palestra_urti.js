@@ -1,8 +1,8 @@
 // Palestra, parte degli incidenti: le scene (palestra.html). Moto e auto sono i modelli veri del gioco; l'auto è la Car vera (js/car.js) con gli
 // urti nuovi di js/impatto.js, il ribaltamento è quello del gioco (js/ribalta.js); corpi e moto che cadono sono js/schianto.js.
 import * as T from 'three';
-import { Fisica, SCHIANTO, veicolo, motoLibera, disarciona, travolto } from './schianto.js';
-import { IMPATTO, monta, accartoccia } from './impatto.js';
+import { Fisica, SCHIANTO, veicolo, motoLibera, disarciona, travolto, Investe } from './schianto.js?v=gt96';
+import { IMPATTO, monta, accartoccia } from './impatto.js?v=gt96';
 import { PERSONA } from 'palestra:persona';
 import { Car } from 'palestra:car';
 import { VEHICLES, VEH, specOf, driveModel } from 'palestra:vehicles';
@@ -11,8 +11,8 @@ import { caricaAuto, haGuidata, chiediGuidata } from 'palestra:auto';
 import { playerCar } from 'palestra:models';
 import { contact, impulse, separate, carBody, carWrite } from 'palestra:bodies';
 import { RIB } from 'palestra:ribalta';
-import { montaDue, DUE } from './duerote.js';
-import { montaAuto, AUTO } from './quattroruote.js';
+import { montaDue, DUE } from './duerote.js?v=gt96';
+import { montaAuto, AUTO } from './quattroruote.js?v=gt96';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), X0 = 60;   // la strada delle prove: lunga 200 m, al centro x = 60
 const SELLA = { naked: { seat: 0.93, lean: 0.3, arm: 0.9, el: 0.4, thigh: 1.0, knee: 1.75 }, sportm: { seat: 0.93, lean: 0.75, arm: 1.25, el: 0.2, thigh: 1.05, knee: 2.0 } };   // le pose in sella di js/main.js (RIDE)
 export { SCHIANTO, IMPATTO, DUE, AUTO, SELLA, X0 };
@@ -72,7 +72,7 @@ export class Urti {
       else { const o = this.auto_[0] && this.auto_[0].ob, V = [0, 0, M.vz], dv = M.vz - (o ? o.vz : 0); M.b = motoLibera(F, { x: X0, z: M.zi, yaw: 0, v: V, m: M.v.m - 75, L: M.P.L, W: M.P.W, r: M.P.wr }); this.stacca(disarciona(F, D, c.h.body(), w, V, [0, 0, -Math.min(dv, 34)], { moto: M.b })); this.urto(dv); }
       if (!M.b) { w.x = X0; w.z = M.z; w.y = 0; M.M.group.position.set(X0, 0.02, M.z); M.M.group.rotation.set(0, 0, M.pi || 0); for (const r of M.M.wheels) r.spin.rotation.x = M.z / M.P.wr; }
     }
-    if (this.ped && this.P.length) { const a = this.auto_[0], o = a.ob, dz = this.ped.z - a.car.z; if (dz < a.v.L / 2 + 0.28) { this.P = []; a.frena = 1; this.stacca(travolto(F, D, c.h.body(), w)); this.urto(a.car.u * 0.6); } }
+    if (this.ped && this.P.length) { const a = this.auto_[0], o = a.ob, dz = this.ped.z - a.car.z; if (dz < a.v.L / 2 + 0.28) { this.P = []; a.frena = 1; this.stacca(travolto(F, D, c.h.body(), w)); this.inv = new Investe(this.r, a.ob, true); this.urto(a.car.u * 0.6); } }
     if (this.cadi && this.t > 0.5 && !this.cadi.via) { this.cadi.via = 1; this.stacca(travolto(F, D, c.h.body(), w, { moto: { v: [0, 0.6, 2.4], w: [1.1, 0, 0.2] } })); }
     // ---- auto vere
     for (const a of this.auto_) {
@@ -83,7 +83,7 @@ export class Urti {
     for (const a of this.auto_) if (a.car) { const k = a.car, o = a.ob, s = Math.sin(k.yaw), q = Math.cos(k.yaw); o.x = k.x; o.z = k.z; o.y = k.y; o.yaw = k.yaw; o.vx = s * k.u + q * k.v; o.vz = q * k.u - s * k.v; o.w = k.r; o.ix = o.vx; o.iz = o.vz; const x = o.x, z = o.z, y = o.yaw; o.x -= o.vx * dt; o.z -= o.vz * dt; o.yaw -= o.w * dt; a.dopo = [x, z, y]; }
     // ---- corpi
     if (!this.r && this.V && F.corpi.length) { F.passo(dt); this.V.dopo(dt); }
-    if (this.r) { this.tr += dt; F.passo(dt); if (this.V) this.V.dopo(dt); this.r.segui(dt); const r = this.r, p = r.centro, m = this.mis; for (const u of F.urti) { if (u.b.gruppo === r.gruppo) { m.forte = Math.max(m.forte, u.v); if (u.v > 3) this.urto(u.v * 0.5); if (u.b.nome === 'head') m.testa = Math.max(m.testa, u.v); } const a = u.o && this.auto_.find((q) => q.ob === u.o); if (a && u.v > 2.5) this.tocca(a, u, u.b.nome === 'moto' ? 1 : 0.35); } m.alto = Math.max(m.alto, Math.min(...Object.values(r.p).map((b) => b.p[1])) - 0.1); const dx = p[0] - this.da[0], dz = p[2] - this.da[1], q = this.dir ? dx * this.dir[0] + dz * this.dir[1] : Math.hypot(dx, dz); m.volo = Math.max(m.volo, q); m.indietro = Math.max(m.indietro || 0, -q); }
+    if (this.r) { this.tr += dt; F.passo(dt); if (this.inv && this.inv.r === this.r) this.inv.passo(dt); if (this.V) this.V.dopo(dt); this.r.segui(dt); const r = this.r, p = r.centro, m = this.mis; for (const u of F.urti) { if (u.b.gruppo === r.gruppo) { m.forte = Math.max(m.forte, u.v); if (u.v > 3) this.urto(u.v * 0.5); if (u.b.nome === 'head') m.testa = Math.max(m.testa, u.v); } const a = u.o && this.auto_.find((q) => q.ob === u.o); if (a && u.v > 2.5) this.tocca(a, u, u.b.nome === 'moto' ? 1 : 0.35); } m.alto = Math.max(m.alto, Math.min(...Object.values(r.p).map((b) => b.p[1])) - 0.1); const dx = p[0] - this.da[0], dz = p[2] - this.da[1], q = this.dir ? dx * this.dir[0] + dz * this.dir[1] : Math.hypot(dx, dz); m.volo = Math.max(m.volo, q); m.indietro = Math.max(m.indietro || 0, -q); }
     for (const q of this.altri) q.r.segui(dt);
     for (const a of this.auto_) if (a.dopo) { [a.ob.x, a.ob.z, a.ob.yaw] = a.dopo; a.dopo = null; } this.disegna();
   }

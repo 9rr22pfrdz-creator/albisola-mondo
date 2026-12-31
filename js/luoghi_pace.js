@@ -2,9 +2,9 @@
 // la strada che ci passa sotto; i ponti della via coi guard-rail, il ponticello delle staccionate, le due pareti di roccia, la passerella privata, le pensiline, il segnale
 // a sbraccio delle strisce, il portale della villa, il traliccio, la tettoia del distributore. Quote assolute dalla carta; nessuna scritta e nessun marchio.
 // Terreno abbassato sotto il portico e impalcati allargati: tools/ponti.py. s = metri lungo il muro, t = verso fuori, y = quota.
-import { asse } from './luoghi_centro.js?v=gt95';
-import { sc, tondo, tornio, ingombro } from './luoghi_paesi.js?v=gt95';
-import { TR } from './trame.js?v=gt95';
+import { asse } from './luoghi_centro.js?v=gt96';
+import { sc, tondo, tornio, ingombro } from './luoghi_paesi.js?v=gt96';
+import { TR } from './trame.js?v=gt96';
 
 const PI = Math.PI, caso = (a) => { const s = Math.sin(a * 127.1) * 43758.5453; return s - Math.floor(s); };
 const CREMA = 0xf4e0c6, ROSA = 0xe9b9a6, ARD = 0x979189, ARD2 = 0x88827b, MARMO = 0xe6e1d8, SCURO = 0x2b2725;

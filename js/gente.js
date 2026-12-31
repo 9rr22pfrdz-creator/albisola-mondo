@@ -6,8 +6,8 @@
 // fotogramma, chi è lontano ogni 2-4 fotogrammi, chi è fuori campo mai. Le pose speciali (mani in alto, volante, sella, ginocchio…) le
 // decide ancora il burattino a blocchi (js/foot.js) e qui si riportano sulle ossa. Se i file non arrivano resta la gente a blocchi.
 import * as THREE from 'three';
-import { PERSONA, loadPersona } from './persona.js?v=gt95';
-import { scomprimi } from './comprimi.js?v=gt95';
+import { PERSONA, loadPersona } from './persona.js?v=gt96';
+import { scomprimi } from './comprimi.js?v=gt96';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, PI2 = Math.PI * 2;
 const F32 = Float32Array, NB = 28, ROW = (NB + 2) * 3;   // ossa, radice (riga 28), oggetto in mano (riga 29): tre pixel ciascuna
@@ -196,7 +196,7 @@ export class Anima {
   step(w, dt, J, k = 1) {
     const D = GENTE.D, C = D.clips, B = this.B, Q = this.Q, H = this.H, sp = w.speed || 0, t = (this.t += dt * this.rate); dt = Math.min(dt, 0.2); let key = 'g', grip = 0, phone = 0, plant = 0, look = 1;
     const full = w.clip || w.cower || w.kneel || w.ride || (w.atk && w.atk.n === 2);
-    this.st = w; this.cow = (w.cower || w.cover) && !w.rag && !w.die; if (w.rag) { key = this.fallen(w, Q, H, J); look = 0; }
+    this.st = w; this.cow = (w.cower || w.cover) && !w.rag && !w.die; if (w.rag) { key = w.lancio && !w.carried && !w.laid && w.mode !== 'getup' ? this.fisico(w, Q, H) : this.fallen(w, Q, H, J); look = 0; }
     else if (w.die > 0) { key = 'die'; samp(C.death, w.die * C.death.d, Q, H); look = 0; }   // cade all'indietro da dove sta (js/heist.js)
     else if (w.still) { key = 's'; puppet(J, B, k, 0, Q, H); look = 0; }
     else if (full) { key = 'p'; puppet(J, B, k, w.ride || w.clip ? 0.5 : 0.85, Q, H); grip = (w.held && !w.dead) || (w.ride && !w.rest) ? 1 : 0; look = 0; if (w.sitk > 0) { samp(C.sitTalk, t, Q2, H2); mix(Q, H, Q2, H2, w.sitk, w.sitm ? MAR : MARM); } if (w.ride) { const b = Math.sin(t * 1.5) * 0.012; pre(Q, BI.sp2, qset(T1, 1, 0, 0, b)); pre(Q, BI.head, qset(T1, 1, 0, 0, -b)); } }
@@ -231,7 +231,7 @@ export class Anima {
   // dita, dissolvenza dalla posa di prima, appoggio a terra
   finish(key, dt, grip, phone, plant) {
     const Q = this.Q, H = this.H, B = this.B, G = B.fing[grip > 0.9 ? 2 : grip > 0.5 ? 1 : 0], R = BI.fingR * 4, L = BI.fingL * 4; const GL = B.fing[phone ? 0 : grip > 0.9 ? 2 : this.st && this.st.mg > 0.5 ? 1 : 0]; for (let i = 0; i < 12; i++) { Q[R + i] = G[i]; Q[L + i] = GL[12 + i]; }
-    if (key !== this.key) { if (!this.first) { this.F.set(this.V); cp(this.FH, this.VH); this.fl = this.fade = key === 'fall' ? 0.12 : 0.28; } this.key = key; }
+    if (key !== this.key) { if (!this.first) { this.F.set(this.V); cp(this.FH, this.VH); this.fl = this.fade = key === 'fis' ? 0 : this.key === 'fis' ? 0.45 : key === 'fall' ? 0.12 : 0.28; } this.key = key; }
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); if (f > 0) mix(Q, H, this.F, this.FH, f * f * (3 - 2 * f)); }
     const f0 = this.first; this.first = false; this.V.set(Q); cp(this.VH, H); this.phone = phone;
     let hy = B.hipY + H[1] * B.leg; fk(B, Q, H[0] * B.leg, hy, H[2] * B.leg);
@@ -246,6 +246,14 @@ export class Anima {
     if (plant) {   // piedi a terra: chi cammina ha sempre un piede giù, chi corre non va mai sotto
       const low = Math.min(WP[BI.footR][1] - B.ankY, WP[BI.footL][1] - B.ankY, WP[BI.toeR][1] - B.toeY, WP[BI.toeL][1] - B.toeY), d = plant === 2 ? low : Math.min(0, low); if (d !== 0) for (let i = 0; i < NB; i++) WP[i][1] -= d;
     }
+  }
+  // (gt96) il corpo com'è adesso, per la fisica (js/anatomia.js): ossa nel sistema della figura, in metri veri
+  corpo() {
+    const B = this.B, s = this.s, H = this.VH; fk(B, this.V, H[0] * B.leg, B.hipY + H[1] * B.leg, H[2] * B.leg);
+    if (!B.fis || B.fis.s !== s) B.fis = { s, D: { bones: GENTE.D.H.names.map((n, i) => ({ n, p: PAR[i], o: Array.from(B.o[i], (v) => v * s) })) }, legL: B.leg * s, hipY: B.hipY * s }; return { D: B.fis.D, WP: WP.map((v) => Array.from(v, (k) => k * s)), WQ: WQ.map((q) => Array.from(q)) };
+  }
+  fisico(p, Q, H) {
+    const B = this.B, r = p.lancio, A = this.AF || (this.AF = { Q: many(V4, NB), H: V3() }); if (!B.fis) this.corpo(); r.corpo({ legL: B.fis.legL, hipY: B.fis.hipY, dita() {} }, A, 0); for (let i = 0; i < NB; i++) put4(Q, i, A.Q[i]); H[0] = A.H[0]; H[1] = A.H[1]; H[2] = A.H[2]; return 'fis';
   }
   // a terra e in volo: il corpo gira attorno al bacino come dice la folla (p.rx, p.roll, p.by); da supino gli arti della caduta vera, da prono
   // quelli del burattino; per rialzarsi la mossa vera
