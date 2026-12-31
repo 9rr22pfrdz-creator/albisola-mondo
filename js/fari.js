@@ -4,20 +4,22 @@
 // di chi gioca. I muri fermano il fascio (gt97): ogni faro ha 24 direzioni,
 // e per ognuna la distanza del primo muro (raccogli e ombra, qui sotto). Prima erano tre misure sole e i muri di sostegno non contavano: la luce passava dietro gli angoli
 import * as THREE from 'three';
-export const FASCI = { n: 0, k: 1, P: null, D: null, C: null, S: null };
+export const FASCI = { n: 0, k: 1, P: null, D: null, C: null, S: null, Q: null };
 const RAG = 24, SM = 0.8, IND = 1.5;   // direzioni per fascio; quanto si allarga (lato / avanti); da quanto dietro al faro si misura
+const PIA = 24, PF = Array.from({ length: 8 }, (_, u) => 40 * u / (8 - u));   // (gt98) il piano più basso che il faro vede: tre linee (destra, centro, sinistra), otto distanze l'una, più fitte da vicino
 // fari dal basso su chiese e torri (data/monumenti.json, tools/monumenti.py): i più in vista. A: centro x e z, verso; B: mezzi lati, piede, forza 0…1 (negativa: luce bianca)
 export const MONUMENTI = { n: 0, L: [], A: null, B: null, F: new Float32Array(1), x: 1e9, z: 0 };
 
 // prima di luceSetup (js/luce.js), che calcola il punto nel mondo (luP) anche per loro
 export function fariSetup(n, nm) {
   const Q = MONUMENTI; Q.n = nm; Q.A = new Float32Array(nm * 4); Q.B = new Float32Array(nm * 4);
-  const F = FASCI; F.n = n; F.P = new Float32Array(n * 4); F.D = new Float32Array(n * 4); F.C = new Float32Array(n * 4); F.S = new Float32Array(n * RAG);
-  for (const k of ['lambert', 'phong', 'standard', 'physical', 'toon']) { const S = THREE.ShaderLib[k]; S.uniforms.uFaroP = { value: F.P }; S.uniforms.uFaroD = { value: F.D }; S.uniforms.uFaroC = { value: F.C }; S.uniforms.uFaroS = { value: F.S }; S.uniforms.uMonA = { value: Q.A }; S.uniforms.uMonB = { value: Q.B }; S.uniforms.uMonF = { value: Q.F }; }
+  const F = FASCI; F.n = n; F.P = new Float32Array(n * 4); F.D = new Float32Array(n * 4); F.C = new Float32Array(n * 4); F.S = new Float32Array(n * RAG); F.Q = new Float32Array(n * PIA);
+  for (const k of ['lambert', 'phong', 'standard', 'physical', 'toon']) { const S = THREE.ShaderLib[k]; S.uniforms.uFaroP = { value: F.P }; S.uniforms.uFaroD = { value: F.D }; S.uniforms.uFaroC = { value: F.C }; S.uniforms.uFaroS = { value: F.S }; S.uniforms.uFaroQ = { value: F.Q }; S.uniforms.uMonA = { value: Q.A }; S.uniforms.uMonB = { value: Q.B }; S.uniforms.uMonF = { value: Q.F }; }
   THREE.ShaderChunk.lights_pars_begin += `
 uniform vec4 uFaroP[ ${n} ];   // dove sono i fari, forza (0 = fine della lista)
 uniform vec4 uFaroD[ ${n} ];   // direzione x e z, pendenza, abbagliante 0…1
 uniform vec4 uFaroC[ ${n} ], uFaroS[ ${n * RAG / 4} ];   // colore, quanto lo spegne un lampione; 1 / distanza del primo muro nelle 24 direzioni
+uniform vec4 uFaroQ[ ${n * PIA / 4} ];   // quota del piano più basso che si vede dal faro: 3 linee per 8 distanze
 uniform vec4 uMonA[ ${nm} ], uMonB[ ${nm} ]; uniform float uMonF[ 1 ];
 `;
 }
@@ -35,13 +37,17 @@ if ( uFaroP[ 0 ].w > 0.0 ) {
 		float fw = abs( fb ) / ( 1.6 + fa * mix( 0.74, 0.46, fd.w ) ); if ( fw > 1.0 ) continue;
 		float fx = clamp( fs * ${(0.5 * (RAG - 1) / SM).toFixed(4)} + ${(0.5 * (RAG - 1)).toFixed(2)}, 0.0, ${(RAG - 1.001).toFixed(3)} ); int f0 = int( fx ), f1 = f0 + 1;
 		float fl = mix( uFaroS[ i * ${RAG / 4} + f0 / 4 ][ f0 % 4 ], uFaroS[ i * ${RAG / 4} + f1 / 4 ][ f1 % 4 ], fract( fx ) );   // fra due direzioni cambia dritto l'inverso della distanza: su un muro piano è esatto
-		float fo = 1.0 - clamp( ( ( fa + ${IND.toFixed(1)} ) * fl - 1.0 - ( 0.3 + 0.04 * fa ) * fl ) / max( ( 0.9 + 0.06 * fa ) * fl, 1e-4 ), 0.0, 1.0 ); if ( fo <= 0.0 ) continue;
+		float fo = 1.0 - clamp( ( ( fa + ${IND.toFixed(1)} ) * fl - 1.0 - ( 0.25 + 0.03 * fa ) * fl ) / max( ( 0.6 + 0.04 * fa ) * fl, 1e-4 ), 0.0, 1.0 ); if ( fo <= 0.0 ) continue;
 		float de = 1.0 - smoothstep( -0.20, 0.10, fs );   // la parte destra dell'anabbagliante va più lontano
 		float fr = fa / mix( mix( 46.0, 76.0, de ), fm, fd.w ), fg = max( 0.0, 1.0 - fr * fr ); fg *= fg * mix( 0.5, 1.0, smoothstep( 2.0, 14.0, fa ) );
 		float fj = mix( ( 0.05 * de - 0.01 ) * fa, 0.5 + 0.010 * fa, fd.w ), fk = 1.0 - smoothstep( fj, fj + mix( 0.4 + 0.10 * fa, 2.1 + 0.026 * fa, fd.w ), fe );   // il taglio in alto; quello dell'abbagliante corre quasi parallelo alla strada
+		float gu = 8.0 * fa / ( fa + 40.0 ), gz = clamp( fs * 2.0 + 1.0, 0.0, 1.999 ); int g0 = int( gu ), g1 = g0 + 1, h0 = i * 6 + int( gz ) * 2, h1 = h0 + 2;   // (gt98) sotto l'impalcato su cui viaggia, e dietro un dosso o una collina, la luce non arriva
+		float gy = luP.y - mix( mix( uFaroQ[ h0 + g0 / 4 ][ g0 % 4 ], uFaroQ[ h0 + g1 / 4 ][ g1 % 4 ], fract( gu ) ), mix( uFaroQ[ h1 + g0 / 4 ][ g0 % 4 ], uFaroQ[ h1 + g1 / 4 ][ g1 % 4 ], fract( gu ) ), fract( gz ) );
+		fk *= smoothstep( - 1.7 - 0.02 * fa, - 0.4 - 0.01 * fa, gy ); if ( fk <= 0.0 ) continue;
 		float fq = 1.0 - fw * fw; fq *= fq * fq;
 		vec3 fL = normalize( vec3( - fd.x * fa - fv.x * 0.15, 0.24 * fa + 0.8, - fd.y * fa - fv.z * 0.15 ) );
 		float fd1 = dot( faN, fL ), fn = clamp( ( fd1 + 0.45 ) * 2.0, 0.0, 1.0 ) * ( 0.29 + 0.11 * abs( faN.y ) + 0.22 * fd1 );   // un muro di fronte prende poco più della strada
+		fn *= 1.0 - smoothstep( 0.02, 0.10, dot( faN, fv ) / ( fa + 1.0 ) );   // le facce girate dall'altra parte (la strada sopra un cavalcavia, vista da sotto) no
 		faS += uFaroC[ i ].rgb * ( fp.w * fg * fk * fq * fn * smoothstep( 0.0, 3.5, fa ) * fo / ( 1.0 + uFaroC[ i ].w * luK ) * ( 1.0 + fd.w * 0.5 ) );
 	}
 	faS *= 1.0 / ( 1.0 + 0.16 * faS.r );   // due fasci sullo stesso punto non bruciano
@@ -57,10 +63,10 @@ if ( uMonF[ 0 ] > 0.0 ) for ( int i = 0; i < ${MONUMENTI.n}; i ++ ) {
 #endif
 `;
 }
-// lista: { x, y, z, sx, sz, p (pendenza), I, abb, c: [r, g, b], lam (quanto lo spegne un lampione), S: le 24 direzioni }. null: spenti (stanze, miniature, mappe)
+// lista: { x, y, z, sx, sz, p (pendenza), I, abb, c: [r, g, b], lam (quanto lo spegne un lampione), S: le 24 direzioni, Q: il piano sotto }. null: spenti (stanze, miniature, mappe)
 export function fariUpdate(lista) {
   const { n, P, D, C, S } = FASCI; if (!n) return; let w = 0;
-  if (lista) for (const o of lista) { if (w === n) break; if (!(o.I > 0.004)) continue; S.set(o.S, w * RAG); const j = w++ * 4; P[j] = o.x; P[j + 1] = o.y; P[j + 2] = o.z; P[j + 3] = o.I; D[j] = o.sx; D[j + 1] = o.sz; D[j + 2] = o.p; D[j + 3] = o.abb; C[j] = o.c[0]; C[j + 1] = o.c[1]; C[j + 2] = o.c[2]; C[j + 3] = o.lam; }
+  if (lista) for (const o of lista) { if (w === n) break; if (!(o.I > 0.004)) continue; S.set(o.S, w * RAG); FASCI.Q.set(o.Q, w * PIA); const j = w++ * 4; P[j] = o.x; P[j + 1] = o.y; P[j + 2] = o.z; P[j + 3] = o.I; D[j] = o.sx; D[j + 1] = o.sz; D[j + 2] = o.p; D[j + 3] = o.abb; C[j] = o.c[0]; C[j + 1] = o.c[1]; C[j + 2] = o.c[2]; C[j + 3] = o.lam; }
   if (w < n) P[w * 4 + 3] = 0;
 }
 
@@ -103,6 +109,28 @@ export function ombra(c, x, z, sx, sz) {
   }
   return S;
 }
+// (gt98) Il pavimento davanti a un faro. Prima la luce non aveva limite in basso: chi passava su un cavalcavia, su un viadotto o in autostrada illuminava le vie di sotto.
+// Su tre linee si segue la superficie (strada, impalcato, terreno) e si tiene il punto più basso che dal faro si vede: il piano stesso, o la retta che sfiora il ciglio o il
+// dosso già passato. Oltre un ciglio si continua a cercare alla quota della strada, così un ponte che riprende si ritrova. y: il faro, y0: la strada sotto le ruote, R fin dove
+const PASSI = [3, 6, 10, 14, 19, 24, 30, 37, 45, 55, 67, 80, 96, 114, 134, 155, 175], _s = new Float32Array(PASSI.length);
+export function profilo(c, W, x, y, z, sx, sz, y0, R) {
+  const Q = c.faT || (c.faT = new Float32Array(PIA)), tubo = W.groundAt(x, z) > y0 + 3; let n = 1; while (n < PASSI.length && PASSI[n - 1] < R) n++;
+  for (let l = 0; l < 3; l++) {
+    if (tubo && l !== 1) continue; const f = (l - 1) * 0.5; let rif = y0, a = 0;   // in galleria ai lati c'è il monte: vale la linea di mezzo
+    for (let i = 0; i < n; i++) {
+      const d = PASSI[i], b = f * (d + 1.5), p = d - a; let s = W.surfaceAt(x + sx * d + sz * b, z + sz * d - sx * b, rif + 0.12 * p, 1.2); a = d;
+      if (tubo && s > rif + 2 + 0.25 * p) s = rif; _s[i] = s; if (s > rif - 0.8 - 0.25 * p) rif = s;
+    }
+    let m = -1e9, j = 0; Q[l * 8] = y0;
+    for (let k = 1; k < 8; k++) {   // fra due distanze si va in linea retta: si tiene il minimo attorno e le creste più vicine del nodo prima, così il muro che ferma la luce resta acceso
+      while (j < n && PASSI[j] <= PF[k - 1]) { m = Math.max(m, (_s[j] - y) / PASSI[j]); j++; }
+      let b = 1e9; for (let i = j; i < n && PASSI[i] < (k < 7 ? PF[k + 1] : 1e9); i++) b = Math.min(b, _s[i]); if (k === 1) b = Math.min(b, y0); if (b > 1e8) b = _s[n - 1] - 2; Q[l * 8 + k] = Math.max(b, y + m * PF[k]);
+    }
+  }
+  if (tubo) for (let k = 0; k < 8; k++) Q[k] = Q[16 + k] = Q[8 + k];
+}
+// si passa piano dal piano di prima a quello nuovo: k 1 subito
+export function piano(c, k) { const T = c.faT, Q = c.faQ; if (!Q) return (c.faQ = Float32Array.from(T)); for (let i = 0; i < PIA; i++) Q[i] += (T[i] - Q[i]) * k; return Q; }
 // quanta strada libera c'è davanti (per la luce semplice delle auto lontane, js/traffic.js)
 export function libero(S) { let w = 0; for (let i = RAG / 2 - 3; i < RAG / 2 + 3; i++) if (S[i] > w) w = S[i]; return w > 0 ? 1 / w - IND : 99; }
 

@@ -24,7 +24,7 @@ const PAL = {
 };
 // aria: velo in distanza e nebbia bassa (1/m): giorno, tramonto, notte. Tono: tinta delle ombre e delle luci, saturazione, esposizione
 const VELO = [2.6e-4, 3.2e-4, 4.0e-4], BASSA = [1.2e-4, 3.4e-4, 5.0e-4], ALTA = 45;
-const TINTE = [[0.97, 1, 1.05, 1.02, 1, 0.965, 0.06, 1.0], [0.92, 0.97, 1.12, 1.06, 1, 0.9, 0.1, 1.08], [0.88, 0.98, 1.16, 1.05, 1, 0.9, 0.04, 1.0]];
+const TINTE = [[0.97, 1, 1.05, 1.02, 1, 0.965, 0.06, 1.0], [0.92, 0.97, 1.12, 1.06, 1, 0.9, 0.1, 1.08], [0.88, 0.98, 1.16, 1.02, 1, 0.95, 0.04, 1.0]];
 export const RISE = 6.0, SET = 20.75;   // alba e tramonto (ore): giornate lunghe, il sole va giù verso le 20:45
 
 export const DN = {

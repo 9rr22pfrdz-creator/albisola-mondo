@@ -87,7 +87,8 @@ export class Bagliori {
     const { r, T, R, L, mL, mS, mP, mR } = this, gl = r.getContext(), I = r.info.render, ca = I.calls, tr = I.triangles, ac = r.autoClear, n = L.n, pesi = L.pesi; r.autoClear = false; r.setRenderTarget(null);
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.fondo);   // la profondità non serve più: una scheda a tasselli non la scrive in memoria
     r.copyFramebufferToTexture(this.cop);
-    const s = 0.9 - 0.3 * DN.lamps; mL.uniforms.uL.value.set(s, 1 / (1 - s), 3.2);
+    const s = 0.9 - 0.1 * DN.lamps;   // (gt98) era 0,6 di notte: splendevano anche righe bianche, targhe e muri chiari, e da vicino sembrava tutto velato
+    mL.uniforms.uL.value.set(s, 1 / (1 - s), 3.2);
     this.fai(mL, this.cop, T[0]); for (let i = 1; i < n; i++) this.fai(this.mG, T[i - 1], T[i]);
     if (this.kr > 0) { this.fai(mR[0], T[L.raggi], R[0]); this.fai(mR[1], R[0], R[1]); }
     const C = mS.uniforms.uC.value, A = mS.uniforms.uA;

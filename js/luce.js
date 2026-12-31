@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 export const NB = 8, LATO = 128, TT = 200, FINE = 700;
 const P = TT / LATO, DIR = 96, ORLO = 42, EPS = 2e-4, NP = LATO * LATO;
-export const AMBRA = [1.0, 0.6, 0.26], BIANCA = [0.86, 0.92, 0.88], VETRINA = [1.0, 0.8, 0.55];
+export const AMBRA = [0.97, 0.665, 0.375], BIANCA = [0.86, 0.92, 0.88], VETRINA = [1.0, 0.8, 0.55];
 export const LUCE = { M: new Float32Array(4), k: 1.35, T: null, C: null, posti: [], fatti: 0, ms: 0 };   // M: angolo del mondo x e z, 1 / lato della trama, forza (0 = spenta)
 
 const A = new Float32Array(NP), DX = new Float32Array(NP), DZ = new Float32Array(NP), H = new Float32Array(NP), W = new Float32Array(NP), TI = new Float32Array(NP), VE = new Float32Array(NP), PF = new Float32Array(DIR + 1);

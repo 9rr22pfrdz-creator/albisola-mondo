@@ -1318,6 +1318,14 @@ export class Traffic {
     }
   }
 
+  // (gt98) i fari accesi visti da davanti (js/fanali.js)
+  fanali(F, night) {
+    if (night > 0.5) for (const c of this.cars) {
+      if (c.dead || c.burn || c.wreck || c.fly) continue; if (c.rib) this._q.copy(c.rib.quat); else this._q.setFromEuler(this._e.set(-c.pitch + (c.tuf || 0), c.yaw, c.roll || 0));
+      F.metti(this.shapes[c.k].meshes[0].m.geometry, c.rib ? c.rib.pos : this._p.set(c.x, c.y + (c.fy || 0), c.z), this._q, night, c.abb || 0, c.own && c.own.dmg ? c.own.dmg.fariR : null);
+    }
+  }
+
   // (gt71 foto) a traffico fermo è cambiata l'ora: fari e macchie sull'asfalto. Al primo fotogramma di gioco li rifà update
   luci(night) {
     const U = this.mat.userData.u.uLamp.value, B = this.beams; U.x = 2.4 * night; U.y = 0.3 + 0.8 * night; if (!B) return; let nb = 0; this.maN++;

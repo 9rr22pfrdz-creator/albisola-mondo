@@ -53,7 +53,8 @@ import { Explosives } from './explosives.js?v=gt97';
 import { loadSignFonts } from './signs.js?v=gt97';
 import { Campi } from './campo.js?v=gt97';   // (gt59 campo)
 import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra, bordoOmbra, tonoStanza } from './daynight.js?v=gt97';
-import { fariSetup, fariFine, fariUpdate, raccogli, ombra, libero, FASCI, MONUMENTI, monumentiPasso } from './fari.js?v=gt97';
+import { Fanali } from './fanali.js?v=gt97';   // i fari visti da davanti
+import { fariSetup, fariFine, fariUpdate, raccogli, ombra, libero, profilo, piano, FASCI, MONUMENTI, monumentiPasso } from './fari.js?v=gt97';
 import { LUCE, luceSetup, lucePasso, luceRifai } from './luce.js?v=gt97';   // luce dei lampioni (gt91)
 import { ARIA, ARIA_GLSL, ariaNebbia, ariaTono } from './aria.js?v=gt97';   // cielo, nebbia e tono (gt91)
 import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt97';
@@ -949,7 +950,7 @@ function hornSet(on) {
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
-const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.onBail = (c) => flee(c); traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
+const FAN = new Fanali(scene), traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.onBail = (c) => flee(c); traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 genteReady(() => { clearRiders(); traffic.reride(); for (const v of VEHICLES) if (v.two) for (const f of warmTraffico(v.i)) LAV.metti(f, 2); });   // piloti già fatti a blocchi: si rifanno
 // (gt64) le auto disegnate sono arrivate a mondo già fatto (rete lenta): si cambia la forma a quelle in giro, coi loro danni
 function rifaiAuto() {
@@ -2765,7 +2766,7 @@ const SFIDE = new Sfide({ ...ACTH, scene, world, car, hero, HERO, HM, VOL, camer
 VOL.para.ali = SFIDE.tuta;
 // modalità foto (js/foto.js): da P, dal menu e dal controller si passa di qui
 const FOTO = new Foto({ scene, world, car, hero, HERO, HM, VOL, camera, camPos, camLook, renderer, DN, OPT, saveOpt, ST, K, audio, isTouch, JOY, CMD: () => CMD, INT, NOW: () => NOW, flash: (t) => flash(t), luogo: () => { const [x, z] = herePos(), q = zoneAt(ZONES, x, z); return q; },
-  veicolo: () => VEHICLES[NOW.veh], luci: () => { dnUpdate(0); traffic.luci(DN.lamps); }, segniVari: () => [NFX.strip, ...NFX.arrows.map((A) => A.grp), ...INT.pool.flatMap((q) => [q.sp, q.pl]), ARM.mark] });
+  veicolo: () => VEHICLES[NOW.veh], luci: () => { dnUpdate(0); traffic.luci(DN.lamps); fanali(); }, segniVari: () => [NFX.strip, ...NFX.arrows.map((A) => A.grp), ...INT.pool.flatMap((q) => [q.sp, q.pl]), ARM.mark] });
 const fotoNo = () => ST.started && !LIFE.dead && !!(INT.st || SV.st);   // al chiuso no: glielo si dice
 function fotoTasto() { if (fotoVai()) return true; if (fotoNo()) flash('Qui la foto non si può fare'); return false; }
 function fotoVai() { if (!FOTO.pronta || FOTO.on || !ST.started || ST.paused || LIFE.dead || INT.st || SV.st || MENU.open || MAP.open || SVI.cam) return false; writeSave(); lasciaTutto(); return FOTO.apri(); }
@@ -2996,7 +2997,11 @@ function dayNight(dt, fx, fz) {
 function luciMie() { return ST.fari === 'on' || ST.fari === 'abb' ? 1 : ST.fari === 'off' ? 0 : DN.lamps; }
 function fariGira() {   // il primo colpo fa sempre vedere qualcosa: di notte abbaglianti, di giorno accesi
   const v = VEHICLES[NOW.veh]; if (ST.mode !== 'car' || v.volo || v.bici || NOW.dead) return; const g = DN.lamps > 0.3 ? ['auto', 'abb', 'off'] : ['auto', 'on', 'abb'], i = g.indexOf(ST.fari || 'auto');
-  ST.fari = g[(i + 1) % 3]; audio.click(0.2, 1500); flash(FARI[ST.fari]);
+  ST.fari = g[(i + 1) % 3]; audio.click(0.2, 1500); flash(ST.fari === 'off' && DN.lamps > 0.3 ? 'Luci di posizione' : FARI[ST.fari]);
+}
+function fanali() {   // (gt98) js/fanali.js
+  const v = VEHICLES[NOW.veh]; FAN.apri(); if (OPT.traffic !== 'off') traffic.fanali(FAN, DN.lamps);
+  if (ST.mode === 'car' && !v.volo && !v.boat && !NOW.dead) FAN.metti(NOW.group, NOW.group.position, NOW.group.quaternion, luciMie(), MIOFARO.abb, NOW.dmg && NOW.dmg.fariR); FAN.chiudi();
 }
 // fasci dei fari (gt91, js/fari.js): il mio e quelli delle auto del traffico più vicine a dove si guarda
 const FA = [], FAO = [], MURI = [], MIOFARO = { abb: 0 }, FARO_K = 9.5; let faroG = 0, faroT = 0;
@@ -3004,7 +3009,7 @@ function fasci(cx, cz) {
   FA.length = 0; let n = 0; const notte = DN.lamps, t = performance.now(), dt = Math.min(0.1, (t - faroT) / 1000), v = VEHICLES[NOW.veh]; faroT = t; faroG++;
   const metti = (c, x, y, z, yaw, p, I, abb, L, k, lam) => { const o = FAO[n] || (FAO[n] = { c: null }); n++; const sx = Math.sin(yaw), sz = Math.cos(yaw); o.x = x + sx * L * 0.42; o.z = z + sz * L * 0.42; o.y = y + 0.72; o.sx = sx; o.sz = sz; o.p = p; o.I = I; o.abb = abb; o.c = HEAD; o.di = c; o.k = k; o.lam = lam; FA.push(o); return o; };
   // i muri attorno a un faro: si cercano ogni tanto, le ombre si rifanno a ogni fotogramma (gt97, js/fari.js)
-  const muri = (o, R) => { MURI.length = 0; raccogli(o.di, world.nearColliders(o.x + o.sx * R * 0.5, o.z + o.sz * R * 0.5, R * 0.62, MURI), o.x, o.y, o.z, o.sx, o.sz, o.p, R); };
+  const muri = (o, R) => { MURI.length = 0; raccogli(o.di, world.nearColliders(o.x + o.sx * R * 0.5, o.z + o.sz * R * 0.5, R * 0.62, MURI), o.x, o.y, o.z, o.sx, o.sz, o.p, R); profilo(o.di, world, o.x, o.y, o.z, o.sx, o.sz, o.y - 0.72, R); };
   const buoni = NOW.dmg ? 1 - (NOW.dmg.fariR[0] + NOW.dmg.fariR[1]) * 0.5 : 1;   // con un faro rotto metà luce
   if (ST.mode === 'car' && !v.volo && !NOW.dead && buoni > 0 && !car.rib) {
     const on = luciMie(); MIOFARO.abb += ((ST.fari === 'abb' ? 1 : 0) - MIOFARO.abb) * Math.min(1, dt * 12);
@@ -3023,7 +3028,7 @@ function fasci(cx, cz) {
     const mio = FA.length && FA[0].k < 0 ? 1 : 0; FA.sort((a, b) => a.k - b.k); const P = FASCI.n, cut = FA.length > P ? Math.min(120, FA[P].k) : 120;
     for (let i = mio; i < FA.length; i++) { const o = FA[i], f = i < P ? clamp((cut - o.k) / (0.3 * cut), 0, 1) : 0; o.I *= f; o.di.faF = f; }
   }
-  for (const o of FA) if (o.I > 0.004) o.S = ombra(o.di, o.x, o.z, o.sx, o.sz);
+  for (const o of FA) if (o.I > 0.004) { o.S = ombra(o.di, o.x, o.z, o.sx, o.sz); o.Q = piano(o.di, Math.min(1, dt * 14)); } else o.di.faQ = null;
   fariUpdate(FA);
 }
 // chi guida nel traffico tiene gli abbaglianti solo dove non ci sono lampioni e nessuno gli viene incontro o gli sta davanti
@@ -3350,7 +3355,7 @@ function frame(now) {
   for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; if (w.prop || car.S.volo) w.spin.rotation.x = car.wheelRot; else { const d = car.wheelRot - giroV[0] + (w.front ? 0 : car.rotR - giroV[1]); if (d) w.spin.rotation.x = (w.spin.rotation.x + passoVisto(d, passoMax(w.spin.geometry))) % (Math.PI * 2); } if (w.front) w.steer.rotation.y = car.steer * (due96 && ST.mode === 'car' ? (car.wh > 0.05 ? 0.4 : 1) : NOW.two ? 0.5 : 1); }
   giroV[0] = car.wheelRot; giroV[1] = car.rotR;
   poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
-  NOW.night(ST.mode === 'car' || CORSA.on || (car.S.volo && car.fly) ? luciMie() * (ST.fari === 'abb' ? 1.7 : 1) * (NOW.dmg && NOW.dmg.fariR[0] && NOW.dmg.fariR[1] ? 0 : 1) : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
+  fanali(); NOW.night(ST.mode === 'car' || CORSA.on || (car.S.volo && car.fly) ? Math.max(luciMie() * (ST.fari === 'abb' ? 1.4 : 1), 0.35 * DN.lamps) * (NOW.dmg && NOW.dmg.fariR[0] && NOW.dmg.fariR[1] ? 0 : 1) : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand || car.reg > 0.08), car.gear === -1);   // reg: anche il recupero di un'elettrica accende gli stop (gt65)
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
