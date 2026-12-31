@@ -9,19 +9,19 @@
 // fai disegna i pezzi in più nella mesh dei muri del riquadro (colori lineari nei vertici): nessuna chiamata di disegno e
 // nessuno shader in più. S = { quad(a, b, c, d, col), tri(a, b, c, col), prism, post, ground(x, z), lin(0xrrggbb), coll, t, d,
 // lato(b, q) -> { a, b, u, n, L } (estremi, direzione lungo il lato, normale verso fuori, lunghezza), scatola(o, u, n, s0, s1, t0, t1, y0, y1, col) }
-import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt93';
-import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt93';
-import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt93';
-import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt93';
-import { CAPO, CAPO_PUNTI, CAPO_LONTANI } from './luoghi_capo.js?v=gt93';
-import { LEVANTE_PUNTI } from './luoghi_levante.js?v=gt93';
-import { PONENTE_PUNTI } from './luoghi_ponente.js?v=gt93';
-import { NORD_PUNTI } from './luoghi_nord.js?v=gt93';
-import { sopra } from './sopra.js?v=gt93';
-import { PONTI_PUNTI } from './ponti.js?v=gt93';
-import { LUCETO, LUCETO_PUNTI } from './luoghi_luceto.js?v=gt93';
-import { PACE, PACE_PUNTI } from './luoghi_pace.js?v=gt93';
-import { muriSalto } from './salti.js?v=gt93';
+import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt95';
+import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt95';
+import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt95';
+import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt95';
+import { CAPO, CAPO_PUNTI, CAPO_LONTANI } from './luoghi_capo.js?v=gt95';
+import { LEVANTE_PUNTI } from './luoghi_levante.js?v=gt95';
+import { PONENTE_PUNTI } from './luoghi_ponente.js?v=gt95';
+import { NORD_PUNTI } from './luoghi_nord.js?v=gt95';
+import { sopra } from './sopra.js?v=gt95';
+import { PONTI_PUNTI } from './ponti.js?v=gt95';
+import { LUCETO, LUCETO_PUNTI } from './luoghi_luceto.js?v=gt95';
+import { PACE, PACE_PUNTI } from './luoghi_pace.js?v=gt95';
+import { muriSalto } from './salti.js?v=gt95';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI, ...SUPERIORE, ...CAPO, ...LUCETO, ...PACE };

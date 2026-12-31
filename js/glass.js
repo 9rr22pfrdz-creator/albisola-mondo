@@ -5,8 +5,8 @@
 // torna al vetro opaco della sua geometria senza che si noti. I veicoli col modello proprio (guidati, ammaccati, lasciati) hanno i vetri
 // nel loro modello, perché si incrinano e si rompono (js/damage.js).
 import * as THREE from 'three';
-import { VEHICLES, vehHi, vicinaPronta } from './vehicles.js?v=gt93';
-import { GLASS_B } from './models.js?v=gt93';
+import { VEHICLES, vehHi, vicinaPronta } from './vehicles.js?v=gt95';
+import { GLASS_B } from './models.js?v=gt95';
 
 const IN = 40, OUT = 44;   // traffico: da qui in qua vetri trasparenti (il vetro è già opaco dai 36 m)
 const MAX = 420, VERTS = 60000;
@@ -43,12 +43,12 @@ export class Glass {
     const t = ++this.t, on = this.on, B = this.mesh;
     // in sosta: una lista di posti per ogni mesh di istanze; si riscrivono solo se la mesh è cambiata (riordino o auto abbattuta)
     for (const T of world.tiles.values()) if (T.cars) for (const S of T.cars) if (S.hi.size) for (const i of S.hi.keys()) {
-      const m = S.hi.get(i)[0]; if (!m.visible || !m.count) continue;
+      const m = S.hi.get(i)[0]; const nT = S.hi.get(i).auto ? S.hi.get(i).auto.length : 0; if (!nT) continue;   // (gt95) tutte, anche quelle che adesso non si disegnano (js/sosta.js)
       const gid = this.geoId(i); if (gid < 0) continue;
       let e = on.get(m); if (!e) on.set(m, e = { ids: [], v: -1, t });
-      e.t = t; const v = m.instanceMatrix.version; if (e.v === v && e.ids.length === m.count) continue; e.v = v;
-      while (e.ids.length < m.count) e.ids.push(this.take(gid)); while (e.ids.length > m.count) this.drop(e.ids.pop());
-      for (let k = 0; k < m.count; k++) if (e.ids[k] >= 0) { m.getMatrixAt(k, this._m); B.setMatrixAt(e.ids[k], this._m); }
+      e.t = t; const v = m.instanceMatrix.version - (m.riordini || 0); if (e.v === v && e.ids.length === nT) continue; e.v = v;
+      while (e.ids.length < nT) e.ids.push(this.take(gid)); while (e.ids.length > nT) this.drop(e.ids.pop());
+      for (let k = 0; k < nT; k++) if (e.ids[k] >= 0) { m.getMatrixAt(k, this._m); B.setMatrixAt(e.ids[k], this._m); }
     }
     for (const c of traffic.cars) {
       if (c.two || c.own || c.dead) continue;

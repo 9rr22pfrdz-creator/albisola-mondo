@@ -15,7 +15,7 @@
 // thr 0..1 (GAS premuto), brk 0..1 (FRENO premuto). La manetta resta dove la si lascia: GAS la alza, FRENO la abbassa (A.lev 0..1), così
 // il pollice destro riposa e resta libero per guardarsi attorno. Con le ruote a terra il FRENO frena subito; in volo, a manetta a zero, apre gli aerofreni.
 // Sull'elicottero invece GAS sale e FRENO scende finché li si tiene; lasciati tutti e due, tiene la quota.
-import { tocca, sagoma, cheCosa, piano, prepara, ALA, ROTORE, RUOTE, CARRELLO } from './contatto.js?v=gt93';
+import { tocca, sagoma, cheCosa, piano, prepara, ALA, ROTORE, RUOTE, CARRELLO } from './contatto.js?v=gt95';
 const G = 9.81, clamp = (v, a, b) => (v > a ? (v < b ? v : b) : a), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- le macchine. Velocità in m/s, accelerazioni in m/s², angoli in radianti.
@@ -114,7 +114,8 @@ export function stepVolo(car, dt, inp) {
     A.prep = 1; A.basso = car.y - g < 260;
   }
   if (A.prep) A.prep = !prepara(w, car.x, car.z, A.basso);   // gli indici di quello che si può urtare, un po' per volta prima che servano (gt71)
-  if (P.heli) heliStep(car, A, P, dt, thr, brk, pw);
+  if (A.rotta) { const q = A.rotta(dt); car.x = q[0]; car.y = q[1]; car.z = q[2]; car.fly = car.air = true; setPose(A, q[3], q[4], q[5]); A.V = [q[6], q[7], q[8]]; A.eng = 0.8; A.spool = 1; A.lev = 0.8; A.flying = 9; car.u = Math.hypot(q[6], q[8]); pose(car, A); }   // (gt94) la prova di volo: va per la sua rotta, uguale su ogni telefono
+  else if (P.heli) heliStep(car, A, P, dt, thr, brk, pw);
   else wingStep(car, A, P, dt, thr, brk, pw, inp);
   if (car.sink) { car.sink += dt; const g = w.groundAt(car.x, car.z); car.y = Math.max(-car.sink * 0.45, g - 0.4); car.pitch += (-0.16 - car.pitch) * Math.min(1, dt * 0.5); car.u *= 1 - Math.min(1, dt); }
   if (!(car.fly && Math.abs(car.x) < 1e6)) guard(car, A);

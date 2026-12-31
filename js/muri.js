@@ -14,8 +14,9 @@
 //   j: [sbalzo dei piani alti sul terreno, di quanto si allunga o si accorcia ai due capi per incontrare il lato vicino, 1 se lì si vede il fianco (due volte), piano da cui comincia] } } }
 // misure in centimetri, tinte come interi, -1 = nessuna
 import * as THREE from 'three';
-import { GLSL as FGLSL, TINTA, U as FU } from './facciate.js?v=gt93';
-import { planMuri } from './signs.js?v=gt93';
+import { conSpigoli, orlo, attributoOrlo } from './spigoli.js?v=gt95';
+import { GLSL as FGLSL, TINTA, U as FU } from './facciate.js?v=gt95';
+import { planMuri } from './signs.js?v=gt95';
 
 const LETTERE = '.fFpPvVbslgcaAod', CV = 9, AP = [   // per lettera: davanzale e architrave (metri dal pavimento, per un piano di 3,05), profondità del vano, prima casella dell'atlante
   [0, 0, 0, 0], [1.08, 2.48, 0.2, 0], [0.18, 2.5, 0.2, 4], [1.08, 2.48, 0.2, 0], [0.18, 2.5, 0.2, 4], [1.08, 2.48, 0.17, 0], [0.18, 2.55, 0.17, 4], [1.5, 2.35, 0.17, 23],
@@ -123,7 +124,7 @@ const CORPO = `
             el = mCasella(casella, u, gx, gy, m); el = mix(el, tin * (0.03 + 1.6 * el.g), m.r); if (vC.x > 15.5 && !alto) el = mix(el, vCs * dot(el, vec3(0.3, 0.6, 0.1)) * (casella < 12.5 ? 9.0 : casella < 13.5 ? 14.0 : casella < 14.5 ? 3.0 : 17.0), 1.0 - m.g);
             float acc, forza = 0.5; vec3 wc = tintaCasa(h21(vec2(hb * 3.1, hb)));
             if (alto) { acc = step(cod == 8.0 ? h21(vec2(vA.z + seme, 3.0)) * 0.8 : h21(vec2(hb * 5.7, fl + seme * 0.1)), uWin); if (cod == 8.0) wc = vec3(1.0, 0.86, 0.6); }
-            else if (tipo == 4.0 || tipo == 10.0) { acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop); wc = vec3(1.0, 0.86, 0.62); forza = 0.7; } else if (tipo == 2.0) { acc = step(0.001, uWin); wc = vec3(1.0, 0.84, 0.58); forza = 0.4; } else acc = step(st, uWin) * step(7.5, tipo);
+            else if (tipo == 4.0 || tipo == 10.0) { acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop); wc = vec3(1.0, 0.86, 0.62); forza = 0.4; } else if (tipo == 2.0) { acc = step(0.001, uWin); wc = vec3(1.0, 0.84, 0.58); forza = 0.3; } else acc = step(st, uWin) * step(7.5, tipo);
             nGlow = wc * m.g * acc * forza * (0.3 + 2.2 * dot(el, vec3(0.3, 0.6, 0.1))) * fondo;
           }
           if (cod == 8.0) el = mix(el, vec3(0.27, 0.32, 0.31), m.g * 0.55);   // le vetrate delle scale di giorno sono chiare
@@ -178,8 +179,9 @@ export function materialeMuri(muri, maschera, atlas, atlasTint, noise, DN) {
       vA = mA * 0.01; vB = vec4(mB.x * 0.001, mB.yz * 0.01, mB.w); vC = mC; vD = mD; vCw = cwall; vCg = cgf; vCs = csh; vCn = csign;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + PARS).replace('#include <color_fragment>', CORPO)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
+    conSpigoli(sh);
   };
-  m.customProgramCacheKey = () => 'muri4'; return m;
+  m.customProgramCacheKey = () => 'muri6'; return m;
 }
 export const ATTRIBUTI = ' mA:s4 mB:s4 mC:h4 mD:h4 cwall:u3n cgf:u3n csh:u3n csign:u3n';   // per i campioni (js/provini.js)
 
@@ -230,7 +232,7 @@ export class Muri {
   constructor() { Object.assign(this, PRONTO || nuovi(4096)); PRONTO = null; this.nv = 0; this.i = []; this.fini = []; this.lati = 0; }   // fini: i triangoli che si vedono solo da vicino (fianchi dei rilievi, telai, montanti)
   v(F, s, t, y, n, c, w, T) {
     const v = this.nv++, p3 = v * 3, q = v * 4; if (v >= this.cap) Object.assign(this, nuovi(this.cap * 2, this)); const { p, n: N, A, K } = this, { B, C, D, k } = T;
-    p[p3] = F.xa + F.ux * s + F.ox * t; p[p3 + 1] = F.Yf + y; p[p3 + 2] = F.za + F.uz * s + F.oz * t; for (let e = 0; e < 3; e++) N[q + e] = Math.round(n[e] * 127);
+    p[p3] = F.xa + F.ux * s + F.ox * t; p[p3 + 1] = F.Yf + y; p[p3 + 2] = F.za + F.uz * s + F.oz * t; for (let e = 0; e < 3; e++) N[q + e] = Math.round(n[e] * 127); N[q + 3] = orlo(this.ox || 0, this.oy || 0);
     A[0][q] = Math.round(s * 100); A[0][q + 1] = Math.round(y * 100); A[0][q + 2] = Math.round(c * 100); A[0][q + 3] = Math.round(w * 100);
     for (let e = 0; e < 4; e++) { A[1][q + e] = Math.round(B[e]); A[2][q + e] = Math.round(C[e]); A[3][q + e] = Math.round(D[e]); }
     for (let h = 0; h < 4; h++) for (let e = 0; e < 3; e++) K[h][q + e] = Math.min(255, Math.round(k[h * 3 + e] * 255));
@@ -238,7 +240,9 @@ export class Muri {
   // un pezzo di muro da s0 a s1 e da y0 a y1, coi vertici in più degli altri pezzi sul bordo in comune (niente fessure). T: { B, C, D: attributi, k: quattro tinte }
   pezzo(F, s0, s1, y0, y1, sotto, sopra, c, w, T, t = 0) {
     if (s1 - s0 < 0.002 || y1 - y0 < 0.002) return; const o = this.nv, nel = (S) => [s0, ...S.filter((s) => s > s0 + 0.002 && s < s1 - 0.002), s1], A = nel(sotto), B = nel(sopra), n = [F.ox, 0, F.oz];
-    for (const s of A) this.v(F, s, t, y0, n, c, w, T); for (const s of B) this.v(F, s, t, y1, n, c, w, T);
+    // (gt95) spigoli: i capi del lato che girano in fuori, e tutto il contorno di lesene, marcapiani e pilastri
+    const tutto = t > 0 && t <= 0.3, xa = tutto || F.tutti || (F.spg & 1 && s0 < 0.02) ? 1 : 0, xb = tutto || F.tutti || (F.spg & 2 && s1 > F.L - 0.02) ? 1 : 0, X = (s) => { this.ox = (s - s0) / (s1 - s0) * (xa + xb) - xa; };
+    this.oy = tutto ? -1 : 0; for (const s of A) { X(s); this.v(F, s, t, y0, n, c, w, T); } this.oy = -this.oy; for (const s of B) { X(s); this.v(F, s, t, y1, n, c, w, T); } this.ox = this.oy = 0;
     let i = 0, j = 0; const b = o + A.length, tri = (x, y, z) => (F.swap ? this.i.push(x, z, y) : this.i.push(x, y, z)); while (i < A.length - 1 || j < B.length - 1) if (j === B.length - 1 || (i < A.length - 1 && A[i + 1] <= B[j + 1])) { tri(o + i, o + i + 1, b + j); i++; } else { tri(o + i, b + j + 1, b + j); j++; }
   }
   // lesene e marcapiani: davanti, sopra, sotto, fianchi
@@ -246,7 +250,7 @@ export class Muri {
     const T = { B: T0.B, C: [vetro, 0, 0, 0], D: [0, 0, T0.D[2], 1], k: [...cl(col), ...T0.k.slice(3)] }, u = [F.ux, 0, F.uz], I = this.i; if (Math.min(s1 - s0, y1 - y0) < 0.13) this.i = this.fini; this.pezzo(F, s0, s1, y0, y1, [], [], 0, 0, T, d); this.i = d > 0.3 ? I : this.fini;   // spalle e verande sporgono davvero: i fianchi restano sempre
    
     for (const [n, L] of [[[0, 1, 0], [[s0, 0, y1], [s1, 0, y1], [s1, d, y1], [s0, d, y1]]], [[0, -1, 0], [[s0, 0, y0], [s1, 0, y0], [s1, d, y0], [s0, d, y0]]], [[-u[0], 0, -u[2]], [[s0, 0, y0], [s0, d, y0], [s0, d, y1], [s0, 0, y1]]], [u, [[s1, 0, y0], [s1, d, y0], [s1, d, y1], [s1, 0, y1]]]]) {
-      const o = this.nv, q = o * 3; for (const [s, t, y] of L) this.v(F, s, t, y, n, 0, 0, T); const p = this.p, a = [p[q + 3] - p[q], p[q + 4] - p[q + 1], p[q + 5] - p[q + 2]], b = [p[q + 6] - p[q], p[q + 7] - p[q + 1], p[q + 8] - p[q + 2]];
+      const o = this.nv, q = o * 3; for (const [s, t, y] of L) { this.oy = t && d <= 0.3 ? 1 : 0; this.v(F, s, t, y, n, 0, 0, T); } this.oy = 0; const p = this.p, a = [p[q + 3] - p[q], p[q + 4] - p[q + 1], p[q + 5] - p[q + 2]], b = [p[q + 6] - p[q], p[q + 7] - p[q + 1], p[q + 8] - p[q + 2]];
       if ((a[1] * b[2] - a[2] * b[1]) * n[0] + (a[2] * b[0] - a[0] * b[2]) * n[1] + (a[0] * b[1] - a[1] * b[0]) * n[2] > 0) this.i.push(o, o + 1, o + 2, o, o + 2, o + 3); else this.i.push(o, o + 2, o + 1, o, o + 3, o + 2);
     }
     this.i = I;
@@ -300,7 +304,7 @@ export class Muri {
     for (const x of M.extra) if (x[0] === 'spalla') { const s = x[3] / 100, y = (x[1] - 1) * fh; if (y < su) this.listello(FQ(y), s - 0.09, s + 0.09, y, Math.min(su, x[2] * fh), x[4] / 100, x[5] < 0 ? m[0] : x[5], T0); }   // muro che chiude di fianco i balconi
     else if (x[0] === 'pilastri') {   // portico vero: pilastri quadrati, quattro facce, dietro al filo del muro
       const s = x[2] / 100, w = x[3] / 200, z = quota(Q, piede, x[1]) + 0.02, T = { B: base(false, 0), C: [0, 0, 0, 0], D: [0, 0, seme + 1024 * x[5], 0], k: [...cw, ...cl(x[4]), ...cw, ...cn] }, P = (a, t) => [F.xa + F.ux * a + F.ox * t, F.za + F.uz * a + F.oz * t], u = [F.ux, F.uz], o = [F.ox, F.oz], g = (v) => [-v[0], -v[1]];
-      for (const [[px, pz], [a, b], [c, d]] of [[P(s - w, 0), u, o], [P(s + w, -2 * w), g(u), g(o)], [P(s + w, 0), g(o), u], [P(s - w, -2 * w), o, g(u)]]) this.pezzo({ ...F, xa: px, za: pz, ux: a, uz: b, ox: c, oz: d }, 0, 2 * w, y0, z, [], [], w, 0, T);
+      for (const [[px, pz], [a, b], [c, d]] of [[P(s - w, 0), u, o], [P(s + w, -2 * w), g(u), g(o)], [P(s + w, 0), g(o), u], [P(s - w, -2 * w), o, g(u)]]) this.pezzo({ ...F, xa: px, za: pz, ux: a, uz: b, ox: c, oz: d, tutti: true }, 0, 2 * w, y0, z, [], [], w, 0, T);
     } else if (x[0] === 'luce') { const y = quota(Q, piede, x[1]), s = x[2] / 100, w = x[3] / 200, h = x[4] / 100, Fq = FQ(y), t = (x[5] ?? -1) < 0 ? 0xe4e1d8 : x[5]; this.listello(Fq, s - w - 0.06, s + w + 0.06, y - 0.06, y + h + 0.05, 0.05, t, T0); this.listello(Fq, s - w, s + w, y, y + h, 0.06, 0x5b6b76, T0, x[6] ? 2 : 1); if (!x[6] && w > 0.45) this.listello(Fq, s - 0.025, s + 0.025, y, y + h, 0.075, t, T0); }   // finestrella della scala, a mezzo piano
     else if (x[0] === 'pali') { const y = (x[1] - 1) * fh + 0.1, z = Math.min(tetto, x[2] * fh), a = x[3] / 100, b = x[4] / 100, n = Math.max(1, Math.round((b - a) / (x[6] / 100))), FP = { ...FQ(y) }; FP.xa += F.ox * (x[5] / 100 - 0.05); FP.za += F.oz * (x[5] / 100 - 0.05); for (let i = 0; i <= n && z > y; i++) { const s = a + (b - a) * i / n; this.listello(FP, s - 0.04, s + 0.04, y, z, 0.08, x[7] < 0 ? 0xe9e8e2 : x[7], T0); } }   // montanti sul filo dei balconi
     else if (x[0] === 'veranda') for (let f = x[1]; f <= x[2] && f * fh <= tetto + 0.3; f++) {   // balcone chiuso a vetri: specchio scuro e telaio
@@ -317,7 +321,7 @@ export class Muri {
   mesh(mat) {
     const v = this.nv, { p, n, A, K, cap } = this; PRONTO = { p, n, A, K, cap }; this.p = this.n = this.A = this.K = null; if (!v) return null;
     const g = new THREE.BufferGeometry(), stretto = (T) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(T.slice(0, v * 4), 4), 3, 0, true);
-    g.setAttribute('position', new THREE.BufferAttribute(p.slice(0, v * 3), 3)); g.setAttribute('normal', stretto(n)); ['mA', 'mB', 'mC', 'mD'].forEach((k, i) => g.setAttribute(k, new THREE.BufferAttribute(A[i].slice(0, v * 4), 4)));
+    g.setAttribute('position', new THREE.BufferAttribute(p.slice(0, v * 3), 3)); g.setAttribute('normal', stretto(n)); g.setAttribute('orlo', attributoOrlo(g.attributes.normal.data)); ['mA', 'mB', 'mC', 'mD'].forEach((k, i) => g.setAttribute(k, new THREE.BufferAttribute(A[i].slice(0, v * 4), 4)));
     ['cwall', 'cgf', 'csh', 'csign'].forEach((k, i) => g.setAttribute(k, stretto(K[i])));
     const n0 = this.i.length, tutti = n0 + this.fini.length, ind = new (v < 65536 ? Uint16Array : Uint32Array)(tutti); ind.set(this.i); ind.set(this.fini, n0); g.setIndex(new THREE.BufferAttribute(ind, 1)); g.computeBoundingSphere(); this.i = this.fini = null;
     const m = new THREE.Mesh(g, mat), S = g.boundingSphere; m.name = 'muri'; m.castShadow = m.receiveShadow = true;

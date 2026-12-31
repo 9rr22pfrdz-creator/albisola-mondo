@@ -2,9 +2,10 @@
 // (o della luna), cielo, nebbia, luce diffusa, e i valori condivisi con cui il resto del mondo accende di sera
 // finestre, vetrine, insegne, lampioni e fari. Nessun caso particolare: chi vuole "accendersi" usa glow() o DN.u.
 import * as THREE from 'three';
-import { ARIA, TONO, STATO, ARIA_VELO } from './aria.js?v=gt93';   // (gt91) per primo: cambia i pezzi di shader di three.js
-import { luceCitta, tintaDi, LUCE } from './luce.js?v=gt93';
-import { fariUpdate, MONUMENTI } from './fari.js?v=gt93';
+import { ARIA, TONO, STATO, ARIA_VELO } from './aria.js?v=gt95';   // (gt91) per primo: cambia i pezzi di shader di three.js
+import { conSpigoli } from './spigoli.js?v=gt95';
+import { luceCitta, tintaDi, LUCE } from './luce.js?v=gt95';
+import { fariUpdate, MONUMENTI } from './fari.js?v=gt95';
 
 const C = (h) => new THREE.Color(h);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -101,9 +102,10 @@ export function glowPortico(mat, k, T = 0) {
     sh.uniforms.uLevel = DN.u.uLevel; sh.uniforms.uLampK = DN.u.uLampK; sh.uniforms.uPasso = passo;
     if (!T) sh.vertexShader = 'attribute float luce; varying float vLu;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvLu = luce;');
     sh.fragmentShader = 'uniform float uLevel, uLampK' + (T ? ', uPasso' : '; varying float vLu') + ';\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-	totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.74, 0.42 ) * ( ${k.toFixed(3)} * ( 1.0 - uLevel ) * uLampK * ${T ? 'mix( 0.3, 1.0, smoothstep( 0.0, 1.6, vMapUv.y * uPasso ) ) * ( 0.78 + 0.22 * cos( vMapUv.x * uPasso * 0.95 ) )' : 'vLu'} );`);
+	totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.74, 0.42 ) * ( ${k.toFixed(3)} * ( 1.0 - uLevel ) * uLampK * ${T ? 'mix( 0.3, 1.0, smoothstep( 0.0, 1.6, vMapUv.y * uPasso ) ) * ( 0.78 + 0.22 * cos( vMapUv.x * uPasso * 0.95 ) )' : 'mix( vLu, min( vLu, 1.0 ) * 0.5 + 0.21, spK )'} );`);
+    if (!T) conSpigoli(sh);
   };
-  mat.customProgramCacheKey = () => (T ? 'pavimento' : 'portico') + k.toFixed(3); return mat;
+  mat.customProgramCacheKey = () => (T ? 'pavimento' : 'portico3') + k.toFixed(3); return mat;
 }
 
 // macchia di luce morbida (lampioni, fari): bianca al centro, nera al bordo, da usare con fusione additiva

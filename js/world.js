@@ -1,40 +1,41 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { alleggerisci } from './leggera.js?v=gt93';
-import { pedonale, ALTO } from './pedonale.js?v=gt93';
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt93';
-import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt93';
-import { buildScale } from './scale.js?v=gt93';
+import { alleggerisci } from './leggera.js?v=gt95';
+import { pedonale, ALTO } from './pedonale.js?v=gt95';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt95';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt95';
+import { buildScale } from './scale.js?v=gt95';
 import * as THREE from 'three';
-import { solidaA } from './solida.js?v=gt93';
-import { gemella, viaGemella, ombraDi } from './uniti.js?v=gt93';
-import { Sosta } from './sosta.js?v=gt93';
-import { propGeos, umbrellaGeos } from './models.js?v=gt93';
-import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt93';
-import { mediaDi } from './medie.js?v=gt93';
-import { VEHICLES, RARE, vehHi, vehLo, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt93';
-import { autoDi } from './auto.js?v=gt93';
-import { tintaIstanza } from './tinte.js?v=gt93';
-import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt93';
-import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt93';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt93';
-import { garageRoom } from './workshop.js?v=gt93';
-import { pendenza } from './ombre.js?v=gt93';
-import { campione } from './provini.js?v=gt93';
-import { DN, glow, Aloni, SUOLO } from './daynight.js?v=gt93';
-import { LUCE, lucePronto, luceSpenta, luceLontana, tintaDi } from './luce.js?v=gt93';
-import { Lontano } from './lontano.js?v=gt93';
-import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt93';
-import { tagli, salto, riempi, normali } from './salti.js?v=gt93';
-import { buildCaselli } from './caselli.js?v=gt93';
-import { matMuri, TR as TRAMA } from './trame.js?v=gt93';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt93';
-import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt93';
-import { Facciate, TINTA, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt93';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt93';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt93';
+import { solidaA } from './solida.js?v=gt95';
+import { gemella, viaGemella, ombraDi } from './uniti.js?v=gt95';
+import { Sosta } from './sosta.js?v=gt95';
+import { propGeos, umbrellaGeos } from './models.js?v=gt95';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt95';
+import { mediaDi } from './medie.js?v=gt95';
+import { VEHICLES, RARE, vehHi, vehLo, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt95';
+import { autoDi } from './auto.js?v=gt95';
+import { tintaIstanza } from './tinte.js?v=gt95';
+import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt95';
+import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt95';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt95';
+import { garageRoom } from './workshop.js?v=gt95';
+import { pendenza } from './ombre.js?v=gt95';
+import { campione } from './provini.js?v=gt95';
+import { DN, glow, Aloni, SUOLO } from './daynight.js?v=gt95';
+import { LUCE, lucePronto, luceSpenta, luceLontana, tintaDi } from './luce.js?v=gt95';
+import { Lontano } from './lontano.js?v=gt95';
+import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt95';
+import { tagli, salto, riempi, normali } from './salti.js?v=gt95';
+import { buildCaselli } from './caselli.js?v=gt95';
+import { conSpigoli } from './spigoli.js?v=gt95';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt95';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt95';
+import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt95';
+import { Facciate, TINTA, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt95';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt95';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt95';
 
-const V = 'gt93';
+const V = 'gt95';
 const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -242,7 +243,7 @@ export function makeMaterials(T, atlas, atlasTint, atlasMuri, atlasMuriM) {
       vec2 q = vF; float fl = floor(q.y); float bay = floor(q.x);
       float upper = floor(vI.x + 0.5); float ground = floor(vI.y + 0.02); float gcol = floor(fract(vI.y + 0.02) * 20.0); float vTop = vI.z;
       // (gt62) seme del palazzo (stile), campate del lato, lato: js/facciate.js; lo zero-nove di ground in su è il rivestimento a lastre
-      float sw = floor(vI.w + 0.5), sotto = step(32767.5, sw); sw -= sotto * 32768.0; float ql = floor(sw / 8192.0), nb = floor((sw - ql * 8192.0) / 256.0), sd = sw - ql * 8192.0 - nb * 256.0, seed = (sd + ql * 13.0) * 0.173;
+      float spg = floor((vI.w + 0.5) / 65536.0), sw = floor(vI.w + 0.5) - spg * 65536.0, sotto = step(32767.5, sw); sw -= sotto * 32768.0; float ql = floor(sw / 8192.0), nb = floor((sw - ql * 8192.0) / 256.0), sd = sw - ql * 8192.0 - nb * 256.0, seed = (sd + ql * 13.0) * 0.173;
       float gm = floor(ground / 10.0 + 0.001); ground -= gm * 10.0; float bal = 0.0, ring = 0.0; int tinte = 0; bool bsx = false, bdx = false;
       vec3 wall = (q.y < 1.0) ? vCg : vCw;
       float nz = texture2D(tNoise, vec2(q.x * 0.37, q.y * 0.53)).r;
@@ -303,8 +304,9 @@ export function makeMaterials(T, atlas, atlasTint, atlasMuri, atlasMuriM) {
       diffuseColor.rgb = col;
       nGlow += col * vec3(1.0, 0.74, 0.42) * (sotto * 0.55 * uLampK * (1.0 - uLevel));   // (gt91) muro di fondo di un portico`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
+    conSpigoli(sh, { o: 'vec2(vF.x / max(nb, 1.0) * (step(0.5, mod(spg, 2.0)) + step(1.5, spg)) - step(0.5, mod(spg, 2.0)), 0.0)' });   // spg: quali dei due capi del lato sono spigoli in fuori (1 il primo, 2 il secondo)
   };
-  M.facade.customProgramCacheKey = () => 'facade8';
+  M.facade.customProgramCacheKey = () => 'facade9';
   M.muri = materialeMuri(atlasMuri, atlasMuriM, atlas, atlasTint, T.wallNoise, DN);
   // tende, cassonetti e staffe delle insegne: tinta per vertice
   M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -901,12 +903,12 @@ export class World {
           if (set[0].geometry.index !== vehLo(c._v)[0].geo.index) { const m = set.ombra = ombraDi(set[0], vehLo(c._v)[0].geo); for (const q of set) q.castShadow = false; S.group.add(m); }
           S.hi.set(c._v, set);
         }
-        const slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
+        const slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1); if (!slot) { set.auto = []; set.nv = undefined; } set.auto.push(c);
         let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(-c._p, c[2], -c._r, 'YXZ'); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
         for (const m of set) { m.setMatrixAt(slot, mm); tintaIstanza(col, c[3], VEHICLES[c._v]); m.setColorAt(slot, col); }
         c._b.parts = set.map((m) => [m, slot]);
       }
-      const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } if (L.ombra) { L.ombra.count = n; L.ombra.visible = n > 0; } };
+      const fin = (L, n) => { if (!n) L.auto = null; for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } if (L.ombra) { L.ombra.count = n; L.ombra.visible = n > 0; } };
       for (const [v, L] of S.hi) fin(L, nh.get(v) || 0);
     }
     this.sosta.vecchia = true;
@@ -1215,6 +1217,7 @@ export class World {
         const xa = r[q * 2], za = r[q * 2 + 1], xb = r[((q + 1) % n) * 2], zb = r[((q + 1) % n) * 2 + 1], l = Math.hypot(xb - xa, zb - za) || 1, ox = sgn * (zb - za) / l * 0.6, oz = -sgn * (xb - xa) / l * 0.6; return (this.groundAt(xa + ox, za + oz) + this.groundAt(xb + ox, zb + oz)) / 2; });
       const FC = { b, sd: seed, y1: b.y1, flat, wall: cw, cg, bb: null, lati: [] };   // per i balconi veri (js/facciate.js)
       const coll = []; let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
+      const fuori = (q) => { const a = ((q + n - 1) % n) * 2, c = ((q + 1) % n) * 2; q = (q % n) * 2; const ax = r[q] - r[a], az = r[q + 1] - r[a + 1], bx = r[c] - r[q], bz = r[c + 1] - r[q + 1]; return sgn * (ax * bz - az * bx) > 0.35 * Math.hypot(ax, az) * Math.hypot(bx, bz) ? 1 : 0; };   // (gt95) il vertice q è uno spigolo in fuori?
       const pz = b.pz;   // corpo sospeso sopra un portico: pilastri, archi e pavimento li fa PorticoBuilder
       if (pz) (t.porB || (t.porB = [])).push(b);
       if (b.k === 'torre' && senza !== 'tutto') (t.towB || (t.towB = [])).push(b);
@@ -1252,7 +1255,7 @@ export class World {
         const giu = pz ? 0 : Math.min(this.groundAt(xa + ox * 0.3, za + oz * 0.3), this.groundAt((xa + xb) / 2 + ox * 0.3, (za + zb) / 2 + oz * 0.3), this.groundAt(xb + ox * 0.3, zb + oz * 0.3));   // (gt88) su un pendio il muro scende fino a terra
         const ybot = pz ? (pcl === 0 ? Math.min(pz[1], gEnds) - 0.4 : b.y0) : (giu < b.y0 && giu > b.y0 - 5 ? giu : b.y0) - 0.4;
         const yt = e[5] ? Math.min(ytop, e[5] / 10 + 0.06) : senza > 0 ? Math.min(ytop, ge + senza) : ytop;   // muro di fondo di un portico: si ferma al soffitto
-        const vb = (ybot - ge) / fh, vt = (yt - ge) / fh, vTop = (b.y1 - ge) / fh;
+        const spg = pcl === 0 && b.y1 - b.y0 < 0.5 ? 0 : fuori(q) + 2 * fuori(q + 1), vb = (ybot - ge) / fh, vt = (yt - ge) / fh, vTop = (b.y1 - ge) / fh;
         // ordine dei vertici: faccia rivolta verso l'esterno
         const swap = !(ox * -dz + oz * dx > 0);
         const gfam = e[0] | 0;
@@ -1299,7 +1302,7 @@ export class World {
         // ogni negozio sul marciapiede davanti alla sua porta, col suo tipo (farmacia, bar, …): per raccolte e servizi
         if (!pz && e[3]) for (const sh of e[3]) { const f = Math.max(0.1, Math.min(0.9, +sh[1] || 0.5)); (t.pois || (t.pois = [])).push([xa + dx * f + ox * 1.4, za + dz * f + oz * 1.4, String(sh[3] || '').replace('!', ''), Math.atan2(ox, oz)]); }
         if (plan && plan.items.length && !pz && (e.length > 3 || gfam === 1 || gfam === 4)) (t.shops || (t.shops = [])).push([(xa + xb) / 2 + ox * 0.9, (za + zb) / 2 + oz * 0.9, Math.atan2(-ox, -oz), L]);   // davanti alla vetrina (per chi passeggia)
-        if (mu) (MU || (MU = new Muri())).lato(mu, { xa, za, ux: dx / L, uz: dz / L, ox, oz, L, q, swap, ybot, yt, y1: QM.cima, sd: seed, gd });
+        if (mu) (MU || (MU = new Muri())).lato(mu, { xa, za, ux: dx / L, uz: dz / L, ox, oz, L, q, swap, ybot, yt, y1: QM.cima, sd: seed, gd, spg });
         if (senza !== 'tutto' && (mu || ufam < 4)) FC.lati.push({ a: [xa, za], u: [dx / L, dz / L], n: [ox, oz], L, nb, ge, fh, yt, mu, fam: mu ? 2 : ufam, gm: mu ? 0 : b.gm || 0, vetrine: gfam === 1 || gfam === 4, chiuse: [...dq.map((o) => [o.f * L - o.w / 2 - 0.3, o.f * L + o.w / 2 + 0.3]), ...(gd ? [[gd.s0 - 0.35, gd.s1 + 0.35]] : [])],
           alte: [...(gd ? [[gd.s0, gd.s1, gd.yTop]] : []), ...(plan ? plan.items.filter((it) => it.yc !== undefined).map((it) => [it.s0 ?? it.s - (it.maxW || 0.9) / 2, it.s1 ?? it.s + (it.maxW || 0.9) / 2, ge + it.yc + (it.h || 0.5) / 2]) : [])] });
         for (let k = 0, nk = plan ? nb : 1; k < nk; k++) {
@@ -1312,7 +1315,7 @@ export class World {
             if (swap) { [A, B] = [B, A]; [u0, u1] = [u1, u0]; }
             const quad = [[A, ya, u0, va], [B, ya, u1, va], [B, yt, u1, vt], [A, ya, u0, va], [B, yt, u1, vt], [A, yt, u0, vt]];
             for (const [[x, z], y, u, v] of quad) {
-              P.push(x, y, z); N.push(ox, 0, oz); FU.push(u, v); FI.push(ufam, gcode + gmat, vTop, seme(seed, nb, q) + (e[5] ? 32768 : 0));
+              P.push(x, y, z); N.push(ox, 0, oz); FU.push(u, v); FI.push(ufam, gcode + gmat, vTop, seme(seed, nb, q) + (e[5] ? 32768 : 0) + 65536 * spg);
               CW.push(...cw); CG.push(...cg); CS.push(...cs); CN.push(...csign);
             }
           };
@@ -1925,7 +1928,7 @@ export class World {
     if (!P.length) return;
     yield; const V = { position: [P, 3], color: [C, 3] };
     if (TR.length > 2) { const A = new Float32Array(P.length / 3); for (let q = 0; q < TR.length; q += 2) if (TR[q + 1]) A.fill(TR[q + 1], TR[q], TR[q + 2]); V.trama = [A, 1]; }
-    const g = yield* solidaA(V, true), K = g.userData.dove; g.userData.dove = null;
+    const g = yield* solidaA(V, true, true), K = g.userData.dove; g.userData.dove = null;
     const m = new THREE.Mesh(g, this.M.vcolDS);
     m.castShadow = true; m.receiveShadow = true; group.add(m);
     for (const wb of pieces) { wb.g = g; wb.v0 = K[wb.v0]; wb.v1 = K[wb.v1]; }
