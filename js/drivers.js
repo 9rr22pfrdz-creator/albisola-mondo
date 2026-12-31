@@ -6,7 +6,7 @@
 // l'ambulanza (js/rescue.js). p.held di chi è qui: { q, c, cab: true, still: l'auto col morto si è fermata }.
 import * as THREE from 'three';
 import { VEHICLES, aperta } from './vehicles.js?v=gt88';
-import { HERO_P, seatFit, wheelAt } from './cabin.js?v=gt88';
+import { HERO_P, seatFit, wheelAt, levaAt } from './cabin.js?v=gt88';
 import { seatOf, seatedPose, roofOver } from './occupants.js?v=gt88';
 import { placeScale } from './gente.js?v=gt88';
 import { autoDi } from './auto.js?v=gt88';
@@ -45,12 +45,16 @@ function pedali(P, S, giu, fz) {
 }
 // al volante del veicolo veh, partendo dalla posa da seduto di js/occupants.js: schiena sullo schienale (nelle auto basse più sdraiata, la
 // testa resta sotto il tetto), piedi sui pedali, mani sulla corona del volante girato di st (positivo: a sinistra, come car.steer e l'imbardata), testa verso la strada (look: di quanto si gira)
-export function drivePose(veh, st = 0, look = 0) {
+// leva (gt89): { k quanto la destra è sul pomello (0..1), x, y, z spostamento del pomello }; palette: { su, giu } quanto le dita tirano la paletta di là e di qua
+export function drivePose(veh, st = 0, look = 0, leva = null, pal = null) {
   const P = formOf(veh), S = seatFit(P), { ry, hip } = seatRoot(S), T = seatedPose(hip, false, veh), W = wheelAt(P);
   if (T.cu === undefined) { T.lean = -S.rec; T.head = S.rec * 0.85; }
   const [giu, fz, dx] = pedali(P, S, 0.15, Math.min(0.62, 0.7 * (S.zf - S.zb) + 0.06, S.piedi)); foot(T, -1, -0.1 - dx, hip - giu, fz); foot(T, 1, 0.13 - dx, hip - giu, fz - 0.05);
   const c = Math.cos(W.tilt), s = Math.sin(W.tilt), k = clamp(st, -1.1, 1.1);
-  for (const side of [-1, 1]) { const a = (side < 0 ? Math.PI - 0.25 : 0.25) - k, u = W.r * Math.cos(a), v = W.r * Math.sin(a) + 0.01; hand(T, side, W.x - S.x + u, W.y - ry + v * c + 0.035 * s, W.z - S.z + v * s - 0.035 * c); }
+  for (const side of [-1, 1]) { const a = (side < 0 ? Math.PI - 0.25 : 0.25) - k, u = W.r * Math.cos(a), v = W.r * Math.sin(a) + 0.01; let x = W.x - S.x + u, y = W.y - ry + v * c + 0.035 * s, z = W.z - S.z + v * s - 0.035 * c;
+    if (pal) { const q = side < 0 ? pal.su : pal.giu; y += 0.012 * q; z += 0.02 * q; }
+    if (leva && side < 0 && leva.k > 0) { const Q = levaAt(P), q = ss(leva.k), a = 0.05 * Math.sin(Math.PI * q); x = lerp(x, Q.x - S.x + leva.x, q); y = lerp(y, Q.y - ry + leva.y + 0.05, q) + a; z = lerp(z, Q.z - S.z + leva.z - 0.03, q) - a; }   // la mano passa sopra le ginocchia
+    hand(T, side, x, y, z); }
   T.hdy = look; T.r = 14; return T;
 }
 // passeggero: mani in grembo
@@ -209,12 +213,22 @@ export class Drivers {
 // ---------------------------------------------------------------- il protagonista al volante di un veicolo chiuso: si vede dai vetri
 // H: { hero, HM, HERO }; M il suo veicolo; st quanto è girato il volante; show falso nella camera interna
 const GRIP = { seat: 0.6, lean: 0, arm: 1, el: 0.4, thigh: 1.4, knee: 1.4 };   // pugni chiusi sul volante (js/persona.js); la posa la dà la clip
+const _da = [0, 0], _db = [0, 0];
 export class HeroSeat {
-  constructor(o) { Object.assign(this, o); this.on = false; this.st = 0; this.T = null; this.clip = () => this.T; }
+  constructor(o) { Object.assign(this, o); this.on = false; this.st = 0; this.T = null; this.clip = () => this.T; this.leva = { k: 0, x: 0, y: 0, z: 0 }; this.pal = { su: 0, giu: 0 }; this.c = null; this.m = 1; }
+  // (gt89) una cambiata. come: 'leva' la destra scende al pomello, sposta la leva e torna sul volante; 'palette' le mani restano lì e tirano la paletta (destra su,
+  // sinistra giù); altro: cambia da sola e le mani non si muovono. Un'altra cambiata mentre la mano è già sul pomello non la fa ripartire dal volante
+  cambio(m, su, come) { if (come === 'leva') { this.c = { t: this.c ? Math.min(this.c.t, 0.17) : 0, da: this.c ? this.c.a : this.m, a: m }; this.m = m; } else if (come === 'palette') { this.pal[su ? 'su' : 'giu'] = 1; } }
+  // dove sta il pomello con la marcia m: prima in alto a sinistra, seconda sotto, terza… retromarcia in fondo a destra
+  posto(m, o) { const c = m < 0 ? 3 : m < 1 ? 1 : (m - 1) >> 1; o[0] = 0.032 - 0.032 * c; o[1] = m === 0 ? 0 : m < 0 || !(m & 1) ? -0.045 : 0.045; return o; }
+  passoCambio(dt) {
+    const L = this.leva, c = this.c; this.pal.su = Math.max(0, this.pal.su - dt * 5); this.pal.giu = Math.max(0, this.pal.giu - dt * 5); if (!c) { L.k = 0; return; }
+    c.t += dt; const q = ss((c.t - 0.17) / 0.17), a = this.posto(c.da, _da), b = this.posto(c.a, _db); L.x = lerp(a[0], b[0], q); L.z = lerp(a[1], b[1], q); L.k = c.t < 0.17 ? c.t / 0.17 : c.t < 0.38 ? 1 : 1 - (c.t - 0.38) / 0.24; if (c.t > 0.62) this.c = null;
+  }
   off() { if (!this.on) return; this.on = false; if (this.hero.ride === GRIP) this.hero.ride = null; if (this.hero.roof === this.RF) this.hero.roof = null; if (this.hero.clip === this.clip) this.hero.clip = null; }
   ride(dt, M, st, show) {
     const S = seatFit(formOf(M.veh)), { ry } = seatRoot(S), H = this.HERO, G = M.group;
-    this.st += (st - this.st) * Math.min(1, dt * 9); this.T = drivePose(M.veh, this.st, this.st * 0.35);
+    this.st += (st - this.st) * Math.min(1, dt * 9); this.passoCambio(dt); this.T = drivePose(M.veh, this.st, this.st * 0.35, this.leva, this.pal);
     if (!this.on) { this.on = true; this.st = 0; this.T = drivePose(M.veh); if (this.HM.snap) this.HM.snap(); } this.hero.clip = this.clip; this.hero.ride = GRIP; this.hero.speed = 0; H.visible = show;
     this.hero.roof = this.RF = roofOver(M.veh, S.x, ry, S.z, 0, 1, true, this.RF || {});   // capelli e cappello sempre sotto il tetto
     if (show) this.HM.pose(this.hero, dt);

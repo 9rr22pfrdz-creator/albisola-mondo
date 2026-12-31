@@ -258,7 +258,7 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
   paint.color = new Tinta((f) => { const q = VERNICE[f]; paint.metalness = q[0]; paint.roughness = q[1]; paint.clearcoat = q[2]; }); paint.color.set(color);
   const trimM = insideOf(new THREE.MeshPhysicalMaterial({ color: '#050506', metalness: 0, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 1.1 }), 'vernice');
   const body = new THREE.Mesh(bg, [paint, GLASS, trimM]); body.castShadow = true; body.renderOrder = 4; grp.add(body);
-  const cab = new THREE.Mesh(cabinMesh(HERO_P, 0), CAR_MAT1); grp.add(cab);   // abitacolo (js/cabin.js)
+  const cab = new THREE.Mesh(cabinMesh(HERO_P, 0), CAR_MAT1); cab.name = 'abitacolo'; grp.add(cab);   // abitacolo (js/cabin.js)
   // fondo scuro (riempie sotto la scocca tra i passaruota)
   const under = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 3.7), new THREE.MeshLambertMaterial({ color: '#0c0c0c' })); under.position.set(0, 0.27, -0.02); grp.add(under);
 
@@ -391,6 +391,7 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
 // (gt56) da 6 a 6.98 vetro: 6 + scurezza / 2 (parabrezza chiaro, lunotto scuro), + 0.5 se è incrinato; 8 abitacolo (js/cabin.js).
 // Le lamiere si vedono anche da dentro (DoubleSide): il rovescio è il rivestimento interno (cielo chiaro, fianchi scuri), così
 // guardando dai finestrini si vede un abitacolo chiuso. uShell 0: barche, dove il rovescio è lo scafo stesso
+// uShell 3 (gt89): guidata in prima persona, l'abitacolo cotto nella scocca si ritira: lo disegna js/abitacolo.js, col volante che gira
 const CAR_MATS = []; let CAR_ENV = null;
 export const GLASS_PM = (tint, cracked = false) => 6 + tint / 2 + (cracked ? 0.5 : 0);
 const uIn = { value: new THREE.Vector2(0.3, 0.05) };   // luce nell'abitacolo: quanta della luce diretta entra, quanta ce n'è comunque (di notte: gli strumenti)
@@ -541,17 +542,17 @@ export function carMaterial(ilamp = false) {
   const fin = new THREE.Vector3(), u = m.userData.u = { uPaint: { value: new Tinta((f, pol, tetto) => fin.set(f, pol, tetto)) }, uFin: { value: fin }, uAmb: { value: AMB }, uLamp: { value: new THREE.Vector3(0, 0, 0) }, uShell: { value: 1 } };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uPaint = u.uPaint; sh.uniforms.uLamp = u.uLamp; sh.uniforms.uShell = u.uShell; sh.uniforms.uIn = uIn; sh.uniforms.uFin = u.uFin; sh.uniforms.uAmb = u.uAmb;
-    sh.vertexShader = 'attribute float pm;\nattribute float buio;\n' + SUO + 'uniform vec3 uPaint;\nuniform vec3 uFin;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute vec3 iLamp;\nattribute vec4 ruota;\nvarying float vIL;\n' + GIRA_RUOTA + '#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
+    sh.vertexShader = 'attribute float pm;\nattribute float buio;\n' + SUO + 'uniform float uShell;\nuniform vec3 uPaint;\nuniform vec3 uFin;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute vec3 iLamp;\nattribute vec4 ruota;\nvarying float vIL;\n' + GIRA_RUOTA + '#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
       '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y; vLoc = position; vBuio = buio;\n#ifndef USE_INSTANCING\n\tif ( suo.w > 1.5 ) { vLoc = suo.xyz * 0.0003125; vUp = suo.w * 0.001 - 3.0; }\n#endif\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp.x, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvec3 iA = floor( instanceColor.xyz * 0.5 ), tinta = instanceColor.xyz - 2.0 * iA; vFin = iA * vec3( 1.0, 0.025, 0.02 );\n#else\n\tvec3 tinta = uPaint; vFin = uFin;\n#endif\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), tinta, isP );')
       // fughe fra i pannelli (0.25): da dove una linea è più sottile di un pixel si avvicina alla vernice attorno, se no si spezza in puntini neri. Da vicino è intera
       .replace('#include <project_vertex>', '#include <project_vertex>\n\tif ( pm > 0.2 && pm < 0.3 && ( vFin.z < 0.5 || vLoc.y < vFin.z ) ) vColor.xyz = mix( tinta, vColor.xyz, clamp( 3.6 * projectionMatrix[ 1 ][ 1 ] / max( - mvPosition.z, 0.1 ), 0.45, 1.0 ) );')
       // traffico: vicino il vetro opaco si ritira in un punto (al suo posto quello trasparente), lontano si ritira l'abitacolo
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_ILAMP\n\tif ( pm > 5.5 && ( pm < 7.0 ) == ( iLamp.x > 3.5 ) ) transformed = vec3( 0.0 );\n\tif ( ruota.w > 0.5 ) { vec3 rC = ruota.xyz * 0.001; transformed = rC + giraRuota( transformed - rC ); }\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tif ( uShell > 2.0 && pm > 7.5 ) transformed = vec3( 0.0 );\n#ifdef USE_ILAMP\n\tif ( pm > 5.5 && ( pm < 7.0 ) == ( iLamp.x > 3.5 ) ) transformed = vec3( 0.0 );\n\tif ( ruota.w > 0.5 ) { vec3 rC = ruota.xyz * 0.001; transformed = rC + giraRuota( transformed - rC ); }\n#endif')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef USE_ILAMP\n\tif ( ruota.w > 0.5 ) objectNormal = giraRuota( objectNormal );\n#endif');
     sh.fragmentShader = GLSL_CAR + 'uniform vec3 uLamp;\nuniform float uShell;\nuniform vec2 uIn;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\n#define vY vLoc.y\n#ifdef USE_ILAMP\nvarying float vIL;\n#endif\n' + patchCar(sh.fragmentShader).replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n\t{ float lh = 1.0 - step( 0.5, abs( vLamp - 2.0 ) ), lt = 1.0 - step( 0.5, abs( vLamp - 3.0 ) ), ls = step( 3.5, vLamp );\n\tfloat fl = uLamp.z > 0.0 ? step( 0.5, fract( uLamp.z + step( 4.5, vLamp ) * 0.5 ) ) : 0.0;\n\tfloat lb = uLamp.y;\n#ifdef USE_ILAMP\n\tlb += mod( vIL, 2.0 ) * 2.3; fl *= step( 1.5, vIL );\n#endif\n\tlb *= mix( mix( 0.16, 1.0, smoothstep( 0.19, 0.25, vColor.r ) ), mix( 0.8, 1.0, smoothstep( 0.19, 0.25, vColor.r ) ), smoothstep( 1.2, 2.2, lb ) );   // luci di posizione: la plastica scura resta quasi spenta, in frenata si accende tutto\n\tfloat lm = max( vColor.r, max( vColor.g, vColor.b ) ), gr = step( 0.6 * lm, min( vColor.r, min( vColor.g, vColor.b ) ) ), lk = mix( vColor.r, lm, gr ); vec3 lc = vColor.rgb; if ( vLamp > 2.1 && vLamp < 2.4 ) { lh = smoothstep( 0.05, 0.065, lm ); lc = mix( vec3( 1.0 ), vColor.rgb / max( lm, 1e-3 ), 0.5 ); }   // (gt66) lente di un proiettore: di giorno vetro scuro, di notte un disco acceso\n\telse if ( vLamp > 2.4 && vLamp < 2.5 ) lh = mix( 1.0, 0.16, smoothstep( 0.02, 0.045, abs( abs( vLoc.x ) - ( vLamp - 2.4 ) * 10.0 ) ) );   // (gt68) il faro intero del modello lontano: di giorno la stessa parabola, di notte accesa solo attorno alla lampada, che sta a questa distanza dalla mezzeria (js/auto.js, lampada)\n\telse lh *= 1.0 - smoothstep( mix( 0.585, 0.345, gr ), mix( 0.61, 0.38, gr ), lk ) * ( 1.0 - mix( 0.05, mix( 0.22, 1.0, smoothstep( 0.82, 0.95, lk ) ), smoothstep( 0.64, 0.72, lk ) ) ), lh *= 1.0 - 0.95 * gr * smoothstep( 0.03, 0.06, lm ) * ( 1.0 - smoothstep( 0.25, 0.28, lm ) );   // accesa e la lampada o la linea di luce, bianca calda o fredda: la parabola la riflette, il fondo del faro, anche grigio scuro, e le luci rotte quasi niente; un grigio medio, tutto\n\tif ( isI ) totalEmissiveRadiance += diffuseColor.rgb * uIn.y; else totalEmissiveRadiance += lc * lh * uLamp.x + vColor.rgb * ( lt * lb + ls * fl * 4.0 ); }');
   };
-  m.customProgramCacheKey = () => (ilamp ? 'carpm9i' : 'carpm8');
+  m.customProgramCacheKey = () => (ilamp ? 'carpm10i' : 'carpm10');
   if (CAR_ENV) m.envMap = CAR_ENV;
   CAR_MATS.push(m); return m;
 }
@@ -563,15 +564,17 @@ export const CAR_MAT = carMaterial(), CAR_MAT1 = carMaterial();   // condiviso d
 // (gt64) Si guarda sempre attraverso due lastre: prima si disegna il rovescio di quelle di là (three.js lo fa da sé con i trasparenti a due
 // facce), che scurisce il mondo dietro ma non chi è seduto, poi il diritto di quelle di qua
 // lente: 1 il vetro d'un faro, quasi invisibile se non per i riflessi; 2 lo stesso, scheggiato
+export const VETRO_MIO = { value: 0 };   // (gt89) guidando in prima persona i vetri a portata di mano quasi non si vedono: restano riflessi e crepe
 function glassMaterial(batched, dark = 0, lente = 0, lato = lente > 0 ? THREE.FrontSide : THREE.DoubleSide) {   // dark: pellicola scura in più (gt58, elaborazioni): stesso shader, cambia solo uTint
   const uTint = { value: dark };
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0, roughness: 0.06, envMapIntensity: 1.1, transparent: true, depthWrite: false,
     side: lato, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float pm;\nattribute float buio;\n' + SUO + 'attribute vec4 colpo;\nvarying float vPm;\nvarying float vBuio;\nvarying vec3 vLoc;\nvarying vec4 vColpo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vBuio = buio; vLoc = position; vColpo = colpo;\n#ifndef USE_BATCHING\n\tif ( suo.w > 1.5 ) vLoc = suo.xyz * 0.0003125;\n#endif');
-    sh.uniforms.uTint = uTint; sh.uniforms.uIn = uIn; sh.uniforms.uAmb = { value: AMB };   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
+    sh.uniforms.uTint = uTint; sh.uniforms.uMio = VETRO_MIO; sh.uniforms.uIn = uIn; sh.uniforms.uAmb = { value: AMB };   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
     sh.fragmentShader = GLSL_CAR + `uniform vec2 uIn;
 uniform float uTint;
+uniform float uMio;
 varying float vPm;
 varying float vBuio;
 varying vec3 vLoc;
@@ -597,8 +600,8 @@ float gRagno( vec2 q ) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = G_ROUGH + 0.3 * gW;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( G_F0 );')
       .replace('#include <opaque_fragment>', `	float gF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
-	float gA = mix( gT * ( 1.0 - uIn.y * ( 1.0 - 0.8 * uTint ) ), 1.0, max( ${lente ? '0.0' : 'smoothstep( 22.0, 36.0, length( vViewPosition ) )'}, ${lente ? '0.25' : '0.6'} * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 * gV : 0.0 ) );
-	totalSpecular = mix( vec3( dot( totalSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.97, 1.0, 0.98 ), totalSpecular, ${lente ? '0.2' : '0.5'} ) * ( 0.7 + 1.1 * gF );   // il vetro riflette un cielo più grigio di com'è, e forte solo di striscio
+	float gA = mix( gT * ( 1.0 - uIn.y * ( 1.0 - 0.8 * uTint ) ), 1.0, max( ${lente ? '0.0' : 'smoothstep( 22.0, 36.0, length( vViewPosition ) )'}, ${lente ? '0.25' : '0.6'} * gF ) ); float gM = 1.0 - uMio * ( 1.0 - smoothstep( 2.4, 3.4, length( vViewPosition ) ) ); gA *= mix( 0.12, 1.0, gM ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 * gV : 0.0 ) );
+	totalSpecular = mix( vec3( dot( totalSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.97, 1.0, 0.98 ), totalSpecular, ${lente ? '0.2' : '0.5'} ) * ( 0.7 + 1.1 * gF ) * mix( 0.15, 1.0, gM );   // il vetro riflette un cielo più grigio di com'è, e forte solo di striscio
 #ifdef FLIP_SIDED
 	totalSpecular *= 0.12;
 #endif
@@ -606,7 +609,7 @@ float gRagno( vec2 q ) {
 	gl_FragColor = vec4( totalDiffuse * gA + totalSpecular, min( gA, 1.0 ) );`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tvec3 gRGB = gl_FragColor.rgb;\n#endif\n#include <fog_fragment>\n#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gRGB, fogColor * gl_FragColor.a, fogFactor );\n#endif');
   };
-  m.customProgramCacheKey = () => (lente ? 'lente' + lente : batched ? 'glass7b' : 'glass7');
+  m.customProgramCacheKey = () => (lente ? 'lente8' + lente : batched ? 'glass8b' : 'glass8');
   m.index0AttributeName = 'position'; CAR_MATS.push(m); return m;   // buio può mancare
 }
 export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true), GLASS_AEREI = glassMaterial(false, 0, 0, THREE.FrontSide);   // aerei: dal posto di guida si guarda dal rovescio della cappottina, che non si disegna

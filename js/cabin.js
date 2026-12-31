@@ -19,7 +19,13 @@ export function seatFit(P) {
 // volante: centro e raggio (sistema del veicolo); lo impugnano le mani di chi guida
 export function wheelAt(P) {
   const S = seatFit(P), yd = dashY(P);
-  return { x: S.x, y: Math.min(yd + (P.bus ? 0.1 : 0), S.h + 0.42 - 0.2 * Math.max(0, Math.sin(S.rec) - 0.1)), z: Math.min(S.zf - 0.3, S.z + Math.max(0.3, 0.56 - 0.6 * Math.sin(S.rec))), r: P.bus || P.cargo ? 0.23 : 0.175, tilt: P.bus || P.cargo || P.van ? -0.95 : -0.42 };
+  return { x: S.x, y: Math.min(yd + (P.bus ? 0.1 : 0), S.h + 0.42 - 0.2 * Math.max(0, Math.sin(S.rec) - 0.1)), z: Math.min(S.zf - 0.3, S.z + Math.max(0.3, 0.56 - 0.6 * Math.sin(S.rec))), r: P.bus || P.cargo ? 0.23 : 0.175, tilt: P.bus || P.cargo ? 0.85 : P.van ? 0.6 : 0.42 };   // tilt: quanto la corona è coricata, la cima più lontana da chi guida (gt89: era al contrario, col piantone che le entrava di traverso)
+}
+// (gt89) pomello della leva del cambio e specchio in cima al parabrezza (null: furgoni, camion e corriere hanno solo quelli di fuori)
+export function levaAt(P) { const S = seatFit(P), alto = P.van || P.bus || P.cargo; return { x: alto ? S.x - 0.4 : Math.max(0, S.x - 0.42), y: S.h + (alto ? 0.3 : 0.2), z: S.z + (alto ? 0.5 : 0.4), l: alto ? 0.3 : 0.2 }; }
+export function specchioAt(P) {
+  if (P.van || P.panel || P.bus || P.cargo) return null; const S = seatFit(P), z0 = S.F - P.dB, z = Math.max(z0 + 0.12, S.z + 0.56), t = clamp((z + 0.07 - z0) / (P.dB - P.dA), 0, 0.6), yc = P.hc ?? P.hb;
+  return { x: 0, y: Math.max(P.hr + (yc - P.hr) * t - 0.045, S.h + 0.66), z };   // attaccato al vetro, mezzo metro davanti agli occhi
 }
 const dashY = (P) => Math.min(P.hb - 0.04, (P.hc ?? Math.max(P.hh + 0.04, P.hb - 0.035)) - 0.03, P.hr - 0.3);
 
@@ -49,11 +55,13 @@ export function cabinGeo(P, tone = 0) {
   box(W * 2, 0.05, S.zf + 0.24 - zr, 0, yf - 0.05, (S.zf + 0.24 + zr) / 2, TRIM);                                   // tappeto
   box(W * 2, yd - yf - 0.02, 0.05, 0, yf, S.zf + 0.2, TRIM);                                                        // paratia del motore
   box(W * 1.98, 0.17, 0.44, 0, yd - 0.17, S.zf - 0.0, DARK, 0, 1, 0.8);                                             // cruscotto
+  const s0 = parts.length;
   box(0.4, 0.075, 0.18, S.x, yd - 0.02, Math.max(Wh.z + 0.13, S.zf - 0.2), DARK, 0, 0.8, 0.6);                      // palpebra degli strumenti
   box(0.3, 0.05, 0.012, S.x, yd - 0.05, S.zf - 0.226, GAUGE);                                                       // strumenti
   if (!P.bus) { box(0.24, 0.15, 0.03, 0, yd - 0.1, S.zf - 0.2, RIM, -0.15); box(0.2, S.h - yf + 0.02, 0.8, 0, yf, S.zf - 0.55, DARK, 0, 0.8, 0.9); }   // schermo e tunnel centrale
+  const r0 = parts.length;   // strumenti (s0) e volante (r0): in prima persona li disegna js/abitacolo.js, che si muovono
   { const t = new THREE.TorusGeometry(Wh.r, 0.017, 5, 16).toNonIndexed().rotateX(Wh.tilt).translate(Wh.x, Wh.y, Wh.z); t.computeVertexNormals(); parts.push([t, RIM]); }
-  { const g = new THREE.BoxGeometry(Wh.r * 1.9, 0.06, 0.02).toNonIndexed().rotateX(Wh.tilt).translate(Wh.x, Wh.y, Wh.z); g.computeVertexNormals(); parts.push([g, RIM]);
+  let r1 = 0; { const g = new THREE.BoxGeometry(Wh.r * 1.9, 0.06, 0.02).toNonIndexed().rotateX(Wh.tilt).translate(Wh.x, Wh.y, Wh.z); g.computeVertexNormals(); parts.push([g, RIM]); r1 = parts.length;
     const L = Math.max(0.12, S.zf - Wh.z - 0.05), a = new THREE.BoxGeometry(0.06, 0.06, L).toNonIndexed().translate(0, 0, L / 2).rotateX(0.35).translate(Wh.x, Wh.y - 0.01, Wh.z); a.computeVertexNormals(); parts.push([a, RIM]); }
   const sw = clamp(P.W * 0.56, 0.4, 0.52);
   seat(S.x, S.h, S.z, sw, S.rec);
@@ -72,10 +80,10 @@ export function cabinGeo(P, tone = 0) {
       const zs = zq - 0.34; if (zs - zr > 0.12) box(W * 1.86, 0.03, zs - zr, 0, Math.min(P.hb - 0.1, hq + 0.36), (zs + zr) / 2, DARK);   // cappelliera
     } else if (zBack - zr > 0.1) box(W * 1.86, 0.03, zBack - zr, 0, Math.min(P.hb - 0.12, S.h + 0.42), (zBack + zr) / 2, DARK);      // ripiano dietro i due posti
   }
-  let n = 0; for (const [g] of parts) n += g.attributes.position.count;
+  let n = 0, q = 0; const mobili = [0, 0, 0, 0]; for (const [g] of parts) { if (q === s0) mobili[0] = n; if (q === s0 + 2) mobili[1] = n; if (q === r0) mobili[2] = n; if (q++ === r1) mobili[3] = n; n += g.attributes.position.count; }
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
   for (const [g, c] of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); for (let i = 0; i < g.attributes.position.count; i++) { col[(o + i) * 3] = c.r; col[(o + i) * 3 + 1] = c.g; col[(o + i) * 3 + 2] = c.b; } o += g.attributes.position.count; g.dispose(); }
-  const out = { pos, nor, col, n }; DONE.set(key, Object.assign(D || {}, { [tone]: out })); return out;
+  const out = { pos, nor, col, n, mobili, tinte: TONES[tone % TONES.length] }; DONE.set(key, Object.assign(D || {}, { [tone]: out })); return out;
 }
 // lo stesso come geometria a sé (la Maestrale, che ha la scocca di più materiali)
 export function cabinMesh(P, tone = 0) {

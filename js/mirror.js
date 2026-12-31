@@ -9,6 +9,7 @@ import { lampUpdate } from './daynight.js?v=gt88';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3(), _v = new THREE.Vector3(), _t = new THREE.Vector3(), _l = new THREE.Vector3();
 const _r = new THREE.Matrix4(), _pl = new THREE.Plane(), _cp = new THREE.Vector4(), _q = new THREE.Vector4(), _sz = new THREE.Vector2();
+export const CAPO = { f: null };   // (gt89) in prima persona la testa del personaggio non si disegna, ma allo specchio c'è: f(si) la rimette e la ritoglie (js/prima.js)
 let busy = false;   // uno specchio non si disegna dentro un altro (niente rimbalzi all'infinito)
 
 export class Mirror {
@@ -47,9 +48,9 @@ export class Mirror {
     if (this.rt.width !== tw || this.rt.height !== th) this.rt.setSize(tw, th);
     busy = true; M.visible = false;
     const old = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
-    lampUpdate(V, this.lamps);
+    lampUpdate(V, this.lamps); if (CAPO.f) CAPO.f(true);
     renderer.setRenderTarget(this.rt); renderer.state.buffers.depth.setMask(true); if (renderer.autoClear === false) renderer.clear();
-    renderer.render(scene, V);
+    renderer.render(scene, V); if (CAPO.f) CAPO.f(false);
     renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = sh;
     lampUpdate(camera, this.lamps);
     M.visible = true; busy = false;

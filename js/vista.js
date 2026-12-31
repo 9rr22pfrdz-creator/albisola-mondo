@@ -64,6 +64,7 @@ export class Vista {
   }
   // chi ha pezzi suoi da scegliere (balconi, js/facciate.js) lo fa da sé
   vede(o) {
+    if (o._prima !== undefined && o._prima === this.prima) return false;   // (gt89) già disegnato dal passaggio della prima persona: qui fa solo ombra
     if (o.scegli) return o.scegli(this, false); const b = this.scatola(o); if (!b) return true; if (!this.inVista(b)) { this.via.vista++; return false; } const P = this.F.planes, oz = this.orizz && this.pieno;
     const I = o._vis.i; if (!I) return true;   // poche cose sparse in un riquadro (auto in sosta, panchine, traffico): basta che se ne veda una
     for (let k = 0; k < I.length; k += 4) { const x = I[k], y = I[k + 1], z = I[k + 2], r = I[k + 3]; let i = 0; while (i < 6 && P[i].normal.x * x + P[i].normal.y * y + P[i].normal.z * z + P[i].constant > -r) i++; if (i < 6) continue; if (!oz) return true; UNA[0] = x - r; UNA[1] = y - r; UNA[2] = z - r; UNA[3] = x + r; UNA[4] = y + r; UNA[5] = z + r; if (!this.coperta(UNA)) return true; }

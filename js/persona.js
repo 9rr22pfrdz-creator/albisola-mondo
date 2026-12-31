@@ -128,7 +128,7 @@ export class Body {
     this.mask = (names) => { const m = new Float32Array(this.n); for (const k of names) m[BI[k]] = 1; return m; };
     this.mU = this.mask(UP); this.mR = this.mask(['clavR', 'uarmR', 'foreR', 'handR', 'fingR', 'tipR', 'thumbR']); this.mL = this.mask(['clavL', 'uarmL', 'foreL', 'handL', 'fingL', 'tipL', 'thumbL']); this.mArm = this.mask([...UP.slice(5)]); this.mD = new Float32Array(this.n).fill(1); for (const k of UP) this.mD[BI[k]] = 0;
     this.mU[BI.sp1] = 0.4; this.mU[BI.sp2] = 0.8; this.legL = rest()[BI.thighR][1] - rest()[BI.footR][1]; this.hipY = rest()[BI.hips][1]; this.ankY = this.hipY + D.bones[BI.thighR].o[1] - this.legL;
-    this.l = (k) => len(D.bones[BI[k]].o); this.kU = 0; this.kD = 0; this.kr = 0; this.kl = 0; this.ph = 0; this.t = 0; this.act = null; this.fade = 0; this.fl = 0; this.key = ''; this.over = { ra: 0, la: 0, all: 0 };
+    this.l = (k) => len(D.bones[BI[k]].o); this.kU = 0; this.kD = 0; this.kr = 0; this.kl = 0; this.ph = 0; this.t = 0; this.act = null; this.fade = 0; this.fl = 0; this.ossoTesta = BI.head; this.key = ''; this.over = { ra: 0, la: 0, all: 0 };
     // ossa come semplici matrici nello spazio dell'eroe (skinning "staccato": la mesh ci mette la sua matrice del mondo)
     const bones = D.bones.map(() => ({ matrixWorld: new THREE.Matrix4() })), inv = D.bones.map((b) => new THREE.Matrix4().fromArray(b.inv)); this.bm = bones.map((b) => b.matrixWorld); this.skel = new THREE.Skeleton(bones, inv);
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 512; this.ftex = new THREE.CanvasTexture(this.cv); this.ftex.colorSpace = THREE.SRGBColorSpace; this.ftex.flipY = false; this.ftex.anisotropy = 4;

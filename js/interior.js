@@ -300,7 +300,7 @@ export class Interior {
       tx = bx - ux * 2.5 + rx * s * 1.5; tz = bz - uz * 2.5 + rz * s * 1.5; ty = 1.9; lx = (bx + cx) / 2 - ux * 0.2 + rx * 0.75; ly = 1.2; lz = (bz + cz) / 2 - uz * 0.2 + rz * 0.75; rate = 6;
     } else if (ST.fcam === 3) {
       const cp = Math.cos(ST.fpitch), sx = Math.sin(ST.fyaw), sz = Math.cos(ST.fyaw); fp = true;
-      tx = h.x + sx * 0.1; tz = h.z + sz * 0.1; ty = h.y + 1.62; lx = tx + sx * cp * 10; lz = tz + sz * cp * 10; ly = ty - Math.sin(ST.fpitch) * 10;
+      tx = h.x + sx * 0.16; tz = h.z + sz * 0.16; ty = h.y + 1.68; lx = tx + sx * cp * 10; lz = tz + sz * cp * 10; ly = ty - Math.sin(ST.fpitch) * 10;
     } else {
       if (ST.lookT <= 0 && h.speed > 0.6 && !ST.look) {   // camminando torna piano alle spalle
         let da = h.a - ST.fyaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
@@ -333,7 +333,7 @@ export class Interior {
     tx = clamp(tx, -hw + m, hw - m); tz = clamp(tz, m, d - m); ty = clamp(ty, 0.3, H - 0.18);
     if (fp || this.camSnap) { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); this.camSnap = false; }
     else { const s = 1 - Math.exp(-rate * dt); camPos.x += (tx - camPos.x) * s; camPos.y += (ty - camPos.y) * s; camPos.z += (tz - camPos.z) * s; camLook.x += (lx - camLook.x) * Math.min(1, s * 2); camLook.y += (ly - camLook.y) * Math.min(1, s * 2); camLook.z += (lz - camLook.z) * Math.min(1, s * 2); }
-    return !!own || (!fp && Math.hypot(camPos.x - h.x, camPos.z - h.z) > 0.5);
+    this.fp = fp && !own; return !!own || fp || (!fp && Math.hypot(camPos.x - h.x, camPos.z - h.z) > 0.5);
   }
   // agganci per la stanza: posa dell'eroe dopo quella di makeHero (seduto, per esempio), disegni da fare prima della stanza
   // (uno specchio)

@@ -89,7 +89,7 @@ export class Board {
       } else { this.s = this.pickSide(F, [1, -1], (s) => [s * (v.W / 2 + 0.45), v.L / 2 - 1.0]); if (!this.s) { this.release(); done(t); return false; } }
     }
     this.build();
-    this.on = true; this.ph = 'go'; this.cam0 = this.ST.fcam; if (this.ST.fcam === 3) { this.ST.fcam = 0; this.ST.fpitch = 0.22; }
+    this.on = true; this.ph = 'go'; this.cam0 = 0;   // (gt89) in prima persona ci si resta: si vedono le proprie mani sulla portiera (js/prima.js)
     return true;
   }
   // scendere: (x, z) il posto libero trovato da main.js (exitSpot); il personaggio parte seduto
@@ -118,7 +118,7 @@ export class Board {
     if (modo === 'passo' && v.two) this.time = -Math.min(0.5, this.vel().v / 9);   // in sella: prima frena, poi mette giù il piede
     if (this.k === 'balzo') { const H = this.HERO.position, q = this.local(F, H.x, H.z); this.da = pt === false && !v.two && !v.boat && !v.plane ? [this.s * (v.W / 2 - 0.35), v.L / 2 - 1.0, 0.35] : [q[0], q[1], clamp(H.y - F.y, 0, 3)]; }
     this.build();
-    this.on = true; this.ph = 'clip'; this.cam0 = this.ST.fcam; if (this.ST.fcam === 3) { this.ST.fcam = 0; this.ST.fpitch = 0.22; }
+    this.on = true; this.ph = 'clip'; this.cam0 = 0;   // (gt89) in prima persona ci si resta: si vedono le proprie mani sulla portiera (js/prima.js)
     this.hero.clip = this.clipFn; this.hero.speed = 0; this.ARM.idle();
     if (!modo) { this.camPick(F, this.toW(F, this.end[0], 0, this.end[1], _l)); this.ST.fyaw = F.yaw - this.s * this.camQ; } else this.camQ = null;   // (in corsa la camera resta dietro) camera di tre quarti dietro alla portiera
     if (this.HM.snap) this.HM.snap();   // era seduto al volante, non in piedi: niente dissolvenza dalla posa di prima (i capelli uscivano dal tetto)
@@ -723,7 +723,7 @@ export class Board {
     if (this.on) this.abort(); const h = this.hero, H = this.HERO.position, veh = this.NOW().veh, sella = h.ride;
     this.t = { kind: 'own' }; this.modo = 'sbalzo'; this.k = 'balzo'; this.veh = veh; this.v = VEHICLES[veh]; this.G = null; this.out = true; this.ev = new Set(); this.D = this.done = this.rider = this.ped = null; this.s = lato; this.mare = false; this.dan = dan; this.tl = { end: 0 };
     this.T0 = h.clip ? { ...h.clip(h, 0, this.HM.ik) } : sella ? ridePose(sella) : STAND(); h.ride = null; h.clip = this.clipFn; h.roof = h.feet = h.dita = h.porta = null; this.inp = this.lean = this.camQ = null;
-    h.x = H.x; h.z = H.z; h.y = H.y + 0.12; h.vx = vx; h.vz = vz; h.vy = vy; h.ground = h.swim = false; h.stun = h.airT = 0; h.speed = 0; this.T = this.T0; this.V0 = Math.hypot(vx, vz); this.cam0 = this.ST.fcam; if (this.ST.fcam === 3) { this.ST.fcam = 0; this.ST.fpitch = 0.22; }
+    h.x = H.x; h.z = H.z; h.y = H.y + 0.12; h.vx = vx; h.vz = vz; h.vy = vy; h.ground = h.swim = false; h.stun = h.airT = 0; h.speed = 0; this.T = this.T0; this.V0 = Math.hypot(vx, vz); this.cam0 = 0;   // (gt89) in prima persona ci si resta: si vedono le proprie mani sulla portiera (js/prima.js)
     this.on = true; this.ph = 'volo'; this.time = 0;
   }
   // fuori dal veicolo: con la sua velocità, si corre (passo) o si è in aria (lancio)

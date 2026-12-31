@@ -696,3 +696,11 @@ quandoGuidata((mod) => { for (const v of VEHICLES) if (v.P.mod === mod) viaGuida
 quandoVicina((mod) => { for (const v of VEHICLES) if (v.P.mod === mod) { HI.delete(v.i); if (!haGuidata(v.P)) viaGuidata(v); } });
 // barche e idrovolante: il veicolo del catalogo per ogni tipo di barca dei dati del mare (data/barche.json)
 export const BOAT_VEH = { gozzo: 'gozzo', gommone: 'delfino', motoscafo: 'ricciola', cabinato: 'cernia', acquascooter: 'murena', idrovolante: 'albatro' };
+
+// (gt89) come si cambia, di fabbrica: 'leva' nei modelli semplici, vecchi e da lavoro, 'palette' dietro al volante nelle automatiche che si possono comandare,
+// 'auto' dove di marce non ce n'è (elettriche, scooter). Una voce cam nel catalogo vince sulla regola
+export function cambioDi(i) {
+  const v = VEHICLES[i]; if (v.cam) return v.cam; if (v.ev || v.cvt || v.two || v.boat || v.plane) return 'auto'; if (v.hero) return 'palette';
+  if (v.old || v.g5 || v.gen === 'classica' || v.gen === 'lavoro' || v.gen === 'piccola') return 'leva'; if (v.s === 'corriera') return 'auto'; if (v.big) return 'leva';
+  return v.gen === 'super' || v.gen === 'premium' || v.val >= 22000 ? 'palette' : 'leva';
+}
