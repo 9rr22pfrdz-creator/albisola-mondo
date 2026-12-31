@@ -41,8 +41,9 @@ if ( uFaroP[ 0 ].w > 0.0 ) {
 		float de = 1.0 - smoothstep( -0.20, 0.10, fs );   // la parte destra dell'anabbagliante va più lontano
 		float fr = fa / mix( mix( 46.0, 76.0, de ), fm, fd.w ), fg = max( 0.0, 1.0 - fr * fr ); fg *= fg * mix( 0.5, 1.0, smoothstep( 2.0, 14.0, fa ) );
 		float fj = mix( ( 0.05 * de - 0.01 ) * fa, 0.5 + 0.010 * fa, fd.w ), fk = 1.0 - smoothstep( fj, fj + mix( 0.4 + 0.10 * fa, 2.1 + 0.026 * fa, fd.w ), fe );   // il taglio in alto; quello dell'abbagliante corre quasi parallelo alla strada
-		float gu = 8.0 * fa / ( fa + 40.0 ), gz = clamp( fs * 2.0 + 1.0, 0.0, 1.999 ); int g0 = int( gu ), g1 = g0 + 1, h0 = i * 6 + int( gz ) * 2, h1 = h0 + 2;   // (gt98) sotto l'impalcato su cui viaggia, e dietro un dosso o una collina, la luce non arriva
-		float gy = luP.y - mix( mix( uFaroQ[ h0 + g0 / 4 ][ g0 % 4 ], uFaroQ[ h0 + g1 / 4 ][ g1 % 4 ], fract( gu ) ), mix( uFaroQ[ h1 + g0 / 4 ][ g0 % 4 ], uFaroQ[ h1 + g1 / 4 ][ g1 % 4 ], fract( gu ) ), fract( gz ) );
+		float gu = 8.0 * fa / ( fa + 40.0 ), gz = clamp( fs * 2.0 + 1.0, 0.0, 1.999 ); int g0 = int( gu ), g1 = g0 + 1, h0 = i * 6 + int( gz ) * 2, h1 = h0 + 2; float gw = gz < 1.0 ? 1.0 - smoothstep( 0.35, 1.0, 1.0 - gz ) : smoothstep( 0.35, 1.0, gz - 1.0 );   // la linea di mezzo vale per quasi tutta la carreggiata, quelle ai lati solo sul bordo
+		//   // (gt98) sotto l'impalcato su cui viaggia, e dietro un dosso o una collina, la luce non arriva
+		float gy = luP.y - mix( mix( uFaroQ[ h0 + g0 / 4 ][ g0 % 4 ], uFaroQ[ h0 + g1 / 4 ][ g1 % 4 ], fract( gu ) ), mix( uFaroQ[ h1 + g0 / 4 ][ g0 % 4 ], uFaroQ[ h1 + g1 / 4 ][ g1 % 4 ], fract( gu ) ), gw );
 		fk *= smoothstep( - 1.7 - 0.02 * fa, - 0.4 - 0.01 * fa, gy ); if ( fk <= 0.0 ) continue;
 		float fq = 1.0 - fw * fw; fq *= fq * fq;
 		vec3 fL = normalize( vec3( - fd.x * fa - fv.x * 0.15, 0.24 * fa + 0.8, - fd.y * fa - fv.z * 0.15 ) );

@@ -13,15 +13,15 @@ const TANTI = 160, _v = new THREE.Vector3(), FORME = new WeakMap();
 let giro = 0;
 export function fariDi(chi) {
   const v = FORME.get(chi); if (v && (v.r || giro < v.g)) return v.r; let sx = 0, sy = 0, sz = 0, w = 0, zm = -1e9, lx = 0;
-  const guarda = (geo, M) => {
-    const p = geo.attributes.position, m = geo.attributes.pm, c = geo.attributes.color; if (!p || !m || !c) return;
+  const guarda = (geo, M, tutta) => {
+    const p = geo.attributes.position, m = geo.attributes.pm, c = geo.attributes.color; if (!p || (!tutta && (!m || !c))) return;
     for (let i = 0; i < p.count; i++) {
-      const k = m.getX(i); if (k < 1.95 || k > 2.55) continue; _v.fromBufferAttribute(p, i); if (M) _v.applyMatrix4(M); if (!(_v.z > 0.2)) continue; const x = Math.abs(_v.x), l = Math.max(c.getX(i), c.getY(i), c.getZ(i));
+      const k = tutta ? 2 : m.getX(i); if (k < 1.95 || k > 2.55) continue; _v.fromBufferAttribute(p, i); if (M) _v.applyMatrix4(M); if (!(_v.z > 0.2)) continue; const x = Math.abs(_v.x), l = tutta ? 1 : Math.max(c.getX(i), c.getY(i), c.getZ(i));
       const q = k > 2.05 && k < 2.395 ? 4 * (l > 0.05) : k >= 2.395 ? 1 / (0.02 + Math.abs(x - (k - 2.4) * 10)) * 0.05 : l > 0.6 ? 1 : 0.03; sx += x * q; sy += _v.y * q; sz += _v.z * q; w += q; if (_v.z > zm) zm = _v.z; if (x > lx) lx = x;
     }
   };
-  if (chi.isBufferGeometry) guarda(chi, null); else { chi.updateMatrixWorld(true); const I = chi.matrixWorld.clone().invert(); chi.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.pm) guarda(o.geometry, I.clone().multiply(o.matrixWorld)); }); }
-  const r = w > 0 ? [lx < 0.2 ? 0 : sx / w, sy / w, Math.max(sz / w, zm - 0.25) + 0.03] : null; FORME.set(chi, { r, g: giro + 90 }); return r;
+  if (chi.isBufferGeometry) guarda(chi, null); else { chi.updateMatrixWorld(true); const I = chi.matrixWorld.clone().invert(); chi.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; const f = o.material.userData && o.material.userData.faro; if (f || o.geometry.attributes.pm) guarda(o.geometry, I.clone().multiply(o.matrixWorld), f); }); }
+  const r = w > 0 ? [lx < 0.2 ? 0 : sx / w, sy / w, Math.max(sz / w, zm - 0.25) + 0.03] : null; FORME.set(chi, { r, g: giro + 40 }); return r;
 }
 
 export class Fanali {
@@ -34,7 +34,7 @@ export class Fanali {
         void main() { vec3 w = cameraPosition - faro.xyz; float d = max(length(w), 0.01), c = max(dot(w / d, verso.xyz), 0.0), su = w.y / d;
           float bassa = 0.55 * smoothstep(0.02, 0.6, c) + 0.55 * pow(c, 10.0) * (1.0 - 0.5 * smoothstep(0.05, 0.25, su)), alta = 0.9 * smoothstep(0.02, 0.6, c) + 1.7 * pow(c, 8.0) + 1.8 * pow(c, 50.0);
           float A = mix(bassa, alta, verso.w) * faro.w * sqrt(ariaPassa(-w, d)); vU = position.xy; float r = max(0.45 + 0.38 * A, d * (0.014 + 0.018 * A));   // larghezza dell'alone: almeno qualche pixel
-          vF = vec2(A, 0.12 / r * max(1.0, d * 0.035)); vec4 mv = viewMatrix * vec4(faro.xyz, 1.0); mv.xy += position.xy * r; mv.xyz *= 1.0 - min(0.3, 0.5 / d);
+          vF = vec2(A, 0.095 / r * max(1.0, d * 0.035)); vec4 mv = viewMatrix * vec4(faro.xyz, 1.0); mv.xy += position.xy * r; mv.xyz *= 1.0 - min(0.3, 0.5 / d);
           gl_Position = A > 0.02 && d < 420.0 && d > 0.8 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: `varying vec2 vU; varying vec2 vF;   // forza, raggio del nucleo
         void main() { float q = length(vU), b = max(0.0, 1.0 - q), n = smoothstep(vF.y * 1.5, vF.y * 0.4, q), a = b * b * (0.20 + 0.8 / (1.0 + 28.0 * q * q));

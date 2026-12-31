@@ -291,11 +291,11 @@ G.heroT = cleanTune(G.heroT, VEHICLES[VEH.maestrale]);
 for (const e of G.garage) if (e && VEH[e.k] !== undefined) e.t = packTune(cleanTune(e.t, VEHICLES[VEH[e.k]]));
 const specFor = (M) => applyTune(specOf(M.veh), M.tune, VEHICLES[M.veh]);   // la fisica del veicolo com'è elaborato (di serie: proprio specOf)
 const lookOf = (M) => applyLook(M, M.tune, VEHICLES[M.veh].hero ? M.H : null);
-let HEROCAR = playerCar(hexStr(G.heroC), renderer); HEROCAR.color = G.heroC;
+let HEROCAR = playerCar(hexStr(G.heroC), renderer); HEROCAR.color = G.heroC; HEROCAR.lights.head.userData.faro = 1;   // js/fanali.js
 HEROCAR.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
 // una Maestrale nuova (dopo uno scoppio, o riverniciata): quella vecchia resta a chi la tiene (relitto) o va buttata
 function newHeroCar(c = G.heroC) {
-  const old = HEROCAR; HEROCAR = playerCar(hexStr(c), renderer); HEROCAR.color = c;
+  const old = HEROCAR; HEROCAR = playerCar(hexStr(c), renderer); HEROCAR.color = c; HEROCAR.lights.head.userData.faro = 1;
   HEROCAR.group.traverse((o) => { if (o.isMesh) o.castShadow = true; const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); });
   return old;
 }
@@ -306,7 +306,7 @@ function vehBase(veh, color, D0) {
   const v = VEHICLES[veh];
   if (v.hero) return { H: HEROCAR, group: HEROCAR.group, wheels: HEROCAR.wheels, veh, color: HEROCAR.color, eye: [0.6, 1.32], siren: () => {},
     lamps: (brk, rev) => { HEROCAR.lights.tail.color.set(brk ? '#ff2a2a' : HEROCAR.lights.on > 0.5 ? '#c01414' : '#7a0d0d'); HEROCAR.lights.rev.color.set(rev ? '#ffffff' : '#555555'); },
-    night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
+    night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 - 0.3 * DN.lamps * (k < 0.5 ? 1 : 0) + 2.2 * Math.max(0, k - 0.3) / 0.7); } };
   const D = D0 || driveModel(veh, color);
   if (v.volo) return Velivoli.vesti({ group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg }, D);   // (gt59 velivoli)
   if (!v.boat && !v.plane && !(D.group.corpo && D.group.corpo.vernice === D.mat)) new Corpo(D.group, D.mat);   // (gt74) i pezzi fermi si disegnano insieme
