@@ -96,7 +96,7 @@ export class Fisica {
     }
     for (let k = 0; k < 2; k++) for (const g of this.giunti) { const a = g.a, b = g.b; if (a.fermo && b.fermo) continue; ruota(rA, a.q, g.ra); ruota(rB, b.q, g.rb); const x = b.p[0] + rB[0] - a.p[0] - rA[0], y = b.p[1] + rB[1] - a.p[1] - rA[1], z = b.p[2] + rB[2] - a.p[2] - rA[2], d = sqrt(x * x + y * y + z * z); if (d < 1e-7) continue; n[0] = x / d; n[1] = y / d; n[2] = z / d; const l = d / (cede(a, rA, n) + cede(b, rB, n)), nx = n[0] * l, ny = n[1] * l, nz = n[2] * l; sposta(a, rA, nx, ny, nz); sposta(b, rB, -nx, -ny, -nz); }
     this.contatti(h);
-    for (const g of this.giunti) { const a = g.a, b = g.b; if (a.fermo && b.fermo) continue; qinv(q0, a.q); qper(q0, q0, b.q); if (limita(q0, q0, g.lim)) verso(a, b, q0, 0, 0.6); }   // dopo l'urto, di nuovo: un piede che batte non si rovescia
+    for (const g of this.giunti) { const a = g.a, b = g.b; if (a.fermo && b.fermo) continue; for (let k = 0; k < 4; k++) { qinv(q0, a.q); qper(q0, q0, b.q); if (!limita(q0, q0, g.lim)) break; verso(a, b, q0, 0, 0.6); } }   // dopo l'urto, di nuovo: un piede che batte non si rovescia
     for (const b of this.corpi) { if (b.fermo) continue; for (let i = 0; i < 3; i++) b.v[i] = (b.p[i] - b.pp[i]) * ih; qinv(q0, b.pq); qper(q0, b.q, q0); const s = q0[3] < 0 ? -2 * ih : 2 * ih; b.w[0] = q0[0] * s; b.w[1] = q0[1] * s; b.w[2] = q0[2] * s; }
     // contatti: niente velocità in più lungo la normale di quella che spetta, e attrito
     for (let i = 0; i < this.nc; i++) {

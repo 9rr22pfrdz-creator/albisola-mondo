@@ -144,7 +144,7 @@ export class Andatura extends V.Andatura {
   }
   // si tocca terra: il bacino continua a scendere con la velocità che aveva e le gambe lo fermano; più si arriva forte, più giù si va e più tardi si torna su
   atterra(a) {
-    const g = clamp((a.vo - 1.5) / 3, 0, 1), D = clamp((a.k === 'molle' ? 0.07 + 0.17 * Math.max(0, a.h) ** 0.75 * lerp(1, 0.7, g) : 0.6) * SALTO.molle, 0.03, 0.62); if (a.vo < 1) this.va = 0;
+    const g = clamp((a.vo - 1.5) / 3, 0, 1), D = clamp((a.k === 'molle' ? 0.07 + 0.17 * Math.max(0, a.h) ** 0.75 * lerp(1, 0.7, g) : a.k === 'rotola' ? 0.46 : 0.6) * SALTO.molle, 0.03, 0.62); if (a.vo < 1) this.va = 0;
     this.kv = this.M ? 1 : this.kv; this.iy = this.iv = 0; this.rm = 0; this.ay = Math.min(0, this.ay); this.av = -Math.min(a.v, 9); this.az2 = { D, o: this.av / -(D * Math.E), t: 0, su: 0, hold: a.k === 'mani' ? 0.16 + 0.22 * clamp((a.h - SALTO.mani) / 3, 0, 1) : 0, mani: a.k === 'mani' ? 1 : 0, ritorno: a.k === 'mani' ? 4.6 : lerp(6.5, 9, g) };
   }
   molle(w, dt, A, si, aria) {
@@ -202,8 +202,15 @@ export class Andatura extends V.Andatura {
     M.H[0] += this.bx / g; M.H[2] += this.bz / g; M.H[1] -= 0.006 / g * f + Math.abs(this.bz) * 0.05; const r = clamp(cr, -1, 1) * (1 - 0.6 * mm); if (Math.abs(r) > 0.004) { this.gira(M, 'hips', 0, 0, 1, r * 0.075); this.gira(M, 'sp1', 0, 0, 1, -r * 0.055); this.gira(M, 'sp3', 0, 0, 1, -r * 0.03); this.gira(M, 'hips', 0, 1, 0, -r * 0.05); this.gira(M, 'sp2', 0, 1, 0, r * 0.05); }
     this.sc = r;
   }
+  // nella rotolata (mossa «roll») mani, testa e schiena stanno sopra il terreno
+  sopra() {
+    const b = this.b, A = b.A, D = b.D_(), { qrot, qmul } = this.K.ossa(b), Q = this.sQ || (this.sQ = D.map(() => [0, 0, 0, 1])), P = this.sP || (this.sP = D.map(() => [0, 0, 0])); let lo = 9;
+    for (let i = 0; i < D.length; i++) { const o = D[i], p = o.p; if (p < 0) { P[i] = [A.H[0] * b.legL, b.hipY + A.H[1] * b.legL, A.H[2] * b.legL]; Q[i] = A.Q[i].slice(); } else { const v = qrot(Q[p], o.o); P[i] = [P[p][0] + v[0], P[p][1] + v[1], P[p][2] + v[2]]; qmul(Q[i], Q[p], A.Q[i]); } const r = /^(hips|sp|head)/.test(o.n) ? 0.1 : /^(thigh|neck|uarm|clav)/.test(o.n) ? 0.065 : /^(shin|foot|fore)/.test(o.n) ? 0.05 : 0.02; lo = Math.min(lo, P[i][1] - r); }
+    if (lo < 0) A.H[1] -= lo / b.legL;
+  }
   // il corpo si inclina verso dove accelera davvero: petto avanti partendo, indietro frenando, dentro la curva
   piega(w, dt, on) {
+    if (w.capriola >= 0 && SALTO.nuovo && w.sl && !w.vecchio) { this.sopra(); this.az2 = null; this.ay = this.av = this.acc = 0; this.na = w.att; }
     if (!(this.kv > 0)) return super.piega(w, dt, on); const n = sst(0, 1, this.kv), k = on ? lerp(0.0145, 0.022 * MOTO.busto, n) : 0, m = 0.26, a = Math.hypot(this.ax, this.az), q = a > 1e-3 ? Math.min(a * k, m) / a : 0, tx = this.ax * q, tz = this.az * q, o = 11;
     this.wx = (this.wx + o * o * (tx - this.lx) * dt) / (1 + 2 * o * dt + o * o * dt * dt); this.wz = (this.wz + o * o * (tz - this.lz) * dt) / (1 + 2 * o * dt + o * o * dt * dt); this.lx += this.wx * dt; this.lz += this.wz * dt; const s = Math.sin(w.a || 0), c = Math.cos(w.a || 0); this.th = this.lx * s + this.lz * c; this.tr = -(this.lx * c - this.lz * s);
   }
