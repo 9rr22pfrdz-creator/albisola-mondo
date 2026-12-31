@@ -91,6 +91,7 @@ uniform highp sampler2D uLuceT[ 1 ];
 ${tinta ? 'uniform mediump sampler2D uLuceC[ 1 ];\nuniform float uLuceV[ 1 ];' : ''}
 `;
   C.lights_fragment_end += `
+#ifndef SENZA_LUCI   // (gt92) js/versioni.js
 vec3 luP = vec3( 0.0 ); mat3 luV = mat3( viewMatrix );
 if ( uLuceM.w > 0.0 || uLampP[ 0 ].w > 0.0 || uFaroP[ 0 ].w > 0.0 || uMonF[ 0 ] > 0.0 ) luP = geometryPosition * luV + cameraPosition;   // il punto nel mondo: serve anche alle luci vive (js/daynight.js)
 if ( uLuceM.w > 0.0 ) {
@@ -110,6 +111,7 @@ if ( uLuceM.w > 0.0 ) {
 		}
 	}
 }
+#endif
 `;
 }
 // accesa (0…1) quando si disegna la città, 0 per le stanze, le miniature e le mappe

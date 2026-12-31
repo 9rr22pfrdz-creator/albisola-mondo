@@ -188,6 +188,9 @@ const SOLE = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); SOLE.compareFu
   cambia('shadowmap_pars_fragment', 'vec2 cubeToUV(', `#if NUM_DIR_LIGHT_SHADOWS > 0
 	uniform highp sampler2DShadow uSole[ 1 ];
 	float ombraSole( vec2 lato, float forza, float scarto, float raggio, vec4 q ) {
+		#ifdef SENZA_OMBRA
+		return 1.0;
+		#else
 		if ( forza <= 0.0 ) return 1.0;   // luna: niente letture
 		vec3 c = q.xyz / q.w; c.z += scarto; vec2 orlo = min( c.xy, 1.0 - c.xy ); float o = min( orlo.x, orlo.y );
 		if ( o < 0.0 || c.z > 1.0 ) return 1.0;
@@ -203,6 +206,7 @@ const SOLE = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); SOLE.compareFu
 				+ texture( uSole[ 0 ], vec3( b0.x, b1.y, c.z ) ) * w0.x * w1.y + texture( uSole[ 0 ], vec3( b1, c.z ) ) * w1.x * w1.y ) / 9.0;
 		}
 		return mix( 1.0, luce, forza * smoothstep( 0.0, 0.14, o ) );
+		#endif
 	}
 	#endif
 	vec2 cubeToUV(`);
@@ -215,6 +219,8 @@ float versoLuce( mat4 m, vec3 n ) {
 ` + C.shadowmap_pars_vertex;
   cambia('shadowmap_vertex', 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias', 'shadowWorldNormal * ( directionalLightShadows[ i ].shadowNormalBias * versoLuce( directionalShadowMatrix[ i ], shadowWorldNormal ) )');
 }
+// (gt92) sfumatura larga (alta sui computer) o stretta: si sceglie una volta sola, prima di ogni materiale, così nello shader c'è solo quella che serve
+export function bordoOmbra(largo) { const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment; C.shadowmap_pars_fragment = a.replace('raggio > 1.5', largo ? 'true' : 'false'); if (a === C.shadowmap_pars_fragment) console.error('bordo dell\'ombra: non trovato'); }
 // la tela dell'ombra, n quadretti per lato (si può richiamare per cambiarla). Il colore non lo legge nessuno: un canale solo, un quarto dei dati da scrivere
 export function telaOmbra(sun, n) {
   const s = sun.shadow; if (s.map) { SOLE.dispose(); s.map.dispose(); }
@@ -236,6 +242,7 @@ uniform vec2 uLampO;   // angolo della griglia, nel mondo
 uniform highp usampler2D uLampG[ 1 ];   // per casella fino a ${TANTE} numeri d'ordine, 255 = fine
 `;
   C.lights_fragment_end += `
+#ifndef SENZA_LUCI
 if ( uLampP[ 0 ].w > 0.0 ) {
 	vec2 lampC = ( luP.xz - uLampO ) * ${(1 / CASA).toFixed(4)};
 	if ( min( lampC.x, lampC.y ) >= 0.0 && max( lampC.x, lampC.y ) < ${LATO}.0 ) {
@@ -257,6 +264,7 @@ if ( uLampP[ 0 ].w > 0.0 ) {
 	reflectedLight.directDiffuse += lampSum * BRDF_Lambert( material.diffuseColor );
 	}
 }
+#endif
 `;
 }
 // list: candidati { x, y, z, R, I, r, g, b, k } in ordine di k (distanza, pesata) crescente. Oltre i primi n si spengono

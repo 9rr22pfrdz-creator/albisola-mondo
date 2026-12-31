@@ -49,7 +49,7 @@ import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt91';
 import { Explosives } from './explosives.js?v=gt91';
 import { loadSignFonts } from './signs.js?v=gt91';
 import { Campi } from './campo.js?v=gt91';   // (gt59 campo)
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra, tonoStanza } from './daynight.js?v=gt91';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra, bordoOmbra, tonoStanza } from './daynight.js?v=gt91';
 import { fariSetup, fariFine, fariUpdate, FASCI, MONUMENTI, monumentiPasso } from './fari.js?v=gt91';
 import { LUCE, luceSetup, lucePasso, luceRifai } from './luce.js?v=gt91';   // luce dei lampioni (gt91)
 import { ARIA, ARIA_GLSL, ariaNebbia, ariaTono } from './aria.js?v=gt91';   // cielo, nebbia e tono (gt91)
@@ -77,6 +77,7 @@ import { Segni } from './segni.js?v=gt91';
 import { Foto } from './foto.js?v=gt91';
 import { leggiLontano } from './lontano.js?v=gt91';
 import { keepPrograms } from './progs.js?v=gt91';
+import { Versioni } from './versioni.js?v=gt91';   // shader di giorno, al tramonto e di notte (gt92)
 import { filtroTrame } from './filtro.js?v=gt91';
 import { risparmi, facce, ordine } from './risparmi.js?v=gt91';
 import { Vista } from './vista.js?v=gt91';
@@ -112,7 +113,7 @@ const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
 fariSetup({ low: 1, mid: 4, high: 7 }[OPT.q] || 4, { low: 2, mid: 3, high: 5 }[OPT.q] || 3);   // fasci dei fari (js/fari.js): il mio e quelli delle auto più vicine
 luceSetup(OPT.q === 'high');   // la luce di tutti i lampioni, precalcolata (js/luce.js); prima di lampSetup. Tinta e vetrine solo in alta: sui telefoni è una lettura in meno
 lampSetup({ low: 6, mid: 16, high: 24 }[OPT.q] || 16);   // lampioni e fari vicini fanno luce davvero (js/daynight.js)
-fariFine();
+fariFine(); bordoOmbra(OPT.q === 'high' && !isTouch);
 fetch('data/monumenti.json?v=' + V).then((r) => r.json()).then((L) => { MONUMENTI.L = L; }).catch(() => {});
 const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 1536, near: 520, far: 4000 } }[OPT.q] || {};
 
@@ -256,6 +257,7 @@ const VSTART = { veh: G.veh && VEH[G.veh[0]] !== undefined ? VEH[G.veh[0]] : VEH
 const isSea = (veh) => !!(VEHICLES[veh].boat || (VEHICLES[veh].plane && !VEHICLES[veh].air));   // barche e idrovolante (i velivoli di terra no: isTerra, gt59)
 if (G.hero && (isSea(VSTART.veh) || isTerra(VSTART.veh)) && !(G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150)) { VSTART.veh = VEH.maestrale; G.vd = null; }   // salvato a piedi lontano dalla barca (o dall'aereo, che finirebbe in mezzo a una strada, gt59): si riparte con la Maestrale
 if (Number.isFinite(G.hour)) DN.hour = G.hour;
+const VERS = new Versioni(renderer, scene, camera); world.segna = (m) => VERS.segna(m); segnaCitta(); DN.mode = OPT.time || 'auto'; dnUpdate(0); VERS.parti(DN.lamps > 0, DN.sunDir.y > -0.045);
 const car = new Car(world, specOf(VSTART.veh));
 car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto'; car.drive = DRIVE[OPT.drive] || DRIVE.gt63;
 car.place(sp.x, sp.z, sp.a, sp.y);
@@ -2849,7 +2851,7 @@ const OCCHI = new Prima({ renderer, scene, camera, ST, car, hero, HERO, HM, SEAT
 CAPOSPECCHIO.f = (si) => { if (OCCHI.modo() === 'stanza') OCCHI.capo(si); };
 function cambiata(su) { const q = cambioDi(NOW.veh); SEATED.cambio(car.gear, su, q === 'palette' && car.auto ? '' : q); }
 const VISTA = new Vista(renderer, scene, camera, world, sun); VISTA.traffico = traffic;   // si disegna solo quello che si può vedere (gt74). Sta prima della modalità sviluppatore, che lo cronometra già all'avvio (gt74b)
-const SVI = new Sviluppo({ LAV, Dmg, OPT: () => ({ q: OPT.q, traffic: OPT.traffic === 'off' ? 'spento' : 'acceso', peds: OPT.peds === 'off' ? 'spenti' : 'accesi' }),
+const SVI = new Sviluppo({ VERS, LAV, Dmg, OPT: () => ({ q: OPT.q, traffic: OPT.traffic === 'off' ? 'spento' : 'acceso', peds: OPT.peds === 'off' ? 'spenti' : 'accesi' }),
   spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [VISTA, 'prepara', 'orizzonte'], [BAGLIORI, 'passo', 'bagliori'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [M3, 'prima', 'mappa'], [M3, 'mostra', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
   $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, ritmo: RITMO, radio: () => RADIO.on && !RADIO.held, PISTE, ora: () => dnClock(),
   zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => readPad(),
@@ -2902,7 +2904,7 @@ const CAPO = new Cappotto({ car, now: () => NOW, traffic, LEFT, hero, ST, LIFE, 
   sosta: looseParked, molle: (x, z, y) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && !(y - world.groundAt(x, z) > 0.8); }, promuovi: (c) => traffic.promote(c, true), ferro: () => !!SVI.fx.ferro, posto: (o, W, L) => exitSpot(o, W, L), bloccato: (o, df, ds) => { if (df > 0 && ds > 0 || muroFra(o.x, o.z, hero.x, hero.z, hero.y)) return true; vehBoxes(hero.boxes); const [x, z] = hero.pushOut(hero.x, hero.z); return Math.hypot(x - hero.x, z - hero.z) > 0.25; },
   tip: (k, t, s) => help.tip(k, t, s), pad: (dv) => { if (JOY.inUso) PAD.evento('urto', 4 + dv); } });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { BAGLIORI, LUCE, FASCI, PRIMA: OCCHI, FILTRO, RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { VERS, BAGLIORI, LUCE, FASCI, PRIMA: OCCHI, FILTRO, RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, drawMini, mapOpen });
@@ -3027,6 +3029,13 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
   LR.length = 0; for (const o of LS) LR.push(o); let m = 0;
   if (DN.lamps > 0.01) world.lampadeVicine(cx, cz, 60, (x, y, z, R, I, d, t) => { if (t.vive && t.vive.includes(x)) return; const o = LRO[m] || (LRO[m] = { r: 1, g: 0.6, b: 0.26, a: false }); m++; o.x = x; o.y = y; o.z = z; o.R = R; o.I = I; o.k = d; LR.push(o); });
   LR.sort((a, b) => a.k - b.k); lampUpdate(cam, LS, LR);
+}
+// (gt92) js/versioni.js: quale versione degli shader serve adesso. I materiali nati dopo (il primo portico, il primo albero) si aggiungono strada facendo
+let verT = 0, verG = 0;
+function segnaCitta() { for (const k in M) for (const m of [].concat(M[k])) if (m && m.isMeshLambertMaterial && k !== 'terrainBase') VERS.segna(m); if (world.fac.mat) VERS.segna(world.fac.mat); }
+function versioni(dt) {
+  if ((verT -= dt) <= 0) { verT = 1; segnaCitta(); } if (ST.started && !ST.paused) verG += dt;
+  VERS.passo(dt, DN.lamps > 0 || LAMPS.P[3] > 0 || FASCI.P[3] > 0 || LUCE.M[3] > 0, sun.shadow.intensity > 0, verG > 8 && !inArrivo() ? 0 : undefined);
 }
 // (gt59 velivoli) salendo (o correndo forte) traffico e folla si tolgono una volta sola: da lassù sono sotto il pixel, e costano
 const ALTO = { t: false, p: false };
@@ -3334,8 +3343,8 @@ function frame(now) {
   }
   if (mm) M3.prima(!ST.paused);   // (gt74) nella sua telina, prima della città: cambiando tela a metà un telefono dovrebbe mettere via e riprendere tutto lo schermo
   if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
-  else if (INT.shown) { lampUpdate(camera, INT.lamps); SCALDA.passo(); passoCorpi(); const dentro = OCCHI.modo() === 'stanza'; if (dentro) OCCHI.capo(false); renderer.render(INT.scene, camera); if (dentro) OCCHI.capo(true); }   // dentro: solo le luci della stanza
-  else { OCCHI.specchio(); cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); passoCorpi(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) { if (!FOTO.on) BAGLIORI.prepara(camera, dt, world); else if (BAGLIORI.coni) BAGLIORI.coni.passo(world, camera);
+  else if (INT.shown) { lampUpdate(camera, INT.lamps); versioni(dt); SCALDA.passo(); passoCorpi(); const dentro = OCCHI.modo() === 'stanza'; if (dentro) OCCHI.capo(false); renderer.render(INT.scene, camera); if (dentro) OCCHI.capo(true); }   // dentro: solo le luci della stanza
+  else { OCCHI.specchio(); cityLights(); versioni(dt); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); passoCorpi(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) { if (!FOTO.on) BAGLIORI.prepara(camera, dt, world); else if (BAGLIORI.coni) BAGLIORI.coni.passo(world, camera);
     OCCHI.disegna(dt); VISTA.disegna(!FOTO.on); OCCHI.finito(); if (!FOTO.on) BAGLIORI.passo(); } }
   if (mm) M3.mostra(DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)

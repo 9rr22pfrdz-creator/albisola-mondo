@@ -1008,7 +1008,7 @@ export class World {
     const tmat = M.terrainBase.clone();
     const tMat = mappaMateriali(d); t.cor = d.su && d.su.mt; tmat.onBeforeCompile = (sh, r) => { M.terrainBase.onBeforeCompile(sh, r); sh.uniforms.tSplat.value = splat; sh.uniforms.tMat.value = tMat; }; if (d.su && d.su.mt) (t.own || (t.own = [])).push(tMat);
     tmat.customProgramCacheKey = () => 'terrain4';
-    t.splat = splat; t.tmat = tmat;
+    t.splat = splat; t.tmat = tmat; if (this.segna) this.segna(tmat);
     const tm = new THREE.Mesh(tg, tmat); tm.receiveShadow = true; group.add(tm);
     // (gt60) il terreno lontano ha maglie di 20 m e questo di 2,5: sul bordo scartano anche di metri (in su o in giù) e fra i due restava una
     // fessura da cui si vedeva il cielo. Una balza per lato va dall'uno all'altro; si vede solo finché di là c'è quello lontano (orlo)

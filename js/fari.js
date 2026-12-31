@@ -21,6 +21,7 @@ uniform vec4 uMonA[ ${nm} ], uMonB[ ${nm} ]; uniform float uMonF[ 1 ];
 // dopo il pezzo di luceSetup
 export function fariFine() {
   THREE.ShaderChunk.lights_fragment_end += `
+#ifndef SENZA_LUCI
 if ( uFaroP[ 0 ].w > 0.0 ) {
 	vec3 faS = vec3( 0.0 ), faN = geometryNormal * luV;
 	for ( int i = 0; i < ${FASCI.n}; i ++ ) {
@@ -46,6 +47,7 @@ if ( uMonF[ 0 ] > 0.0 ) for ( int i = 0; i < ${MONUMENTI.n}; i ++ ) {
 	mw *= 1.0 + 0.35 * exp( - mh * 0.2 ) * cos( ( luP.x + luP.z ) * 1.2 );   // un cono per ogni faro
 	reflectedLight.directDiffuse += ( mb.w < 0.0 ? vec3( 0.86, 0.93, 1.0 ) : vec3( 1.0, 0.72, 0.42 ) ) * ( mw * uMonF[ 0 ] ) * BRDF_Lambert( material.diffuseColor );
 }
+#endif
 `;
 }
 // lista: { x, y, z, sx, sz, p (pendenza), I, abb, c: [r, g, b], L (muro davanti) }. null: spenti (stanze, miniature, mappe)

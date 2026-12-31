@@ -30,8 +30,6 @@ const LUCIDO = `
       reflectedLight.directDiffuse += directLight.color * (nl * min(rilL, 1.0) * a2 * (0.04 + 0.96 * pow(1.0 - lh, 5.0)) / (PI * d * d * max(0.1, lh * lh) * (r + 0.5) * 4.0));
     }
   }
-  #undef RE_Direct
-  #define RE_Direct RE_Direct_Rilievo
 `;
 // rappezzi: rettangoli più scuri nel verso della via, col bordo di bitume; rari, uno ogni tanti metri
 const ASFALTO = `
@@ -118,6 +116,8 @@ const CIELO = `
 const comune = (sh, u, extra, luc = LUCIDO) => {
   Object.assign(sh.uniforms, u);
   cambia(sh, [['#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + PARS + luc + extra], ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (rilF > 0.0) normal = normalize(normal + mat3(viewMatrix) * rilD + rilV);']]);
+  // (gt92) il luccichio solo dal sole: scoppi e lampi (luci a punto) restano con la luce di sempre, e il programma è più corto
+  if (luc) cambia(sh, [['#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 )', '#undef RE_Direct\n#define RE_Direct RE_Direct_Rilievo\n#if ( NUM_DIR_LIGHTS > 0 )')]]);
   if (extra.includes(MURO)) cambia(sh, [['#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + CIELO]]);
 };
 const varia = (sh) => {   // vRm: lungo il muro, quota, direzione del muro (2, 0: faccia in piano); vRk: dentro la piazza (1) o fuori (0)
@@ -216,7 +216,7 @@ export class Rilievo {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 64, 64); const D = g.getImageData(0, 0, 64, 64).data, s = [0, 0, 0]; for (let i = 0; i < D.length; i += 4) for (let e = 0; e < 3; e++) s[e] += ((D[i + e] / 255) ** 2.2) * 0.92; return new THREE.Vector3(...s.map((v) => v / 4096));
   }
   gemello(m, k) {
-    const c = m.clone(), chiave = 'ril-' + k; c.onBeforeCompile = (sh, r) => { m.onBeforeCompile(sh, r); TIPI[k](sh, this.U); }; c.customProgramCacheKey = () => chiave; c.vero = m; return c;
+    const c = m.clone(), chiave = 'ril-' + k; c.onBeforeCompile = (sh, r) => { m.onBeforeCompile(sh, r); TIPI[k](sh, this.U); }; c.customProgramCacheKey = () => chiave; c.vero = m; if (this.G.VERS) this.G.VERS.segna(c); return c;
   }
   // materiali della città che hanno un gemello; alcuni nascono solo col primo portico o col primo balcone, quindi si riguarda ogni volta
   tipi() {
@@ -230,12 +230,13 @@ export class Rilievo {
     if (!this.on || !this.pronto || (this.t += dt) < 0.5) return; this.t = 0; if (!this.puo()) { this.spegni(); return; } const G = this.G, W = G.world, C = G.camera.position; if (Math.max(ZONA.x0 - C.x, C.x - ZONA.x1, ZONA.z0 - C.z, C.z - ZONA.z1) > 260) { const f = W.fac.mesh, q = f && this.S.get(f); if (q) { this.metti(f, q.m.vero); this.S.delete(f); } return; }   // i balconi sono una mesh sola per tutta la città: lontano dalla zona tornano quelli di sempre
     const L = [], cerca = (o, t) => { let b = o.isMesh && this.dato(o); if (b && b.name === 'arredo' && !b.vero && !this.V.has(b)) this.V.set(b, this.gemello(b, 'arredo')); const m = b && this.V.get(b); if (m) L.push([o, m, t]); };
     const fac = this.tipi(); if (fac) cerca(fac, null);
+    const lon = (t) => { const x = W.x0 + t.i * W.TILE, z = W.z0 + t.j * W.TILE; return Math.hypot(Math.max(0, x - C.x, C.x - x - W.TILE), Math.max(0, z - C.z, C.z - z - W.TILE), Math.max(0, C.y - 60)); };   // (gt92) il pezzo in più non si vede oltre i 60 metri: i riquadri più lontani tengono il loro materiale, che costa meno
     for (const t of W.tiles.values()) {
-      if (!t.ready || !t.group || !t.d && !t.tmat) continue; const x = W.x0 + t.i * W.TILE, z = W.z0 + t.j * W.TILE; if (x > ZONA.x1 || x + W.TILE < ZONA.x0 || z > ZONA.z1 || z + W.TILE < ZONA.z0) continue;
+      if (!t.ready || !t.group || !t.d && !t.tmat || lon(t) > (t._ril ? 80 : 68)) { if (t._ril) t._ril = false; continue; } t._ril = true; const x = W.x0 + t.i * W.TILE, z = W.z0 + t.j * W.TILE; if (x > ZONA.x1 || x + W.TILE < ZONA.x0 || z > ZONA.z1 || z + W.TILE < ZONA.z0) continue;
       if (t.tmat && !this.V.has(t.tmat)) { const m = this.gemello(t.tmat, 'terreno'), b = t.tmat; this.V.set(b, m); b.addEventListener('dispose', () => { this.V.delete(b); m.dispose(); }); }
       t.group.traverse((o) => cerca(o, t));
     }
-    for (const [o, q] of this.S) if (q.t ? W.tiles.get(q.t.k) !== q.t || !o.parent : o !== fac) this.S.delete(o);   // riquadri scaricati
+    for (const [o, q] of this.S) if (q.t ? W.tiles.get(q.t.k) !== q.t || !o.parent : o !== fac) this.S.delete(o); else if (q.t && !q.t._ril) { if (this.dato(o) === q.m) this.metti(o, q.m.vero); this.S.delete(o); }   // riquadri scaricati, o rimasti indietro
     if (!L.length || this.compila) return; const S = new THREE.Scene(); for (const [o, m] of L) { const p = new THREE.Mesh(o.geometry, m); p.receiveShadow = o.receiveShadow; S.add(p); }
     this.compila = true; const via = () => { this.compila = false; if (!this.on) return; for (const [o, m, t] of L) if (this.dato(o) === m.vero && (!t || W.tiles.get(t.k) === t)) { this.metti(o, m); this.S.set(o, { m, t }); } G.ST.ridisegna = true; }; G.renderer.compileAsync(S, G.camera, G.scene).then(via, via);
   }
