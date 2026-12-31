@@ -16,13 +16,14 @@ export class Versioni {
     if (v & ~this.v) { this.calma += dt; if (this.calma < 4) v = this.v & v; } else this.calma = 0;
     if (v !== this.v) { if (this.pronte.has(v)) { this.v = v; this.fila = [...this.S]; } else if (!this.prova) this.prepara(v); }
     else if (poi !== undefined && !this.prova && !this.pronte.has(poi)) this.prepara(poi);
-    if (this.fila.length) for (let n = 0; n < 3 && this.fila.length;) { const m = this.fila.pop(); if (this.S.has(m) && (this.V.get(m) || 0) !== this.v) { this.veste(m, this.v); n++; } }   // tre per fotogramma: al primo disegno la scheda prepara la sua combinazione
+    if (this.fila.length) for (let n = 0; n < 3 && this.fila.length;) { const m = this.fila.pop(); if (this.S.has(m) && (this.V.get(m) || 0) !== this.v) { this.veste(m, this.v); n++; } if (!this.fila.length && this.dopo) this.dopo(this.v); }   // tre per fotogramma: al primo disegno la scheda prepara la sua combinazione
   }
   // all'inizio, prima di ogni disegno: si parte dalla versione giusta per l'ora
   parti(luci, ombra) { let v = (luci ? 0 : 1) | (ombra ? 0 : 2); if (v === 3) v = 1; this.v = v; this.pronte = new Set([v]); for (const m of this.S) this.veste(m, v); }
   // compila la versione v senza fermare il gioco: un oggetto per materiale, poi il materiale torna com'era
+  // (gt93) `rari` rende un gruppo coi materiali che adesso in scena non ci sono (piscine, gallerie, portici): senza, la loro versione nuova nasceva passandoci davanti
   prepara(v) {
-    const L = new Map(), P = []; this.scene.traverse((o) => { const m = o.isMesh && (Array.isArray(o.material) ? o.material[0] : o.material); if (m && this.S.has(m)) { const k = (m.customProgramCacheKey() || m.uuid) + (o.isInstancedMesh ? '#' : '') + (o.receiveShadow ? '' : '-'); if (!L.has(k)) L.set(k, o); } });
+    const L = new Map(), P = [], tutti = (f) => { this.scene.traverse(f); if (this.rari) this.rari().traverse(f); }; tutti((o) => { const m = o.isMesh && (Array.isArray(o.material) ? o.material[0] : o.material); if (m && this.S.has(m)) { const k = (m.customProgramCacheKey() || m.uuid) + (o.isInstancedMesh ? '#' : '') + (o.receiveShadow ? '' : '-'); if (!L.has(k)) L.set(k, o); } });
     const F = [...L.values()], n = this.S.size, passo = () => {   // due alla volta: preparare il testo costa anche a chi lo manda
       const Q = F.splice(0, 2); if (Q.length) {
         const M = Q.map((o) => (Array.isArray(o.material) ? o.material[0] : o.material)), prima = M.map((m) => this.V.get(m) || 0); M.forEach((m) => this.veste(m, v));

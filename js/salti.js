@@ -1,7 +1,7 @@
 // Terrazzamenti (gt87): dove un piazzale rialzato finisce con un muro il terreno si taglia di netto, invece di scendere a scarpata nelle maglie da 2,5 m. I dati li scrive
 // tools/salti.py in d.tz: r = contorni delle zone, c = celle tagliate [[zona (-1 il terreno di sotto), quattro quote, triangoli], …], m = facce dei muri, g = scale.
-import { asse } from './luoghi_centro.js?v=gt92';
-import { TR } from './trame.js?v=gt92';
+import { asse } from './luoghi_centro.js?v=gt93';
+import { TR } from './trame.js?v=gt93';
 
 const dentro = (x, z, r) => { let k = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
 const quota = (c, fi, fj) => (fi + fj <= 1 ? c[1] + (c[2] - c[1]) * fi + (c[3] - c[1]) * fj : c[4] + (c[3] - c[4]) * (1 - fi) + (c[2] - c[4]) * (1 - fj)) / 20;   // stessi triangoli della maglia

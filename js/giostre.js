@@ -2,7 +2,7 @@
 // zucchero filato, cassa e gonfiabili. Posti e misure dall'ortofoto, colori e forme dai video dove si vedono. Le parti ferme vanno nella
 // maglia dei muri del riquadro; in più ci sono due sole maglie: la parte che gira e i cartelli con le lampadine.
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt92';
+import { DN } from './daynight.js?v=gt93';
 
 const cl = (h) => new THREE.Color(h).toArray(), BI = cl(0xf3efe6), RO = cl(0xc8322f), GI = cl(0xf0b92c), BL = cl(0x2f7fb8), VE = cl(0x3f9a4c), RS = cl(0xf09ab8), LE = cl(0x9a6a3c), AC = cl(0xb4b8bc), SC = cl(0x2b2a2c), OR = cl(0xd8a23a);
 const VIVI = [RO, GI, BL, VE, RS, cl(0xe8782a), cl(0x7d55a8)], per = (c, k) => c.map((v) => Math.min(1, v * k)), TAU = Math.PI * 2;

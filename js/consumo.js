@@ -4,7 +4,7 @@
 // La prima e la penultima tappa sono uguali: se la seconda volta va peggio, il telefono si è scaldato e si è frenato. L'ultima dice chi è il collo: con metà
 // risoluzione la scheda grafica ha un quarto del lavoro, il gioco lo stesso. In piazza Dante si misura quanto pesano, una
 // per una, le cose che costano di più (VOCI). La partita non ci rimette: da qui in poi non si salva più, e alla fine si ricarica.
-import { Scatti } from './scatti.js?v=gt92';
+import { Scatti } from './scatti.js?v=gt93';
 
 const CENTRO = { x: -2690, z: 3318, a: Math.atan2(-2477 + 2690, 3149 - 3318) }, MARE = { x: -86.6, z: 547.6, a: Math.atan2(-79.1 + 86.6, 566.1 - 547.6) }, PARCO = { x: -473, z: 373, a: 0 };
 const DANTE = { x: -13.5, z: 803, a: Math.atan2(-26.1 + 13.5, 779.8 - 803) };

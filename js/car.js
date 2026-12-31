@@ -1,8 +1,8 @@
-import { stepVolo, placeVolo } from './volo.js?v=gt92';   // velivoli (gt59)
-import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt92';   // guida nuova (gt63)
-import { molle } from './molle.js?v=gt92';   // quanto è rigida la scocca (gt72)
-import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt92';   // scarpate che fanno da muro (gt63)
-import { passo, togli, urtato, guarda, inciampo, alzata, atterra, ciglio, RIB } from './ribalta.js?v=gt92';   // ribaltamento (gt72)
+import { stepVolo, placeVolo } from './volo.js?v=gt93';   // velivoli (gt59)
+import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt93';   // guida nuova (gt63)
+import { molle } from './molle.js?v=gt93';   // quanto è rigida la scocca (gt72)
+import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt93';   // scarpate che fanno da muro (gt63)
+import { passo, togli, urtato, guarda, inciampo, alzata, atterra, ciglio, RIB } from './ribalta.js?v=gt93';   // ribaltamento (gt72)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
@@ -153,7 +153,9 @@ export class Car {
     const P = this.prev || (this.prev = {}); P.x = this.x; P.z = this.z; P.yaw = this.yaw;   // posa di prima (per gli urti tra veicoli)
     if (this.rib) return this.ruzzola(dt, inp);
     if (this.colpo > 0) this.colpo = Math.max(0, this.colpo - 25 * dt);   // vale anche per barche e aerei
-    const n = Math.max(1, Math.ceil(dt / (1 / 120))); const h = dt / n;
+    // (gt93) ferma del tutto da mezzo secondo e senza comandi: 30 passi al secondo invece di 120 (su un telefono caldo erano 5 ms a fotogramma per stare lì)
+    const quieta = !this.air && !this.S.volo && !this.S.boat && this.speed < 0.02 && !(inp.thr > 0.02) && !(inp.brk > 0.02) && Math.abs(inp.steer || 0) < 0.02 && Math.abs(this.steer) < 0.01 && Math.abs(this.vS || 0) + Math.abs(this.pV || 0) + Math.abs(this.rV || 0) < 0.02;
+    this.quT = quieta ? (this.quT || 0) + dt : 0; const n = Math.max(1, Math.ceil(dt * (this.quT > 0.5 ? 30 : 120))); const h = dt / n;
     for (let i = 0; i < n; i++) { this.step(h, inp); if (this.rib) return; }
     if (this.speed > 5 || this.ribU || this.atr) this.cause(dt); else this.calma();
   }

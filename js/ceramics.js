@@ -40,6 +40,7 @@ export class Ceramics {
     g.addColorStop(0, 'rgba(255,240,190,.85)'); g.addColorStop(1, 'rgba(255,240,190,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
     this.glow = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gl), transparent: true, depthWrite: false, opacity: 0.7 });
   }
+  campione() { const g = new THREE.Group(); g.add(new THREE.Sprite(this.glow)); for (const m of [this.rim, this.mats[0]]) { const q = new THREE.Mesh(this.geo, m); q.castShadow = true; g.add(q); } return g; }   // (gt93) per la prova d'inizio: la prima ceramica vicina faceva uno scatto
   get n() { return this.got.size; }
   get total() { return this.P.length; }
   make(i) {
