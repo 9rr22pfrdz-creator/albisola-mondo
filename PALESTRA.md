@@ -123,9 +123,11 @@ Il giro è già scritto in `js/palestra_urti.js`: conviene leggere quello. I pun
 La levetta comanda subito la curva, la piega la insegue (richiesta dell'utente del 31-12-2026; prima era la piega a comandare, e il muso andava per 0,2 s dalla parte sbagliata). Quanto si può stringere dipende sempre da piega massima e velocità.
 
 - `gira`: prontezza della curva. `subito`: parte della curva che c'è al primo tocco; il resto arriva in `tenuta` secondi. `ritardo`: quanto dopo parte la piega, senza cambiare la strada (raddrizzandosi, la metà).
-- I valori di serie di `DUE` sono quelli mandati dall'utente (preset «La tua», aggiornato il 31-12-2026): ha detto «così mi piace». Lo stesso vale per `AUTO`. Con questi il peso (`corpo`) è a 0: gas e levetta indietro impennano solo nelle marce basse, freno a fondo e levetta avanti possono ancora ribaltare.
+- I valori di serie di `DUE` sono quelli mandati dall'utente (preset «La tua», aggiornato il 31-12-2026): ha detto «così mi piace». Lo stesso vale per `AUTO`. Le barrette `corpo` e `aiuto` non ci sono più: vedi il punto su impennata e stoppie.
 - Scendendo in piega sono le ruote a spostarsi sotto al peso, dalla parte opposta (controsterzo): può rallentare l'ingresso in curva, mai rovesciarlo. La ruota dietro segue quella davanti senza strisciare.
 - Il peso di chi guida (`inp.peso`: −1 indietro, 1 avanti) conta davvero. Impennata: gas e peso indietro. Stoppie: freno e peso avanti. Senza spostarsi non succede né l'una né l'altro.
+- **Impennata e stoppie** (`C.wheelie`, richiesta dell'utente del 31-12-2026). Gas e levetta indietro, freno e levetta avanti. Si sale, si resta in bilico (circa 41-64° impennando, 29-50° in stoppie), e **a tenere tutto a fondo ci si ribalta sempre**: nessun valore lo impedisce. A metà levetta si resta su, mollando si torna giù. Per ognuna delle due ci sono tre valori: quanto si alza facilmente (`alzaI`, `alzaS`), quanto sale in fretta (`saleI`, `saleS`), secondi di bilico (`reggeI`, `reggeS`). `coppia` dice quanto conta la spinta vera del mezzo in quel momento, quindi motore, marcia e velocità. Andando piano uno stoppie può finire prima, perché la moto si ferma.
+- **Ribaltandosi** (`cade` in `js/palestra_guida.js`) moto e pilota continuano la rotazione che avevano attorno alla ruota a terra. Tre cose da non perdere nel montaggio: partire con le gomme appoggiate e non dentro l'asfalto, azzerare l'inclinazione del gruppo del personaggio (è già nel corpo), e per mezzo secondo la gomma dietro che rotola senza attrito.
 - **Il corpo di chi guida** (`js/pilota.js`, valori `PILOTA`; solo da vedere) dipende dalla velocità. Sotto 35 km/h resta quasi dritto rispetto al terreno e va giù la moto, con il braccio interno steso e quello esterno piegato; a velocità medie piega con lei; da 100 km/h si sporge verso l'interno, del tutto a 155, col ginocchio che sfiora l'asfalto. Segue la levetta: al centro torna sulla sella, dall'altra parte passa dall'altro lato. Sugli scooter si sporge poco.
 - **Sterzando non si cade mai**: si cade solo per un urto sopra 4,5 m/s, come adesso.
 
@@ -182,7 +184,9 @@ La velocità in avanti resta tutta. Fra due salti di fila si sta a terra almeno 
 | Piega dopo 0,1 / 0,2 / 0,5 / 1 s | 0° / 4° / 34° / 50° |
 | Lasciando la levetta, quanto gira ancora | circa 7° |
 | Quanto sposta un colpetto di levetta in autostrada («Equilibrata») | 0,65-0,75 m |
-| Impennata col peso indietro / stoppie col peso avanti | 53° / 49° |
+| Impennata tenuta a fondo da 30 km/h: ruota su / ribaltata | 1,0 s / 2,8 s |
+| La stessa da 110 km/h; scooter 50 da 25 km/h | 1,8 s / 4,3 s; 2,2 s / 4,9 s |
+| Stoppie tenuto a fondo da 90 km/h: ribaltata | 1,6 s |
 | Calcolo a fotogramma in autostrada con quindici auto | 0,2-0,5 ms |
 
 Inclinazione del busto con la moto a 52-53°, levetta a fondo: 15° a 30 km/h, 56° a 85, 73° a 180 (bacino fuori di 19 cm). Misurata dal bacino al collo.

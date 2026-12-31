@@ -5,12 +5,12 @@
 //   · scendendo in piega (e rialzandosi) le ruote si spostano sotto al peso, dalla parte opposta: è il controsterzo. Il peso di moto e pilota
 //     non fa uno scarto di lato, sono le gomme che gli escono di sotto (y1), ma senza mai togliere alla curva chiesta più di una parte (contro)
 //   · la ruota dietro segue quella davanti senza strisciare: la moto gira attorno a lei, non attorno al suo centro (v = b · r)
-//   · impennata e stoppie sono la stessa bilancia (becca): spinta e freno contro il peso, che chi guida sposta avanti e indietro (inp.peso)
-//   · non si cade mai per aver sterzato troppo: si cade urtando qualcosa, o ribaltandosi se si tolgono gli aiuti
+//   · impennata e stoppie: spinta o freno, e il peso di chi guida avanti e indietro (inp.peso). A tenerli prima o poi ci si ribalta
+//   · non si cade mai per aver sterzato troppo: si cade urtando qualcosa, o esagerando con impennata e stoppie
 // Si monta con montaDue(Car) senza toccare js/car.js né js/guida.js. DUE.nuovo = false torna a com'era. Restano quelli di prima: motore, cambio,
 // sgommata da fermi, freno a mano, salti, urti e biciclette.
 // In più dentro Car: peso (−1 indietro, 1 avanti, morbido), stp angolo dello stoppie (rad, come wh per l'impennata), y1 quanto il muso guarda fuori dalla strada che fa
-const g = 9.81, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), vai = (v, w, d) => v + clamp(w - v, -d, d), lerp = (a, b, t) => a + (b - a) * t;
+const g = 9.81, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), vai = (v, w, d) => v + clamp(w - v, -d, d), lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 export const DUE = { nuovo: true,
   // la curva (i valori sono quelli scelti dall'utente il 31-12-2026, preset «La tua» della palestra)
   gira: 11.5,       // prontezza a girare (1/s): quanto in fretta la strada segue la levetta
@@ -25,14 +25,20 @@ export const DUE = { nuovo: true,
   piega: 0.92,      // piega massima (radianti: 0,92 sono 53 gradi); le gomme peggiori ne danno meno
   pesa: 0.55,       // quanto diventa più lenta andando forte (0 niente, a 200 km/h)
   contro: 1.7,      // controsterzo: quanto le ruote escono di sotto al peso cambiando piega, e quanto lo si vede sul manubrio
-  // peso, freni e gas
-  corpo: 0,         // quanto conta il peso di chi guida, avanti e indietro; a 0 decidono spinta e freni: si impenna solo nelle marce basse
+  // impennata (gas e levetta indietro) e stoppie (freno e levetta avanti): si sale, si resta in bilico, e a tenere tutto prima o poi ci si ribalta
+  alzaI: 1,         // impennata: quanto si alza facilmente la ruota davanti
+  coppia: 0.6,      // quanto conta la spinta vera del mezzo in quel momento, cioè motore, marcia e velocità (0 niente, 1 tutto)
+  saleI: 1,         // quanto sale in fretta
+  reggeI: 1.5,      // secondi in bilico, tenendo gas e levetta a fondo, prima di ribaltarsi all'indietro
+  alzaS: 1,         // stoppie: gli stessi tre, col freno
+  saleS: 1,
+  reggeS: 0.6,
+  // freni e gas
   frena: 1.6,       // frenata massima, in g
-  aiuto: 0.4,       // impennata e stoppie: 1 si tengono da soli all'angolo che si chiede, 0 tutto a mano (e ci si ribalta)
   coda: 0.14,       // di quanto si allarga il retro a gas pieno in piega (radianti)
   sterzo: 0.6 };    // quanto gira il manubrio a passo d'uomo (radianti)
 const PIANO = { lo: [150, 250, 330], conv: 0, ped: 1, kin: 0, naUsed: 0.9, naTrac: 1.15, naYaw: 0, naDamp: 0.6 };   // DRIVE.gt50 di js/car.js: la coppia che le due ruote usano già
-export const ALTO = 0.62, SPOSTA = 0.17;   // altezza del peso di moto e pilota (m), e di quanto lo sposta chi si butta tutto avanti o indietro
+export const ALTO = 0.62;   // altezza del peso di moto e pilota (m)
 export const piegaMax = (c, mu = c.S.mu) => Math.min(Math.atan(mu * 0.98 * Math.max(1, Math.tan(Math.min(DUE.piega, 1.4)) / 1.162)), DUE.piega + ((c.S.lean || 0.8) - 0.8) * 0.5);
 export function montaDue(Car) {
   const C = Car.prototype; if (C.stepPrima) return; const step = C.stepPrima = C.step, gira = C.twoTurn, alza = C.wheelie;
@@ -46,31 +52,31 @@ export function montaDue(Car) {
     if (avanti) {
       const lim = this.u < 0.8 ? 1 : Math.min(1, DUE.frena * g * S.m / S.brake) * (1 - 0.3 * lat * lat);   // da fermi il freno a fondo mette la retro
       I.brk = inp.brk * (inp.brk > 0 ? lim : 0); if (this.wh > 0.05) I.brk *= 0.35;   // impennando c'è solo il freno dietro
-      if (st > 0.03) I.brk *= 1 - DUE.aiuto * clamp((st - this.stT - 0.05) / 0.25, 0, 1);   // stoppie: con gli aiuti la mano molla prima di ribaltarsi
+      if (st > 0.05) I.brk *= 1 - 0.45 * sst(0.05, 0.45, st);   // su una ruota sola si frena meno: lo stoppie dura di più
       I.thr = inp.thr * (1 - 0.35 * lat * lat) * (st > 0.03 ? 0 : 1); this.kb = inp.brk;
     } else this.kb = 0;
     this.thD = I.thr; this.brD = I.brk; this.drive = PIANO; this.due = true; step.call(this, dt, I); this.drive = d; this.due = false;
     const ax = clamp(this.lastAx || 0, -14, 12), t = clamp(ax * 0.0062, -0.062, 0.05) - 0.014 * this.peso; this.bodyPitch = this.bpD ?? this.bodyPitch; this.pbV += ((t - this.bodyPitch) * 170 - this.pbV * 13) * dt; this.bodyPitch += this.pbV * dt; this.bpD = this.bodyPitch; this.bodyRoll = 0;   // la forcella e il mono
     const vs = Math.abs(this.v - S.b * this.r); this.der = this.coda = this.ws = 0; this.ayG = this.ayD = this.u * this.r / g; this.skF = this.kb > 0.85 && this.u > 8 ? 0.3 : 0; this.skR = this.air || st > 0.03 ? 0 : clamp((vs / Math.max(4, Math.abs(this.u)) - 0.06) / 0.08, 0, 1) * 0.6;
   };
-  // la bilancia: davanti e dietro la moto fa perno sulla ruota che resta a terra. Impennata wh, stoppie stp
+  // la bilancia: la moto fa perno sulla ruota che resta a terra. Impennata wh, stoppie stp. Tre tratti: si sale (tanto più in fretta quanto più tira il mezzo),
+  // si resta in bilico scivolando piano verso il limite, oltre il limite il peso la porta giù. In bilico si sta con peso circa -0,33, cioè la levetta a metà corsa, o giocando col gas
+  // e col freno: mollando torna a terra, tenendo a fondo si ribalta dopo 'regge' secondi. Non c'è nessun fermo che la salvi
   C.wheelie = function (dt, inp, thr, brk) {
     if (!this.due) return alza.call(this, dt, inp, thr, brk);
-    const S = this.S, pe = this.peso, ax = this.lastAx || 0, s = pe * SPOSTA * DUE.corpo, k2 = 1.15, A = DUE.aiuto, u = this.u; let w = this.wh, q = this.stp || 0; this.stpV = this.stpV || 0;
-    if (q <= 0) {   // impennata: la ruota davanti si alza se spinta e peso indietro vincono. Il peso indietro tira su anche il manubrio
-      const ind = clamp(-pe, 0, 1), forza = clamp(this.whK, 0.4, 1.1), d = (S.b + s) * Math.cos(w) - ALTO * Math.sin(w), hh = (S.b + s) * Math.sin(w) + ALTO * Math.cos(w), va = this.gear > 0 && thr > 0.12 && u > 0.8, lim = u > 22 ? clamp(1 - (u - 22) / 34, 0.35, 1) : 1;
-      let a = (Math.max(0, ax) * hh - g * d) / k2 + (va ? ind * forza * lim * DUE.corpo * (2.5 + 7 * thr) : 0) - brk * 9 - (w > 0 ? this.whV * 1.2 : 0);
-      const tT = va && ind > 0.12 ? clamp((0.12 + 0.6 * ind) * (0.55 + 0.45 * thr) * lim * clamp(forza + 0.15, 0.55, 1), 0, 0.86) : 0; if (w > 0.02 || tT > 0 && a > -2) { const p = (tT - w) * 30 - this.whV * 9.5; a = lerp(a, p, tT > 0 ? A : A * 0.35); }
-      this.whV += a * dt; this.wh += this.whV * dt; if (A > 0.4 && this.wh > 1.0) { this.wh = 1; this.whV = Math.min(0, this.whV); }
-      if (this.wh > 1.3) { this.whLoop = true; this.wh = 1.3; }
+    const D = DUE, pe = this.peso, u = this.u, dr = clamp(1.35 - 1.2 * Math.abs(this.lean), 0, 1), mossa = (w, W, forza, tiene, sale, regge) => {   // forza: quanto tira su; tiene: quanto si insiste (0..1); W: [bilico, limite]
+      const giu = -6 * Math.max(0, 0.25 - tiene), pi = clamp((tiene - 0.4) / 0.6, 0, 1), su = pi > 0 ? sale * Math.max(forza - 0.35, 0.18 * pi) : giu, bil = pi > 0 ? Math.min((W[1] - W[0]) / Math.max(0.05, regge) * pi, 1.5 * sale) : giu;   // fra 0,25 e 0,40 resta dov'è
+      if (w <= 0 && forza < 0.5) return -1; if (w > W[1]) return tiene > 0.25 ? 0.7 + 5 * (w - W[1]) : -0.35 + 2 * (w - W[1]); return lerp(su, bil, sst(W[0] - 0.12, W[0] + 0.03, w)) + (w > W[0] ? 0.05 * Math.sin((this.osc = (this.osc || 0) + dt) * 5.3) : 0);
+    };
+    this.tira = (this.tira || 0) + (Math.max(0, this.lastAx || 0) / g - (this.tira || 0)) * Math.min(1, dt * 5); this.stpV = this.stpV || 0;
+    if (!(this.stp > 0)) {
+      const W = [0.72, 1.12], ok = this.gear > 0 && !this.air && thr > 0.12 && u > 0.8, t = ok ? clamp(-pe, 0, 1) * (0.3 + 0.7 * thr) * dr : 0, f = t * D.alzaI * lerp(1, clamp(this.tira / 0.6, 0.1, 1.5), D.coppia), o = mossa(this.wh, W, f, t, D.saleI, D.reggeI) - (brk > 0.05 ? 3 * brk : 0) - 2 * clamp(pe, 0, 1);
+      if (this.wh > 0 || o > 0) { this.whV += (o - this.whV) * Math.min(1, dt * 7); this.wh += this.whV * dt; } if (this.wh > 1.35) { this.whLoop = true; this.wh = 1.35; }
       if (this.wh <= 0) { if (this.whV < -1.6) this.events.push({ t: 'whland', v: -this.whV }); this.wh = 0; this.whV = 0; }
     }
-    if (this.wh <= 0) {   // stoppie: col freno a fondo e il peso avanti si alza il retro
-      const av = clamp(pe, 0, 1), d = (S.a - s) * Math.cos(q) - ALTO * Math.sin(q), hh = (S.a - s) * Math.sin(q) + ALTO * Math.cos(q), fr = this.gear > 0 && this.kb > 0.45 && u > 1.2 && av > 0.1; this.stT = fr ? clamp((0.1 + 0.62 * av) * clamp((this.kb - 0.3) / 0.6, 0, 1), 0, 0.72) : 0;
-      let a = (Math.max(0, -ax) * hh - g * d) / k2 + (fr ? av * this.kb * DUE.corpo * 3.2 : 0) - (q > 0 ? this.stpV * 1.2 : 0); if (!fr && A > 0.2) a = Math.min(a, q > 0 ? -3 : 0);
-      if (q > 0.02 || fr && a > -1) { const p = (this.stT - q) * 26 - this.stpV * 9; a = lerp(a, p, this.stT > 0 ? A : A * 0.3); }
-      this.stpV += a * dt; this.stp = q + this.stpV * dt; if (A > 0.4 && this.stp > 0.85) { this.stp = 0.85; this.stpV = Math.min(0, this.stpV); }
-      if (this.stp > 1.25) { this.whLoop = true; this.stp = 1.25; }
+    if (this.wh <= 0) {
+      const W = [0.5, 0.88], q = this.stp || 0, ok = this.gear > 0 && !this.air && this.kb > 0.3 && (u > (q > 0 ? 0.8 : 3) || q > W[1]), t = ok ? clamp(pe, 0, 1) * clamp((this.kb - 0.2) / 0.7, 0, 1) * dr : 0, f = t * D.alzaS * (0.55 + 0.5 * clamp(-(this.lastAx || 0) / g, 0, 1.4)), o = mossa(q, W, f, t, 1.3 * D.saleS, D.reggeS) - 2 * clamp(-pe, 0, 1);
+      if (q > 0 || o > 0) { this.stpV += (o - this.stpV) * Math.min(1, dt * 8); this.stp = q + this.stpV * dt; } if (this.stp > 1.25) { this.whLoop = true; this.stp = 1.25; }
       if (this.stp <= 0) { if (this.stpV < -1.6) this.events.push({ t: 'whland', v: -this.stpV }); this.stp = 0; this.stpV = 0; }
     } else this.stp = this.stpV = 0;
   };

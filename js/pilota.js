@@ -3,12 +3,11 @@
 //   · a velocità medie piega insieme alla moto e basta
 //   · fortissimo: bacino fuori dalla sella e busto giù all'interno, ginocchio aperto; torna al centro con la levetta e passa dall'altra parte alzandosi appena
 // Bacino, busto e testa si decidono nello spazio della moto con l'inclinazione che devono avere davvero, poi mani e piedi tornano su manopole e pedane.
-// Il peso avanti e indietro resta: si siede indietro per impennare, si butta avanti e si puntella per gli stoppie; si sposta la metà se DUE.corpo è a 0.
+// Il peso avanti e indietro resta: si siede indietro per impennare, si butta avanti e si puntella per gli stoppie.
 //   come HeroMoto di js/sella.js: ride(dt, car, gas, posa, forma, z), off(). È solo da vedere: la strada della moto non cambia
 import { Quaternion, Vector3, Euler } from 'three';
 import { HeroMoto } from 'palestra:sella';
 import { manopole } from 'palestra:bikes';
-import { DUE } from './duerote.js';
 export const PILOTA = {
   dritto: 0.75,     // andando piano, quanta della piega della moto il busto non segue (1: resta del tutto verticale)
   piano: 70,        // km/h oltre cui non resta più dritto (lo è del tutto sotto metà)
@@ -30,7 +29,7 @@ export class Pilota extends HeroMoto {
     this.L = clamp(car.lean, -1.25, 1.25); this.piano = 1 - sst(W.piano * 0.45, Math.max(1, W.piano), v); m('fo', sst(W.forte, W.forte + 55, v) * W.sporge * sportivo, 3);
     const x = 0.5 * clamp(car.lean / 0.7, -1, 1) - 0.5 * clamp(car.dem || 0, -1, 1), S = Math.sign(x) * sst(0.1, 0.6, Math.abs(x)), s0 = this.sp || 0; m('sp', S, 7); m('vs', Math.min(1, Math.abs(this.sp - s0) / Math.max(dt, 1e-3) / 4), 12);   // da che parte si sporge: la levetta e la piega insieme
     m('kd', clamp(car.lean / 0.85, -1, 1) * 0.6 - (car.dem || 0) * clamp(Math.abs(car.u) / 9, 0, 1) * 0.4, 9);   // spalle e testa partono con la mano
-    m('pz', (car.peso || 0) * (0.5 + 0.5 * clamp(DUE.corpo, 0, 1)), 8); this.st = car.stp || 0; m('fr', clamp((car.kb || 0) * clamp(car.u / 5, 0, 1), 0, 1), 8);
+    m('pz', car.peso || 0, 8); this.st = car.stp || 0; m('fr', clamp((car.kb || 0) * clamp(car.u / 5, 0, 1), 0, 1), 8);
     m('chino', clamp((Math.abs(car.u) - 22) / 25, 0, 1) * (Q.lean > 0.5 ? 1 : 0.6) * clamp(1 - (car.wh + this.st) * 3, 0, 1), 3); this.gr = manopole(F); this.gr[2] -= z;
   }
   posa() {
