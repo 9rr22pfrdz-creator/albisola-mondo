@@ -3,7 +3,24 @@
 Programmi usati per la zona di prova di Albisola Capo. Girano sul computer dove stanno i video (macOS: `estrai.swift` e `tira.swift` leggono i fotogrammi; il resto è Python con numpy e opencv).
 Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono solo per guardare. `VIDEO360` = cartella dei video.
 
-## Ordine
+## Ricetta breve: una zona nuova, nell'ordine giusto (stato alla gt88)
+Il resto del documento spiega i singoli passi, i problemi e i rimedi. Dove due parti non concordano vale questa.
+
+0. **Dati di partenza**, se `data-src/` manca: `fetch_base.py`, `fetch_dbt.py`, `fetch_orto.py`, `orto_dati.py` (vedi README, «Rigenerare i dati»).
+1. **Confini** della zona decisi con chi gioca; contorno in `zone.json`, rettangolo in `../rilievo/zona.json`.
+2. **Case che non esistono:** `../fantasmi_osm.py`, prima di leggere le facciate.
+3. **Terreno e quote:** `../rilievo/muri_girati.py`, `../terreno.py`, poi `../rilievo/incongruenze.py`: ogni scarto si spiega o si corregge. La strada comanda, il terreno la segue.
+4. **Posizione degli scatti:** `zona.py ZONA` sul computer dei video. Si va avanti solo se `diag2`, `diag3`, `affida` e 2-3 fogli di palazzi tornano.
+5. **Fogli da guardare:** `schede_casa.py` (palazzi), `sez_zona.py` (vie).
+6. **Facciate, una lettura sola:** `../rilievo/GUIDA_FACCIATE.md`. Prima 20 palazzi di prova accanto alle foto, poi gli altri. Dalle foto si contano piani e finestre; le altezze vengono dalla carta. Edifici particolari a mano.
+7. **Vie a sezioni dritte:** `../rilievo/GUIDA_VIE.md`, un file per settore da 1,5 km circa. Fronti e larghezze dalla carta, misure interne da una foto per volta. Mai ricalcare il mosaico, mai una via metà e metà, auto solo nei parcheggi.
+8. **Posa** nell'ordine scritto in «Quote e muri di sostegno» (gt88), poi corsie, soste, negozi, immagini della mappa e `controlla.mjs`.
+9. **Controlli:** dall'alto a riquadri di 60 m, da terra lungo le vie, accanto alla foto e alla versione pubblicata; scale, rampe e sottopassi percorsi a piedi nei due versi; `../corsie.py --controlla`; peso del disegno.
+10. **Dire che cosa non si è visto:** quello che nessun video copre si fa dalla carta e si dichiara.
+
+## Ordine dei programmi della prima prova (gt81)
+I passi 1-6 oggi li fa `zona.py`; il passo 8 (ricalco) è superato.
+
 1. `pose.py` posizione e direzione di ogni scatto (GPS e giroscopio) → `pose.json`; `elenco.py` ha il contorno della zona; `tira.swift` tira fuori gli scatti.
 2. `yaw.py`, `incl.py`, `liscia.py`, `aggancia*.py`, `rete*.py`: prima correzione video per video. Serve solo come partenza.
 3. `sfm1.py` punti riconoscibili tutt'attorno; `sfm2.py` coppie di scatti; `sfm3.py`/`sfm4.py` calcolo unico appoggiato alle piante dei palazzi.
