@@ -63,8 +63,9 @@ La palestra usa i veri `js/foot.js` e `js/persona.js`: una mappa degli import in
 1. **Fisica** (`spingi`, `muovi`, `gira`). Da fermi, la levetta sposta prima il peso (`MOTO.peso` secondi) e solo dopo parte il passo: un colpetto non fa camminare. La frenata è uniforme. Chi inverte la marcia frena dritto, si gira quasi da fermo e riparte piano. Nelle curve strette si rallenta.
 2. **Passi** (`class Andatura`). Ogni piede o è piantato, e la punta non si muove, o è in volo verso il punto dove servirà, calcolato con la strada che la fisica farà nei prossimi decimi. Se la gamba non ci arriva si fa un passo: non si trascina mai.
 3. **Corpo**. Camminata e corsa di una persona vera, portate a tempo coi passi. Il bacino sta sopra ai piedi e il peso va sulla gamba che lo porta. Niente ricerca fra le registrazioni: è la parte rifatta da capo.
-4. **Salto** (`js/salto.js`). Il tasto prenota il salto. Da fermi ci si piega (circa 0,16 s); di corsa si aspetta che appoggi il piede da cui staccare e ci si abbassa in quel passo (da 0,05 a 0,18 s). La spinta dura quanto le gambe ci mettono a stendersi. Premuto un attimo prima di toccare terra vale lo stesso, ma prima le gambe assorbono: due salti di fila non partono più attaccati.
-5. **Atterraggio**, secondo i metri di caduta (cursori): gambe che cedono, sempre più giù → da 2,3 m mani a terra → da 2,6 m, andando avanti, rotolata → da 4,8 m le gambe non reggono e si finisce a faccia in giù (corpo abbandonato, poi ci si rialza).
+4. **Cambi di direzione** (`inverti`, `volta`, `meta`), misurati su un video dell'utente che cammina e si volta. Camminando il corpo gira a non più di 180 gradi al secondo (valori «Equilibrato») e il piede si posa dalla parte opposta alla spinta: più avanti frenando, più in fuori in curva. Il dietrofront ha tre appoggi: un piede frena davanti; l'altro si riappoggia vicino, già girato; il primo spinge e passa. Ci si volta dalla parte che apre le gambe; se la levetta obbliga all'altra, il secondo piede gira all'esterno.
+5. **Salto** (`js/salto.js`). Il tasto prenota il salto. Da fermi ci si piega (circa 0,16 s); di corsa si aspetta che appoggi il piede da cui staccare e ci si abbassa in quel passo (da 0,05 a 0,18 s). La spinta dura quanto le gambe ci mettono a stendersi. Premuto un attimo prima di toccare terra vale lo stesso, ma prima le gambe assorbono: due salti di fila non partono più attaccati.
+6. **Atterraggio**, secondo i metri di caduta (cursori): gambe che cedono, sempre più giù → da 2,3 m mani a terra → da 2,6 m, andando avanti, rotolata → da 4,8 m le gambe non reggono e si finisce a faccia in giù (corpo abbandonato, poi ci si rialza).
 
 Se `data/mosse_vere.bin` non arriva, il corpo usa le mosse di prima. Con `SALTO.nuovo = false` torna il salto di prima. Con `MOTO.nuovo = false` torna tutto com'era; con `walker.vecchio = true` torna com'era un solo personaggio.
 
@@ -144,7 +145,8 @@ Montaggio: `montaAuto(Car)` dopo gli altri, e `car.regolata = true` sull'auto de
 | | Nuovo | Di prima |
 | --- | --- | --- |
 | Arresto dalla corsa, 4,9 m/s | 0,70 s, 1,6 m | 0,32 s, 0,7 m |
-| Dietrofront in corsa: girato / di nuovo in corsa | 0,9 s / 1,4 s | 0,4 s / 0,45 s |
+| Dietrofront in corsa: girato / di nuovo in corsa | 1,5 s / 1,6 s | 0,4 s / 0,45 s |
+| Dietrofront camminando: di nuovo in cammino | circa 0,9 s (nel video dell'utente circa 1,5 s) | non misurato |
 | Piedi in appoggio che scivolano, per metro di strada | 0,2 cm | 0,9 cm |
 | Calcolo a fotogramma (computer di prova) | 0,04 ms | 0,05 ms |
 
