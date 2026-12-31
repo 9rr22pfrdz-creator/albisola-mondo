@@ -193,11 +193,12 @@ export class PorticoBuilder {
       let cen = row(nb); if (e.vs.length) { cen = cen.filter((c, k) => k === 0 || k === nb || !near(c)); nb = cen.length - 1; }
       let gmax = -1e9; for (let k = 0; k <= nb; k++) gmax = Math.max(gmax, gAt(cen[k], pd / 2));
       // pilastri
+      const vano = (k) => { const ow = cen[k + 1] - cen[k] - S.w, cr = yTop - S.top; return ow < .3 ? 1e9 : S.arch === 0 ? cr : cr - (S.arch === 2 ? Math.max(.3, Math.min(ow / 2, cr - (gmax + 2.1))) : Math.max(.25, Math.min(ow / 2, ow * .3, cr - (gmax + 2.0)))); };   // dove comincia l'arco (o la trave)
       for (let k = 0; k <= nb; k++) {
         if (k % 8 === 7) yield; const c = cen[k], s0 = c - S.w / 2, s1 = c + S.w / 2, [cx, , cz] = F(c, pd / 2, 0);
         if (this.coll.some((o) => o.pil && Math.hypot(o.c[0] - cx, o.c[1] - cz) > .02 && Math.hypot(o.c[0] - cx, o.c[1] - cz) < S.w + .75)) continue;   // due portici che si toccano: un pilastro solo nell'angolo, non un gruppo (gt60)
         const yg = Math.min(gAt(s0, 0), gAt(s1, 0), gAt(s0, pd), gAt(s1, pd)) - .25;
-        this.box(F, U, T, s0, s1, 0, pd, yg, yTop, con, 'fblr');
+        const ys = Math.min(k ? vano(k - 1) : 1e9, k < nb ? vano(k) : 1e9), due = ys < yTop - .05 && ys > yg + .5; this.box(F, U, T, s0, s1, 0, pd, yg, due ? ys : yTop, con, 'fblr'); if (due) this.box(F, U, T, s0, s1, 0, pd, ys, yTop, con, 'fb' + (k ? '' : 'l') + (k < nb ? '' : 'r'), false);   // (gt95) in due pezzi: da lì in su il muro continua dritto e lo spigolo non c'è
         if (po) for (let y = yg + .9, h = (yTop - S.top - 1.75 - yg - .9) / 4, i = 0; i < 4 && h > .4; i++) { if (!i) this.box(F, U, T, s0 - .02, s1 + .02, -.02, pd + .02, yg, y + h * 4, mul(pil, .7), 'fblr'); this.box(F, U, T, s0 - .045, s1 + .045, -.045, pd + .045, y + i * h + .05, y + (i + 1) * h - .05, mul(pil, i % 2 ? 1.06 : .96), 'fblrud'); }   // bugne
         if (b.zoc) this.box(F, U, T, s0 - .03, s1 + .03, -.03, pd + .03, yg, yg + 1.45, lin(b.zoc), 'fblru');   // piede di pietra del pilastro (luoghi dal vero, gt62)
         if (sty <= 1) this.box(F, U, T, s0 - .05, s1 + .05, -.05, pd + .05, yg, yg + .25 + (sty === 0 ? .6 : .45), STONE, 'fblru');
@@ -208,8 +209,7 @@ export class PorticoBuilder {
       for (let k = 0; k < nb; k++) {
         if (k % 8 === 0) yield; const s0 = cen[k] + S.w / 2, s1 = cen[k + 1] - S.w / 2, ow = s1 - s0; if (ow < .3) continue;
         if (S.arch === 0) { this.box(F, U, T, s0, s1, 0, pd, crown, yTop, mason, 'fb'); this.box(F, U, T, s0, s1, 0, pd, crown, yTop, und(mason), 'd'); continue; }
-        const rise = S.arch === 2 ? Math.max(.3, Math.min(ow / 2, crown - (gmax + 2.1))) : Math.max(.25, Math.min(ow / 2, ow * .3, crown - (gmax + 2.0)));
-        const ySpr = crown - rise, m = S.arch === 2 ? 12 : 8, nOut = [ox, 0, oz], nIn = [-ox, 0, -oz];
+        const ySpr = vano(k), rise = crown - ySpr, m = S.arch === 2 ? 12 : 8, nOut = [ox, 0, oz], nIn = [-ox, 0, -oz];
         const hw = ow / 2, Rc = (hw * hw + rise * rise) / (2 * rise);   // raggio dell'arco di cerchio che passa per le imposte e la chiave
         let ps = s0, py = ySpr;
         for (let i = 1; i <= m; i++) {
@@ -391,7 +391,7 @@ export class PorticoBuilder {
   *finish(group, M) {
     porticoMaterials(M);
     if (this.P.length) {
-      const g = yield* solidaA({ position: [this.P, 3], normal: [this.N, 3], color: [this.C, 3], luce: [this.L, 1] });
+      const g = yield* solidaA({ position: [this.P, 3], normal: [this.N, 3], color: [this.C, 3], luce: [this.L, 1] }, false, true);
       const m = new THREE.Mesh(g, M.porWall); m.castShadow = true; m.receiveShadow = true; m.name = 'portici'; group.add(m);
     }
     for (const [pat, o] of this.F) {

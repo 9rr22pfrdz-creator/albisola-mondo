@@ -55,7 +55,7 @@ export class Sosta {
   elenco() {
     this.vecchia = false; this.giro = -1; this.q.x = 1e9; const n = ++this.n; for (const f of this.F.values()) f.N = [];
     for (const t of this.tiles.values()) if (t.ready && t.cars) for (const S of t.cars) for (const c of S.lontane) { c._n0 = n; if (!c._m) { _o.position.set(c[0], c._y, c[1]); _o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); _o.updateMatrix(); c._m = _o.matrix.clone(); } c._f.N.push(c); }
-    for (const f of this.F.values()) { const L = f.L; for (let i = 0; i < L.length; i++) if (L[i]._n0 !== n || L[i]._f !== f) { const u = L.pop(); if (i < L.length) L[i--] = u; } const gia = new Set(L); for (const c of f.N) if (!gia.has(c)) L.push(c); f.N = null; }
+    for (const f of this.F.values()) { const L = f.L; for (let i = 0; i < L.length; i++) if (L[i]._n0 !== n || L[i]._f !== f) { const u = L.pop(); if (i < L.length) L[i--] = u; } const gia = new Set(L); for (const c of f.N) if (!gia.has(c)) L.push(c); f.N = null; if (f.nv > L.length) f.nv = L.length; }   // (gt95) il conto di prima può essere più lungo della lista: se il primo disegno dopo è di uno specchio si leggevano auto che non ci sono più
   }
   scegli(cam) {
     this.giro = -1;

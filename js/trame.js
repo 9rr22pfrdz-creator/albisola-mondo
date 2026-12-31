@@ -6,6 +6,7 @@
 // Dal 12 in su (gt79) sono solo etichette di materiale: 12 ceramica e smalto, 13 legno, 14 metallo, 15 lastre di pietra levigata, 16 cemento. Qui restano
 // colore pieno; js/rilievo.js, quando i materiali veri sono accesi, legge da lì che superficie è.
 import * as THREE from 'three';
+import { conSpigoli } from './spigoli.js?v=gt94';
 
 export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10, foglie: 11, smalto: 12, legno: 13, metallo: 14, lastre: 15, cemento: 16, consumato: 17 };
 
@@ -71,7 +72,8 @@ export function matMuri(uWin) {
       void main() {`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 trL = vec3(0.0); if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += trL;');
+    conSpigoli(sh, { onda: 'vTr < 0.5 || vTr > 14.5 ? 0.05 : 0.0' });
   };
-  M.customProgramCacheKey = () => 'muri9';
+  M.customProgramCacheKey = () => 'muri10';
   return M;
 }
