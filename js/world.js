@@ -1,37 +1,37 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { pedonale, ALTO } from './pedonale.js?v=gt88';
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt88';
-import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt88';
-import { buildScale } from './scale.js?v=gt88';
+import { pedonale, ALTO } from './pedonale.js?v=gt89';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt89';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt89';
+import { buildScale } from './scale.js?v=gt89';
 import * as THREE from 'three';
-import { solidaA } from './solida.js?v=gt88';
-import { gemella, viaGemella } from './uniti.js?v=gt88';
-import { Sosta } from './sosta.js?v=gt88';
-import { propGeos, umbrellaGeos } from './models.js?v=gt88';
-import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt88';
-import { VEHICLES, RARE, vehHi, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt88';
-import { autoDi } from './auto.js?v=gt88';
-import { tintaIstanza } from './tinte.js?v=gt88';
-import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt88';
-import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt88';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt88';
-import { garageRoom } from './workshop.js?v=gt88';
-import { pendenza } from './ombre.js?v=gt88';
-import { campione } from './provini.js?v=gt88';
-import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt88';
-import { Lontano } from './lontano.js?v=gt88';
-import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt88';
-import { tagli, salto, riempi, normali } from './salti.js?v=gt88';
-import { buildCaselli } from './caselli.js?v=gt88';
-import { matMuri, TR as TRAMA } from './trame.js?v=gt88';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt88';
-import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt88';
-import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt88';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt88';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt88';
+import { solidaA } from './solida.js?v=gt89';
+import { gemella, viaGemella } from './uniti.js?v=gt89';
+import { Sosta } from './sosta.js?v=gt89';
+import { propGeos, umbrellaGeos } from './models.js?v=gt89';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt89';
+import { VEHICLES, RARE, vehHi, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt89';
+import { autoDi } from './auto.js?v=gt89';
+import { tintaIstanza } from './tinte.js?v=gt89';
+import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt89';
+import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt89';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt89';
+import { garageRoom } from './workshop.js?v=gt89';
+import { pendenza } from './ombre.js?v=gt89';
+import { campione } from './provini.js?v=gt89';
+import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt89';
+import { Lontano } from './lontano.js?v=gt89';
+import { senzaDi, corpiDi, luogo, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt89';
+import { tagli, salto, riempi, normali } from './salti.js?v=gt89';
+import { buildCaselli } from './caselli.js?v=gt89';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt89';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt89';
+import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt89';
+import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt89';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt89';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt89';
 
-const V = 'gt88';
+const V = 'gt89';
 const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }

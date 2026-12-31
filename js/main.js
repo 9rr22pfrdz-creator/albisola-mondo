@@ -1,96 +1,96 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt88';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt88';
-import { CarAudio } from './audio.js?v=gt88';
-import { playerCar, setCarLevel, rifaiRiflessi, freeCarMat, carMaterial, GLASS, GLASS_AEREI, GLASS_B, LENTE, FACCE } from './models.js?v=gt88';
-import { Glass } from './glass.js?v=gt88';
-import { cambioDi, VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicinaA, vehTraffic, vehicleColor, BOAT_VEH, warmTasks, warmTraffico } from './vehicles.js?v=gt88';
-import { Sgommate } from './sgommate.js?v=gt88';   // segni e fumo delle gomme (gt63)
-import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt88';
-import { perTraffico, passoVisto, passoMax, posaRuote, rotolaModello, strada } from './ruote.js?v=gt88';
-import { caricaAuto, quandoAuto, autoDi, haGuidata, haVicina, chiediGuidata, chiediVicina, chiediCerchi, daRifare, liberaGuidate, tettoGuidate, quandoGuidata, quandoVicina, quandoCerchi, statoGuidate } from './auto.js?v=gt88';   // auto disegnate a parte (gt64)
-import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt88';
-import { Officina } from './officina.js?v=gt88';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt88';
-import { Mare } from './mare.js?v=gt88';
-import { Traffic } from './traffic.js?v=gt88';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt88';
-import { ballo, Spinta } from './urti.js?v=gt88'; import { molle } from './molle.js?v=gt88';   // quanto è rigida la scocca (gt72)
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti, comune } from './damage.js?v=gt88';
-import { Provini, provaGruppo, campione } from './provini.js?v=gt88';
-import { RIB, togli, eredita, causa, scoppio, passo as rovescia } from './ribalta.js?v=gt88'; import { Cappotto } from './cappotto.js?v=gt88';
-import { Mappe3D } from './mappe3d.js?v=gt88'; import { Mappone } from './mappone.js?v=gt88';
-import { tipo, bollo, LATO, Posa } from './simboli.js?v=gt88'; import { Scalda } from './scalda.js?v=gt88'; import * as LAV from './lavori.js?v=gt88';
-import { Ritmo } from './ritmo.js?v=gt88';   // tetto dei fotogrammi e scena ferma in pausa (gt74)
-import { Corpo, passoCorpi, CARICA } from './corpo.js?v=gt88';
-import { passoUniti } from './uniti.js?v=gt88';   // il tempo del fotogramma e i lavori a tappe (gt67)
-import { FX, Flames } from './fx.js?v=gt88';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, euro, fmtTime, Help, Banner } from './hud.js?v=gt88';
-import { riporta, fuori } from './vecchi.js?v=gt88';
-import { Walker, makeHero } from './foot.js?v=gt88';
-import { Parkour } from './parkour.js?v=gt88';
-import { Rotola, dannoCaduta } from './rotola.js?v=gt88';
-import { InCorsa } from './incorsa.js?v=gt88';
-import { loadPersona } from './persona.js?v=gt88';
-import { loadGente, GENTE, genteReady } from './gente.js?v=gt88';
-import { figura, lookStreet, pilota } from './figura.js?v=gt88';
-import { PILOTI, PH0, biciDims, largoGomma } from './bikes.js?v=gt88'; import { clearRiders } from './vehicles.js?v=gt88'; import { ridePose } from './occupants.js?v=gt88'; import { pedalPose } from './bicycles.js?v=gt88';   // per i piloti cotti
-import { normLook } from './look.js?v=gt88';
-import { Crowd } from './peds.js?v=gt88';
-import { Board } from './board.js?v=gt88';
-import { Occupants, seatOf } from './occupants.js?v=gt88';
-import { Drivers, HeroSeat } from './drivers.js?v=gt88';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt88';
-import { HeroMoto } from './sella.js?v=gt88';
-import { Pickups } from './pickups.js?v=gt88';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt88';
-import { Explosives } from './explosives.js?v=gt88';
-import { loadSignFonts } from './signs.js?v=gt88';
-import { Campi } from './campo.js?v=gt88';   // (gt59 campo)
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra } from './daynight.js?v=gt88';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt88';
-import { garLocal, WT as GWT } from './garages.js?v=gt88';
-import { Interior } from './interior.js?v=gt88';
-import { Heist } from './heist.js?v=gt88';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt88';
-import { ShopMenu } from './shopmenu.js?v=gt88';
-import { MENUS, KINDN } from './menus.js?v=gt88';
-import { dealDesk, saloni, saloniLusso } from './dealer.js?v=gt88';
-import { normWardrobe, modaType } from './clothes.js?v=gt88';
-import { SALONN, salonKind } from './salon.js?v=gt88';
-import { sellPrice, SIZEN, wakeHour, orario } from './home.js?v=gt88';
-import { MapView } from './mapview.js?v=gt88';
-import { Router, progress, say, fmtDist, drawArrow, diritta } from './nav.js?v=gt88';
-import { NavFX } from './navfx.js?v=gt88';
-import { Rescue } from './rescue.js?v=gt88';
-import { Ombre, pendenza } from './ombre.js?v=gt88';
-import { Activities } from './activities.js?v=gt88';
-import { Stunts } from './stunts.js?v=gt88';
-import { Ceramics } from './ceramics.js?v=gt88';
-import { Sfide } from './sfide.js?v=gt88';   // (gt71) sfide e modalità foto
-import { Segni } from './segni.js?v=gt88';
-import { Foto } from './foto.js?v=gt88';
-import { leggiLontano } from './lontano.js?v=gt88';
-import { keepPrograms } from './progs.js?v=gt88';
-import { filtroTrame } from './filtro.js?v=gt88';
-import { risparmi, facce } from './risparmi.js?v=gt88';
-import { Vista } from './vista.js?v=gt88';
-import { updateCaselli } from './caselli.js?v=gt88';
-import { icona, metti } from './icone.js?v=gt88';
-import { Strumenti, letture } from './strumenti.js?v=gt88';
-import { Comandi, Bloccato, colpetto } from './comandi.js?v=gt88';
-import { Joy } from './pad.js?v=gt88';
-import { Controller, FARI } from './padgioco.js?v=gt88';
-import { Ruota } from './ruota.js?v=gt88';
-import { aiuto } from './padaiuti.js?v=gt88';
-import { Pausa } from './pausa.js?v=gt88';
-import { Prima } from './prima.js?v=gt88';   // (gt89)
-import { CAPO as CAPOSPECCHIO } from './mirror.js?v=gt88';
-import { Sviluppo } from './sviluppatore.js?v=gt88';
-import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt88';   // (gt59 velivoli)
+import { World, makeTextures, makeMaterials } from './world.js?v=gt89';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt89';
+import { CarAudio } from './audio.js?v=gt89';
+import { playerCar, setCarLevel, rifaiRiflessi, freeCarMat, carMaterial, GLASS, GLASS_AEREI, GLASS_B, LENTE, FACCE } from './models.js?v=gt89';
+import { Glass } from './glass.js?v=gt89';
+import { cambioDi, VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicinaA, vehTraffic, vehicleColor, BOAT_VEH, warmTasks, warmTraffico } from './vehicles.js?v=gt89';
+import { Sgommate } from './sgommate.js?v=gt89';   // segni e fumo delle gomme (gt63)
+import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt89';
+import { perTraffico, passoVisto, passoMax, posaRuote, rotolaModello, strada } from './ruote.js?v=gt89';
+import { caricaAuto, quandoAuto, autoDi, haGuidata, haVicina, chiediGuidata, chiediVicina, chiediCerchi, daRifare, liberaGuidate, tettoGuidate, quandoGuidata, quandoVicina, quandoCerchi, statoGuidate } from './auto.js?v=gt89';   // auto disegnate a parte (gt64)
+import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt89';
+import { Officina } from './officina.js?v=gt89';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt89';
+import { Mare } from './mare.js?v=gt89';
+import { Traffic } from './traffic.js?v=gt89';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt89';
+import { ballo, Spinta } from './urti.js?v=gt89'; import { molle } from './molle.js?v=gt89';   // quanto è rigida la scocca (gt72)
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti, comune } from './damage.js?v=gt89';
+import { Provini, provaGruppo, campione } from './provini.js?v=gt89';
+import { RIB, togli, eredita, causa, scoppio, passo as rovescia } from './ribalta.js?v=gt89'; import { Cappotto } from './cappotto.js?v=gt89';
+import { Mappe3D } from './mappe3d.js?v=gt89'; import { Mappone } from './mappone.js?v=gt89';
+import { tipo, bollo, LATO, Posa } from './simboli.js?v=gt89'; import { Scalda } from './scalda.js?v=gt89'; import * as LAV from './lavori.js?v=gt89';
+import { Ritmo } from './ritmo.js?v=gt89';   // tetto dei fotogrammi e scena ferma in pausa (gt74)
+import { Corpo, passoCorpi, CARICA } from './corpo.js?v=gt89';
+import { passoUniti } from './uniti.js?v=gt89';   // il tempo del fotogramma e i lavori a tappe (gt67)
+import { FX, Flames } from './fx.js?v=gt89';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, euro, fmtTime, Help, Banner } from './hud.js?v=gt89';
+import { riporta, fuori } from './vecchi.js?v=gt89';
+import { Walker, makeHero } from './foot.js?v=gt89';
+import { Parkour } from './parkour.js?v=gt89';
+import { Rotola, dannoCaduta } from './rotola.js?v=gt89';
+import { InCorsa } from './incorsa.js?v=gt89';
+import { loadPersona } from './persona.js?v=gt89';
+import { loadGente, GENTE, genteReady } from './gente.js?v=gt89';
+import { figura, lookStreet, pilota } from './figura.js?v=gt89';
+import { PILOTI, PH0, biciDims, largoGomma } from './bikes.js?v=gt89'; import { clearRiders } from './vehicles.js?v=gt89'; import { ridePose } from './occupants.js?v=gt89'; import { pedalPose } from './bicycles.js?v=gt89';   // per i piloti cotti
+import { normLook } from './look.js?v=gt89';
+import { Crowd } from './peds.js?v=gt89';
+import { Board } from './board.js?v=gt89';
+import { Occupants, seatOf } from './occupants.js?v=gt89';
+import { Drivers, HeroSeat } from './drivers.js?v=gt89';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt89';
+import { HeroMoto } from './sella.js?v=gt89';
+import { Pickups } from './pickups.js?v=gt89';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt89';
+import { Explosives } from './explosives.js?v=gt89';
+import { loadSignFonts } from './signs.js?v=gt89';
+import { Campi } from './campo.js?v=gt89';   // (gt59 campo)
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra } from './daynight.js?v=gt89';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt89';
+import { garLocal, WT as GWT } from './garages.js?v=gt89';
+import { Interior } from './interior.js?v=gt89';
+import { Heist } from './heist.js?v=gt89';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt89';
+import { ShopMenu } from './shopmenu.js?v=gt89';
+import { MENUS, KINDN } from './menus.js?v=gt89';
+import { dealDesk, saloni, saloniLusso } from './dealer.js?v=gt89';
+import { normWardrobe, modaType } from './clothes.js?v=gt89';
+import { SALONN, salonKind } from './salon.js?v=gt89';
+import { sellPrice, SIZEN, wakeHour, orario } from './home.js?v=gt89';
+import { MapView } from './mapview.js?v=gt89';
+import { Router, progress, say, fmtDist, drawArrow, diritta } from './nav.js?v=gt89';
+import { NavFX } from './navfx.js?v=gt89';
+import { Rescue } from './rescue.js?v=gt89';
+import { Ombre, pendenza } from './ombre.js?v=gt89';
+import { Activities } from './activities.js?v=gt89';
+import { Stunts } from './stunts.js?v=gt89';
+import { Ceramics } from './ceramics.js?v=gt89';
+import { Sfide } from './sfide.js?v=gt89';   // (gt71) sfide e modalità foto
+import { Segni } from './segni.js?v=gt89';
+import { Foto } from './foto.js?v=gt89';
+import { leggiLontano } from './lontano.js?v=gt89';
+import { keepPrograms } from './progs.js?v=gt89';
+import { filtroTrame } from './filtro.js?v=gt89';
+import { risparmi, facce } from './risparmi.js?v=gt89';
+import { Vista } from './vista.js?v=gt89';
+import { updateCaselli } from './caselli.js?v=gt89';
+import { icona, metti } from './icone.js?v=gt89';
+import { Strumenti, letture } from './strumenti.js?v=gt89';
+import { Comandi, Bloccato, colpetto } from './comandi.js?v=gt89';
+import { Joy } from './pad.js?v=gt89';
+import { Controller, FARI } from './padgioco.js?v=gt89';
+import { Ruota } from './ruota.js?v=gt89';
+import { aiuto } from './padaiuti.js?v=gt89';
+import { Pausa } from './pausa.js?v=gt89';
+import { Prima } from './prima.js?v=gt89';   // (gt89)
+import { CAPO as CAPOSPECCHIO } from './mirror.js?v=gt89';
+import { Sviluppo } from './sviluppatore.js?v=gt89';
+import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt89';   // (gt59 velivoli)
 
-const V = 'gt88';
+const V = 'gt89';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -1620,7 +1620,7 @@ function teleport(p) {
   INT.leave(); VOL.smetti();
   landVeh();   // i luoghi sono sulla strada: la barca resta dov'è
   NOW.fallen = 0;   // la moto lasciata a terra si tira su: ci si ritroverebbe in sella coricati (gt63)
-  car.place(p.x, p.z, p.a || 0); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
+  car.place(p.x, p.z, p.a || 0); ST.mode = 'car'; OCCHI.entra(); HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
   const fx = Math.sin(p.a || 0), fz = Math.cos(p.a || 0); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
   toggleMenu(false); flash(p.n);
 }
@@ -2028,7 +2028,7 @@ LAV.metti(function* () {
   const W = autoProva();
   W.add(postoProva());
   for (const m of CAMPI.scorte(new THREE.BoxGeometry(0.1, 0.1, 0.1))) W.add(m);   // (gt59 campo)
-  prova(PICK.scorte()); prova(RESCUE.scorte()); yield; prova(W);
+  prova(PICK.scorte()); prova(RESCUE.scorte()); yield; prova(W); yield; prova(OCCHI.campione(NOW));   // (gt89) l'abitacolo
 }, 0, 'provini');
 genteReady(provaTutto);   // corpi della gente arrivati dopo
 // un modello coi suoi danni pronti: com'è, coi pezzi tagliati, col vetro dei fari scheggiato, bruciato
@@ -2246,6 +2246,7 @@ function camPend(dt, d) {
   const w = 4.2; camGv += ((g - camG) * w * w - 2 * w * camGv) * Math.min(dt, 0.05); camG += camGv * Math.min(dt, 0.05); return camG;
 }
 function updateCamera(dt) {
+  if (FOTO.on || SVI.cam || (SV.st && SV.g)) OCCHI.sospendi();
   if (FOTO.on) { FOTO.camera(dt); return; }   // (gt71) modalità foto
   if (SVI.cam) { SVI.camera(ST.paused ? 0 : dt); if (ST.mode === 'foot') HERO.visible = true; return; }   // camera libera (modalità sviluppatore)
   if (SV.st && SV.g) {   // officina: stacco sull'inquadratura da dentro, il veicolo visto davanti di tre quarti
@@ -2256,7 +2257,7 @@ function updateCamera(dt) {
     return;
   }
   if (ST.mode === 'car' && STUNT.cam(dt, car, camPos, camLook)) {   // salto unico: camera ferma di lato, al rallentatore
-    lookOff.set(camLook.x - car.x, camLook.y - car.y, camLook.z - car.z); camera.position.copy(camPos); camera.lookAt(camLook);
+    OCCHI.sospendi(); lookOff.set(camLook.x - car.x, camLook.y - car.y, camLook.z - car.z); camera.position.copy(camPos); camera.lookAt(camLook);
     if (Math.abs(camera.fov - 50) > 0.05) { camera.fov += (50 - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
     return;
   }
@@ -2836,7 +2837,7 @@ function devAmbulanza() {
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { RITMO.sveglia(); const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 // (gt89) prima persona: js/prima.js. cambiata(): la mano alla leva dove il cambio è a mano di fabbrica, le palette dove è automatico e nelle opzioni si è scelto di cambiare da sé
-const OCCHI = new Prima({ renderer, scene, camera, ST, car, hero, HERO, HM, SEATED, NOW: () => NOW, luci: [hemi, sun, ...(beam ? [beam] : [])], sole: sun, cielo: hemi, scoppi: () => FX3.light, DN, OPT, isTouch, VISTA: () => VISTA, cityLights: (c) => cityLights(c), INT, BOARD, FOTO: () => FOTO, ARM: () => ARM, VOL, calmo: () => CALM, preso: () => drag.id !== null });
+const OCCHI = new Prima({ renderer, scene, camera, ST, car, hero, HERO, HM, SEATED, NOW: () => NOW, luci: [hemi, sun, ...(beam ? [beam] : [])], sole: sun, cielo: hemi, scoppi: () => FX3.light, DN, OPT, isTouch, VISTA: () => VISTA, cityLights: (c) => cityLights(c), INT, BOARD, FOTO: () => FOTO, ARM: () => ARM, HIRE: () => HIRE, VOL, calmo: () => CALM, preso: () => drag.id !== null });
 CAPOSPECCHIO.f = (si) => { if (OCCHI.modo() === 'stanza') OCCHI.capo(si); };
 function cambiata(su) { const q = cambioDi(NOW.veh); SEATED.cambio(car.gear, su, q === 'palette' && car.auto ? '' : q); }
 const VISTA = new Vista(renderer, scene, camera, world, sun); VISTA.traffico = traffic;   // si disegna solo quello che si può vedere (gt74). Sta prima della modalità sviluppatore, che lo cronometra già all'avvio (gt74b)

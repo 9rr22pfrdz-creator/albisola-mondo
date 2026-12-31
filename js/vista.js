@@ -24,6 +24,11 @@ export class Vista {
     this.ombre = this.sun.castShadow && o.autoUpdate; if (!this.ombre && this.primaO) o.needsUpdate = true; this.primaO = this.ombre;
     this.on = true; try { this.prepara(); this.r.render(this.s, this.c); } finally { this.on = false; if (this.traffico) this.traffico.semafori(null); this.w.fac.tutti(); }
   }
+  // (gt89) lo specchio dei veicoli: la stessa scelta, da un'altra camera e senza toccare le ombre
+  specchio(k) {
+    const c = this.c, om = this.ombre; this.c = k; this.ombre = false; this.on = true;
+    try { this.prepara(); this.r.render(this.s, k); } finally { this.on = false; this.c = c; this.ombre = om; if (this.traffico) this.traffico.semafori(null); this.w.fac.tutti(); }
+  }
   prepara() {
     const c = this.c, v = this.via, t0 = performance.now(); v.vista = v.ombre = 0; this.resta = BASTA; c.updateMatrixWorld(); this.F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     if (this.ombre) { const q = this.sun.target.position, S0 = this.sun.position; Lu.copy(q).sub(S0).normalize(); if (Math.hypot(q.x - this.qui[0], q.z - this.qui[1]) > 30) this.basso(q); }

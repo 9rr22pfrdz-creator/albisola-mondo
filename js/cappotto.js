@@ -2,7 +2,7 @@
 // tocca davvero, scintille, tonfi e lamiera che striscia, il filo di fumo di chi resta sul tetto, la camera che resta in piano, come se ne esce
 // (dondolando con lo sterzo, a piedi, o spingendola da fuori). Finché nessuno si ribalta non fa niente.
 // H: quello che gli dà js/main.js (audio, FX, dmgOf, promuovi, …). Un esemplare solo: CAPO
-import { RIB, spingi, raddrizza, formaDi } from './ribalta.js?v=gt88';
+import { RIB, spingi, raddrizza, formaDi } from './ribalta.js?v=gt89';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), giro = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SPINGE = { lean: 0.5, hy: 0.84, head: -0.28, la: -1.42, ra: -1.42, lf: -0.3, rf: -0.3, az: 0.16, ll: -0.72, rl: 0.42, lk: 0.95, rk: 0.4, chestZ: 0, r: 14 };
@@ -50,7 +50,7 @@ export class Cappotto {
   // un fotogramma, a veicoli mossi
   passo(dt) {
     const c = this.car, R = c.rib, ST = this.ST, guida = ST.mode === 'car';
-    if (R) { if (guida && ST.cam === 2) { this.cam0 = 2; ST.cam = 0; } this.tr = (this.tr || 0) + dt; this.suolo = 0; }
+    if (R) { if (guida && (ST.cam === 2 || ST.cam === 4)) { this.cam0 = ST.cam; ST.cam = 0; } this.tr = (this.tr || 0) + dt; this.suolo = 0; }
     else { this.tr = 0; if (this.cam0 >= 0 && (this.suolo = (this.suolo || 0) + dt) > 0.7) { if (ST.cam === 0) ST.cam = this.cam0; this.cam0 = -1; } }
     if (!RIB.attivi.length && !this.sp) return;
     for (const r of RIB.attivi) if (r.posata && r.rovesciata && !r.fumo) { r.fumo = true; const M = this.modello(r.o), D = M && !M.dead && !(M === this.now() && this.ferro()) && (M.dmg || (r.o.npc ? null : this.dmgOf(M))); if (D && r.su < -0.3) { D.capo = r; r.dmg = D; } }   // sul tetto: un filo di fumo finché ci resta, senza togliere salute (js/main.js, updateDamage)

@@ -5,10 +5,10 @@
 //  - volante che gira con le mani (js/drivers.js), leva del cambio o palette, quadro con lancette, specchi
 // Niente di questo sta nella scena: lo disegna js/prima.js in un passaggio suo, prima del mondo.
 import * as THREE from 'three';
-import { VEHICLES, cambioDi } from './vehicles.js?v=gt88';
-import { seatFit, wheelAt, levaAt, specchioAt, cabinGeo } from './cabin.js?v=gt88';
-import { formOf } from './drivers.js?v=gt88';
-import { manopole } from './bikes.js?v=gt88';
+import { VEHICLES, cambioDi } from './vehicles.js?v=gt89';
+import { seatFit, wheelAt, levaAt, specchioAt, cabinGeo } from './cabin.js?v=gt89';
+import { formOf } from './drivers.js?v=gt89';
+import { manopole } from './bikes.js?v=gt89';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FINE = new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(3.2, 3.2, 3.2) }), NERO = new THREE.MeshLambertMaterial({ color: '#34373d' }), GOMMA = new THREE.MeshLambertMaterial({ color: '#4a4e57' }), CROMO = new THREE.MeshLambertMaterial({ color: '#9aa0a6' });
@@ -71,7 +71,7 @@ export class Abitacolo {
     this.M = M; this.g0 = M.group; const G = this.G = new THREE.Group(), v = VEHICLES[M.veh], P = this.P = formOf(M.veh); G.matrixAutoUpdate = false; this.fod = []; this.t = 0; this.sp = []; this.chiuso = !!P; this.cambio = cambioDi(M.veh);
     if (!P) { if (v.two && !v.bici) this.moto(v.P); return; }
     const S = seatFit(P), W = wheelAt(P), C = cabinGeo(P, P.tone || 0), alto = P.van || P.bus || P.cargo, [a, b, c, d] = C.mobili, n0 = C.n;
-    { const senza = (A) => { const o = new Float32Array((n0 - (b - a) - (d - c)) * 3); let q = 0; for (const [i, j] of [[0, a], [b, c], [d, n0]]) { o.set(A.subarray(i * 3, j * 3), q); q += (j - i) * 3; } return new THREE.BufferAttribute(o, 3); }, g = new THREE.BufferGeometry(); g.setAttribute('position', senza(C.pos)); g.setAttribute('normal', senza(C.nor)); g.setAttribute('color', senza(C.col)); pezzo(G, g, FINE); }
+    { const senza = (A) => { const o = new Float32Array((n0 - (b - a) - (d - c)) * 3); let q = 0; for (const [i, j] of [[0, a], [b, c], [d, n0]]) { o.set(A.subarray(i * 3, j * 3), q); q += (j - i) * 3; } return new THREE.BufferAttribute(o, 3); }, g = new THREE.BufferGeometry(); g.setAttribute('position', senza(C.pos)); g.setAttribute('normal', senza(C.nor)); g.setAttribute('color', senza(C.col)); this.fisso = pezzo(G, g, FINE); }
     this.fodera = fodera(P, C.tinte);
     // volante: corona, mozzo e tre razze, nel suo piano (x a sinistra, y in su); palette dietro, che girano con lui
     const Wh = new THREE.Group(), V = this.volante = new THREE.Group(), r = W.r; Wh.position.set(W.x, W.y, W.z); Wh.rotation.x = W.tilt; Wh.add(V); G.add(Wh);
@@ -126,8 +126,9 @@ export class Abitacolo {
     if (this.chiuso) {
       if ((this.t -= dt) <= 0) { this.t = 0.4; this.cerca(); } this.volante.rotation.z = -clamp(S.st, -1.1, 1.1); QUADRO.passo(dt, car);
       if (this.leva && this.cambio === 'leva') { const L = S.leva, a = S.c ? L : S.posto(S.m, _p2); this.leva.rotation.set((a.z ?? a[1]) / this.ll, 0, -(a.x ?? a[0]) / this.ll); }
+      this.fisso.visible = !this.leggero;
       if (this.pal) { this.pal[0].rotation.y = -0.2 * S.pal.su; this.pal[1].rotation.y = 0.2 * S.pal.giu; }
-      _im.copy(M.group.matrixWorld).invert(); this.fodera.userData.u.uG.value.copy(_im); for (const { m, o } of this.fod) { o.visible = m.visible || !!m.userData.unito; for (let p = m.parent; p && p !== M.group; p = p.parent) if (!p.visible) o.visible = false; if (o.visible) o.matrix.multiplyMatrices(_im, m.matrixWorld); }
+      _im.copy(M.group.matrixWorld).invert(); this.fodera.userData.u.uG.value.copy(_im); for (const { m, o } of this.fod) { o.visible = m.visible || !!m.userData.unito; for (let p = m.parent; p && p !== M.group; p = p.parent) if (!p.visible) o.visible = false; if (this.leggero) o.visible = false; if (o.visible) o.matrix.multiplyMatrices(_im, m.matrixWorld); }
     }
     G.updateMatrixWorld(true);
   }
