@@ -62,6 +62,7 @@ export class Corpo {
     g.setIndex(new THREE.BufferAttribute(C.I, 1)); g.boundingSphere = C.sfera; C.I0 = C.I.slice(); C.g = g;
     const tinta = al[0] + al[1], o0 = al[0], on = al[1] + al[2] + al[3], a = C.a = new THREE.Mesh(g, this.vernice); a.name = 'corpo'; g.setDrawRange(0, tinta); a.visible = tinta + on > 0;   // bruciata: niente vernice, ma l'ombra la fa sempre lui
     if (on) { a.castShadow = true; a.onBeforeShadow = () => { g.drawRange.start = o0; g.drawRange.count = on; }; a.onAfterShadow = () => { g.drawRange.start = 0; g.drawRange.count = tinta; }; }
+    a.onBeforeRender = () => { g.drawRange.start = 0; g.drawRange.count = tinta; };   // (gt94) qualunque cosa abbia fatto il giro delle ombre, nel disegno vero si parte sempre dal tratto della vernice
     C.b = null; if (T.length) { const h = new THREE.BufferGeometry(); h.attributes = g.attributes; h.index = g.index; h.boundingSphere = C.sfera; for (const t of T) h.addGroup(...t); C.b = new THREE.Mesh(h, M); C.b.name = 'corpo, vetri'; }
     for (const o of [a, C.b]) if (o) { o.renderOrder = 4; o.userData.fx = true; }
     this.nuovo = C; C.manca = 0; C.attesa = 90; if (CARICA.f) for (const k in g.attributes) { C.manca++; g.attributes[k].onUpload(() => { C.manca--; }); CARICA.f(k, g.attributes[k]); }   // un vettore per fotogramma: tutti insieme sarebbero un megabyte e mezzo
