@@ -6,7 +6,7 @@
 // avvicinano all'occhio solo nella profondità, così il terreno non le mangia. Colori già da schermo (sRGB): niente luci, niente nebbia, niente toni.
 // I programmi sono RawShaderMaterial: uno solo per materiale, sulla tela del gioco come nella telina della minimappa; nascono tutti in prepara().
 import * as THREE from 'three';
-import { scomprimi } from './comprimi.js?v=gt91';
+import { scomprimi } from './comprimi.js?v=gt92';
 
 const Q = 0.2, QY = 0.02, Y0 = 20;                    // passo delle coordinate compatte (m) e delle quote; quota 0 = 20 m sotto il mare
 const KT = 0.62;                                      // rilievo: le colline al 62% del vero, sennò inclinando coprono le valli

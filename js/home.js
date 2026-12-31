@@ -7,10 +7,10 @@
 // La stanza: porta d'ingresso sul lato z = 0 (dal pianerottolo), finestre sul lato di fondo z = d, che guarda la strada; il
 // tutto si specchia a caso (group.scale.x = -1) per avere case diverse con gli stessi pezzi.
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt91';
-import { euro } from './hud.js?v=gt91';
-import { Geo } from './workshop.js?v=gt91';
-import { Room, Person, pick, shade, plant, table, chair, vest, sleeves, WT } from './rooms.js?v=gt91';
+import { DN } from './daynight.js?v=gt92';
+import { euro } from './hud.js?v=gt92';
+import { Geo } from './workshop.js?v=gt92';
+import { Room, Person, pick, shade, plant, table, chair, vest, sleeves, WT } from './rooms.js?v=gt92';
 
 const PI = Math.PI;
 export const SIZEN = { mono: 'Monolocale', bilo: 'Bilocale', attico: 'Attico' };

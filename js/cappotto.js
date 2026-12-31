@@ -2,7 +2,7 @@
 // tocca davvero, scintille, tonfi e lamiera che striscia, il filo di fumo di chi resta sul tetto, la camera che resta in piano, come se ne esce
 // (dondolando con lo sterzo, a piedi, o spingendola da fuori). Finché nessuno si ribalta non fa niente.
 // H: quello che gli dà js/main.js (audio, FX, dmgOf, promuovi, …). Un esemplare solo: CAPO
-import { RIB, spingi, raddrizza, formaDi } from './ribalta.js?v=gt91';
+import { RIB, spingi, raddrizza, formaDi } from './ribalta.js?v=gt92';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), giro = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SPINGE = { lean: 0.5, hy: 0.84, head: -0.28, la: -1.42, ra: -1.42, lf: -0.3, rf: -0.3, az: 0.16, ll: -0.72, rl: 0.42, lk: 0.95, rk: 0.4, chestZ: 0, r: 14 };

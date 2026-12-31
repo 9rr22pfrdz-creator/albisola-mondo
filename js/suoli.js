@@ -2,10 +2,10 @@
 // Un solo mazzo di trame (MATERIALI, una per strato) per il terreno e per i marciapiedi rialzati: la stessa funzione lastrico() le stende
 // nel verso della via, così fra piano e rialzo il disegno continua. Quale materiale c'è in ogni punto lo dice una mappa di 256 x 256 per
 // riquadro. STOP, BUS, triangoli, tombini e caditoie stanno in un foglio unico sul materiale delle strisce: nessuna chiamata di disegno in più.
-import { soloScheda } from './leggera.js?v=gt91';
+import { soloScheda } from './leggera.js?v=gt92';
 import * as THREE from 'three';
-import { solida, solidaA } from './solida.js?v=gt91';
-import { innesta, righe, piantaA, alzata, libera } from './pianta.js?v=gt91';
+import { solida, solidaA } from './solida.js?v=gt92';
+import { innesta, righe, piantaA, alzata, libera } from './pianta.js?v=gt92';
 
 export const MATERIALI = ['lastre grigie', 'piastrelle vecchie', 'fasce di pietra e porfido', 'autobloccanti rossi', 'piastrelle rosse rigate', 'porfido ad archi', 'ardesia in diagonale', 'ciottoli', 'mosaico di ciottoli',
   'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato', '', 'autobloccanti grigi', 'asfalto rosso scuro', 'ghiaia', 'quadrotti di cemento', 'prato corto', 'ciottoli chiari sciolti'];

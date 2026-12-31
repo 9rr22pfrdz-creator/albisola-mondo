@@ -6,7 +6,7 @@
 //  - Coni: stanno nella scena, a misura piena, perché devono finire dietro ai palazzi; sono un disegno solo e coprono pochi punti.
 // Di giorno, col sole fuori vista, qui non si fa niente: né copia né passate. Con la qualità bassa non si crea nemmeno una tela.
 import * as THREE from 'three';
-import { DN, ALONE } from './daynight.js?v=gt91';
+import { DN, ALONE } from './daynight.js?v=gt92';
 
 // misure: quante tele di riduzione (1/4, 1/8, …), da quale si fanno i raggi (1: un ottavo, 2: un sedicesimo), fin dove arrivano i coni; pesi: dal bagliore stretto a quello largo
 const LIVELLI = {
@@ -78,7 +78,7 @@ export class Bagliori {
     const S = DN.sunDir, P = camera.projectionMatrix.elements; _s.copy(S).transformDirection(camera.matrixWorldInverse); let v = 0;
     if (_s.z < -0.05) { const x = -(P[0] * _s.x + P[8] * _s.z) / _s.z, y = -(P[5] * _s.y + P[9] * _s.z) / _s.z; v = (1 - ss(1, 1.5, Math.max(Math.abs(x), Math.abs(y)))) * ss(0.05, 0.25, -_s.z) * ss(-0.05, 0.03, S.y) * DN.sunGlow; if (v > 0) this.sole.set(x * 0.5 + 0.5, y * 0.5 + 0.5, camera.aspect); }
     const a = dt > 0 ? 1 - Math.exp(-5 * dt) : 1; this.kr += (v * (1 - 0.65 * ss(0.1, 0.6, S.y)) - this.kr) * a; this.k += (Math.max(DN.lamps, 0.6 * v) - this.k) * a;   // il sole basso attraversa più aria: raggi più forti
-    if (v === 0 && this.kr < 0.01) this.kr = 0; if (this.k < 0.01) this.k = 0; this.si = this.acceso && (this.k > 0 || this.kr > 0); if (this.si && this.kr > 0) CIELO.value = 0;
+    if (v === 0 && this.kr < 0.01) this.kr = 0; if (this.k < 0.01) this.k = 0; this.si = this.acceso && !this.fermi && (this.k > 0 || this.kr > 0); if (this.si && this.kr > 0) CIELO.value = 0;
   }
   fai(m, da, a) { const r = this.r; m.uniforms.tS.value = da.texture || da; if (m.uniforms.uP) { const k = m === this.mS ? 0.5 : 1, i = da.image || da; m.uniforms.uP.value.set(k / i.width, k / i.height); } this.q.material = m; r.setRenderTarget(a); r.render(this.sc, this.cam); }
   // dopo la scena, con la tela del gioco appena disegnata
