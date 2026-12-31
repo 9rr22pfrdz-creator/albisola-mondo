@@ -54,17 +54,17 @@ TERRAZZE = [dict(n='piazzale', y=yMar, lo=loMar,
     bordi=[SOTTO, [SOTTO[0], (-180, 873.4), *SIEPE], MURO, MARE, [SIEPE[-1], (-73, 867.4), (-68.5, 866.8), (-50, 864.5)]],
     bassi=[[(-184, 858), *SOTTO[:1], (-180, 873.4), *SIEPE, (-73, 858)], [*MARE, (-44, 914), (-68, 918), (-81, 929), (-146, 930), (-193, 936)]],
     muri=[(SOTTO, 'pietra', 'cordolo', .5), ([SOTTO[0], (-180, 873.4), *SIEPE], 'pietra', 'rete', 1.5), (MARE, 'cemento', 'tubi', 1.05)],
-    scale=[((-238.4, 929.75), 2.4, (.055, 1), 2.8), ((-205.2, 927.9), 2.4, (.055, 1), 3.05), ((-166.5, 924.52), 2.4, (.09, 1), 3.15), ((-113.9, 920.4), 1.9, (0, 1), 3.15), ((-74.6, 908.05), 2.4, (.1, 1), 2.9)])]
+    scale=[((-238.37, 930.32), 2.4, (.055, 1), 2.8), ((-205.2, 927.9), 2.4, (.055, 1), 3.05), ((-166.5, 924.52), 2.4, (.09, 1), 3.15), ((-113.9, 920.4), 1.9, (0, 1), 3.15), ((-74.6, 908.05), 2.4, (.1, 1), 2.9)])]
 # ---- passeggiata a levante sull'ex ferrovia (gt88): 6 m a ponente, 8,4 verso la galleria vecchia, muri dalle due parti e la rampa che sale da via Balbi. Linee e quote dalla carta regionale
 P_N = [(194, 863), (205, 860), (226, 856), (228, 854), (243, 851.2), (250, 849.8), (276, 844.3), (276.2, 846), (287, 844.2), (289.8, 843.8), (289, 840.2)]; P_SR = [(289, 840.2), (318, 836.6), (331, 835)]; P_RAMPA = [(278, 840.6), (284, 839.6), (291, 838.3), (330, 833), (331, 835), (333, 834.8), (334, 832), (338, 829), (357, 824.4), (377, 821), (410, 815), (424, 812.3)]
 P_S = [(181, 873), (200, 868), (220, 864), (230, 860.6), (266, 853.3), (284, 849.8), (308, 848), (309.5, 845.2), (355, 840), (367, 833.3), (382, 828.4), (396, 828.6), (431, 822)]
-P_Y = spezzata([(158, 4.1), (181, 5.9), (226, 6.4), (234, 7.1), (266, 7.6), (286, 8.2), (308, 8.4), (318, 8.0), (331, 7.6), (410, 7.9), (431, 8.2), (448, 7.4)]); P_R = spezzata([(278, 4.15), (291, 5.75), (318, 7.6), (331, 7.6)])
-yPas = lambda x, z: P_Y(x)
-def loPas(x, z): return min(P_Y(x) - .2, 2.9 if storto([(181, 868), (228, 858), (276, 848), (300, 844), (333, 836), (357, 830), (431, 817)], x, z) > 0 else 4.15 if x < 335 else 3.4)
-TERRAZZE.append(dict(n='passeggiata a levante', y=yPas, lo=loPas, area=[*P_N, *P_RAMPA, (445, 808), (447, 818), *P_S[::-1], (163, 876), (161, 869)],
-    piani=[([*P_RAMPA[:4], *P_SR[::-1]], lambda x, z: P_R(x))],
-    bordi=[P_N + P_RAMPA, P_S, P_SR], bassi=[[*P_S, (431, 827), (396, 834), (382, 834), (367, 839), (355, 846), (312, 851), (308, 853), (266, 858.5), (230, 866), (200, 873.5), (182, 879)], [*P_N[:-1], *P_RAMPA, (424, 806), (377, 815), (338, 823), (330, 828), (291, 833), (278, 836), (228, 849), (205, 855), (194, 858)]],
-    muri=[(P_N[:-1], 'pietra', 'ferro', 1.0), (P_RAMPA[:4], 'pietra', 'ferro', 1.0, lambda x, z: P_R(x), loPas), ([(278, 840.6), P_SR[0]], 'pietra', 'cordolo', .3, lambda x, z: P_R(x), loPas), (P_SR, 'pietra', 'ferro', 1.0, yPas, lambda x, z: P_R(x)), (P_RAMPA[4:], 'pietra', 'ferro', 1.0), (P_S, 'pietra', 'ferro', 1.0)], scale=[]))
+P_Y = spezzata([(158, 4.1), (181, 5.9), (226, 6.4), (234, 7.1), (266, 7.6), (286, 8.2), (308, 8.4), (318, 8.0), (331, 7.6), (410, 7.9), (431, 8.2), (448, 7.4)]); P_R = spezzata([(278, 2.98), (291, 5.0), (318, 7.6), (331, 7.6)]); P_IN = (278, 842.6)   # la rampa parte dal piano di via Balbi (3,1 al suolo sulla carta; 4,15 era la cima del muretto) e all'imbocco e' larga 2 m
+yPas = lambda x, z: P_Y(x); P_VB = spezzata([(278, 2.9), (300, 3.25), (320, 3.6), (335, 3.9)])   # via Balbi ai piedi del muro
+def loPas(x, z): return min(P_Y(x) - .2, 2.9 if storto([(181, 868), (228, 858), (276, 848), (300, 844), (333, 836), (357, 830), (431, 817)], x, z) > 0 else P_VB(x) if x < 335 else 3.4)
+TERRAZZE.append(dict(n='passeggiata a levante', y=yPas, lo=loPas, area=[*P_N, P_IN, *P_RAMPA, (445, 808), (447, 818), *P_S[::-1], (163, 876), (161, 869)],
+    piani=[([P_IN, *P_RAMPA[:4], *P_SR[::-1]], lambda x, z: P_R(x))],
+    bordi=[P_N + [P_IN] + P_RAMPA, P_S, P_SR], bassi=[[*P_S, (431, 827), (396, 834), (382, 834), (367, 839), (355, 846), (312, 851), (308, 853), (266, 858.5), (230, 866), (200, 873.5), (182, 879)], [*P_N, P_IN, *P_RAMPA, (424, 806), (377, 815), (338, 823), (330, 828), (291, 833), (278, 836), (228, 849), (205, 855), (194, 858)]],
+    muri=[(P_N, 'pietra', 'ferro', 1.0), ([(278, 840.6), P_IN], 'nudo', 'soglia', 0, lambda x, z: P_R(x) + .09, loPas), (P_RAMPA[:4], 'pietra', 'ferro', 1.0, lambda x, z: P_R(x), loPas), ([(279.5, 842.27), P_SR[0]], 'pietra', 'cordolo', .3, lambda x, z: P_R(x), loPas), (P_SR, 'pietra', 'ferro', 1.0, yPas, lambda x, z: P_R(x)), (P_RAMPA[4:], 'pietra', 'ferro', 1.0), (P_S, 'pietra', 'ferro', 1.0)], scale=[]))
 PASSO_SCALA = (.165, .31)
 def main():
     pr = json.load(open(PRIMA)) if os.path.exists(PRIMA) else {}; D = {}

@@ -57,13 +57,15 @@ export function* piantaA(t, pv, quota, P, A) {
   t.pvGrid = { G, T };
 }
 // (gt87) bocche dei sottopassi pedonali: dove il terreno sale di colpo sopra l'arco i pezzi di marciapiede posati sul salto chiuderebbero il passaggio. Li toglie da P e A
-export function libera(t, P, A, muri = false) {
+export function libera(t, P, A, muri = false, suolo = null) {
   const T = (t.tunnels || []).filter((u) => u.ped); if (!T.length && !muri) return; let n = 0;
   const ripido = (i) => { if (!muri) return false; const y0 = P[i + 1], y1 = P[i + 4], y2 = P[i + 7], d = Math.max(y0, y1, y2) - Math.min(y0, y1, y2), m = A[i] === 15; if (d < (m ? 1.2 : 0.5)) return false; const ax = P[i + 3] - P[i], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], bz = P[i + 8] - P[i + 2], ay = y1 - y0, by = y2 - y0, nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; return m || Math.abs(ny) < 0.6 * Math.hypot(nx, ny, nz); };   // (gt88) strisce di marciapiede a cavallo di un muro di sostegno
+  // (gt88) pezzi lunghi che scavalcano un muro con poca pendenza: a metà dei lati stanno staccati dal suolo vero
+  const sospeso = (i) => { if (!muri || !suolo || Math.max(P[i + 1], P[i + 4], P[i + 7]) - Math.min(P[i + 1], P[i + 4], P[i + 7]) < 1.2) return false; for (const [a, b] of [[0, 3], [3, 6], [6, 0]]) if (Math.abs((P[i + a + 1] + P[i + b + 1]) / 2 - suolo((P[i + a] + P[i + b]) / 2, (P[i + a + 2] + P[i + b + 2]) / 2)) > 0.7) return true; return false; };
   const punto = (x0, z0, su, giu) => {
     for (const { p, w } of T) for (let k = 0; k + 3 < p.length; k += 3) { const dx = p[k + 3] - p[k], dz = p[k + 5] - p[k + 2], L = Math.hypot(dx, dz) || 1, x = x0 - p[k], z = z0 - p[k + 2], s = (x * dx + z * dz) / L; if (s < -1.5 || s > L + 1.5 || Math.abs(x * dz - z * dx) / L > w / 2 + 1.3) continue; const y = p[k + 1] + (p[k + 4] - p[k + 1]) * Math.min(1, Math.max(0, s / L)); if (su > y + 0.4 && giu < y + 2.6) return true; } return false; };
   const chiude = (i) => { const su = Math.max(P[i + 1], P[i + 4], P[i + 7]), giu = Math.min(P[i + 1], P[i + 4], P[i + 7]); if (su - giu < 0.5) return false; for (const q of [0, 3, 6]) if (punto(P[i + q], P[i + q + 2], su, giu)) return true; return punto((P[i] + P[i + 3] + P[i + 6]) / 3, (P[i + 2] + P[i + 5] + P[i + 8]) / 3, su, giu); };   // solo i pezzi ripidi
-  for (let i = 0; i < P.length; i += 9) { if (ripido(i) || T.length && chiude(i)) continue; if (n !== i) for (let q = 0; q < 9; q++) { P[n + q] = P[i + q]; A[n + q] = A[i + q]; } n += 9; } P.length = A.length = n;
+  for (let i = 0; i < P.length; i += 9) { if (ripido(i) || sospeso(i) || T.length && chiude(i)) continue; if (n !== i) for (let q = 0; q < 9; q++) { P[n + q] = P[i + q]; A[n + q] = A[i + q]; } n += 9; } P.length = A.length = n;
 }
 // quanto la pianta rialza il punto (0 fuori)
 export function alzata(t, x, z) {

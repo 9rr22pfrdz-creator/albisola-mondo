@@ -193,3 +193,16 @@ Problemi di questo giro:
 - **Ordine:** `muraglie`, `fantasmi_osm`, `ponti`, `muri`, `salti`, `terreno` con `--togli`; poi `terreno`, `salti`, `piante`, `muri`, `pianta`, `corsie`, `terreno --rete`, `soste`, `ponti`, `fantasmi_osm`, `muraglie`, e in fondo le immagini della mappa.
 - **Fessure fra una cella tagliata e la vicina intera:** la faccia va messa anche sul confine della cella (`cuci` in `tools/muraglie.py`), se no si vede il cielo sotto l'asfalto.
 - **`pv.no.wl` conta i muri per posizione:** chi modifica `wl` dopo `pianta.py` lascia ogni muro al suo posto e mette i pezzi nuovi in fondo, se no tornano i muretti già tolti.
+
+### Ultimo giro di controllo della gt88 (31-12-2026)
+
+- **Muri disegnati al contrario nella carta.** La carta tiene il terreno alto sempre dalla stessa parte della linea, ma una dozzina di muri è girata: il gioco alzava il lato della strada. `tools/rilievo/muri_girati.py` li trova con due prove che devono concordare: quote misurate dei due lati e versante di partenza. Vanno in `GIRATI` di `tools/terreno.py`. Lanciarlo in ogni zona nuova, prima di `terreno.py`.
+- **Rampe fra due muri** (`RAMPE` in `tools/vie_quote.py`): il terreno smussato dà una quota a metà fra strada e ferrovia. La quota vera è la cima del muro di sotto.
+- **Muri fatti a mano:** la cima si prende dalla carta (è la fascia piena, sotto gli archetti del parapetto), non a occhio. Dove c'è il muro a mano la faccia automatica non si disegna (`A_MANO` in `tools/muraglie.py`), se no si vedono due pietre una dentro l'altra.
+- **Ai piedi di un muro non vale la via che passa di sopra:** se no spuntano punte d'asfalto davanti al muro.
+- **Correzioni vecchie sopra quelle nuove:** un `ABBASSA` della gt86 scavava dietro il muro giusto. Quando una regola generale sistema un posto, togliere la toppa di prima.
+- **Rialzi (`RIALZI` in `tools/ponti.py`):** il contorno deve seguire tutti i vertici del muro. Saltandone uno, la scarpata usciva davanti al muro per 25 m e chiudeva la scala.
+- **Quota di un muretto o quota della strada:** prima di usare un numero della carta guardare di che oggetto è. La rampa di via Balbi partiva 1,2 m sopra la strada perché era stata presa la cima del muretto.
+- **Percorrere a piedi ogni scala e rampa, nei due versi, a ogni versione**, anche quelle che andavano già: la prima scala dei bagni era chiusa già nella gt87.
+- Indici di `pv.no.wl` posizionali: chi aggiunge pezzi di muro li mette in fondo. Palazzi sospesi: confrontare base e terreno dei riquadri attuali con quelli della versione pubblicata, non con le quote salvate prima.
+- **Guardare da vicino il piede di ogni scala e rampa:** sotto l'ultimo gradino e all'imbocco serve sempre la faccia verticale fino al suolo più basso (`soglia` in `tools/salti.py`), se no si vede il cielo. Un marciapiede vecchio a cavallo di un muro diventa una lastra in salita: lo toglie `libera` in `js/pianta.js`, che guarda se a metà lato è staccato dal suolo.

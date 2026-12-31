@@ -12,7 +12,7 @@ f_ = lambda i, j: os.path.join(ROOT, 'data', 't', f'{i}_{j}.json')
 MURO = [(-309.5, 943.2), (-299.5, 943.2), (-286, 938.8), (-275, 935.2), (-263, 933), (-241, 930.2), (-207, 928), (-193, 927)]
 def piano(x): return 6.3 if x < -236 else 6.3 - .4 * min(1, (x + 236) / 36)   # a levante continua il piazzale rialzato (tools/salti.py)
 RIALZI = [
-    dict(area=[(-309.5, 932), (-306, 930.5), (-299, 927.2), (-292, 923), (-282, 918.5), (-273, 917), (-258, 917), (-245, 915.5), (-236, 913), (-236, 930), *MURO[4::-1]], y=lambda x, z: piano(x), scarpa=.34,
+    dict(area=[(-309.5, 932), (-306, 930.5), (-299, 927.2), (-292, 923), (-282, 918.5), (-273, 917), (-258, 917), (-245, 915.5), (-236, 913), (-236, 929.8), *MURO[5::-1]], y=lambda x, z: piano(x), scarpa=.34,
          muri=[MURO, [(-309.5, 943.2), (-309.5, 932)]], fuori=[[(-340, 935), (-310, 931.8), (-305.5, 929.8), (-300.5, 924.5), (-297, 920.5), (-285, 912), (-285, 895), (-340, 895)]]),
     dict(area=[(-381, 965.7), (-383.4, 971.6), (-395, 976.4), (-408.5, 981.5), (-410.5, 976.7), (-397, 971.5)], y=lambda x, z: 6.4 - 3 * min(1, max(0, (-386 - x) / 22)), scarpa=.6, muri=[], fuori=[]),   # rampa verso il lungomare di Albissola
     # gt87: il piazzale della stazione arriva al muro di pietra della carta regionale; il terreno smussato si fermava 10-14 m prima, ai due lati del corso

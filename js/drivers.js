@@ -44,7 +44,7 @@ function pedali(P, S, giu, fz) {
   const lim = R.z - R.arco - 0.19 - S.z, z = Math.min(fz, Math.max(lim, 0.48)); return [giu, z, clamp((z - lim) / 0.06, 0, 1) * Math.max(0, S.x + 0.19 - P.W + 0.405)];
 }
 // al volante del veicolo veh, partendo dalla posa da seduto di js/occupants.js: schiena sullo schienale (nelle auto basse più sdraiata, la
-// testa resta sotto il tetto), piedi sui pedali, mani sulla corona del volante girato di st, testa verso la strada (look: di quanto si gira)
+// testa resta sotto il tetto), piedi sui pedali, mani sulla corona del volante girato di st (positivo: a sinistra, come car.steer e l'imbardata), testa verso la strada (look: di quanto si gira)
 export function drivePose(veh, st = 0, look = 0) {
   const P = formOf(veh), S = seatFit(P), { ry, hip } = seatRoot(S), T = seatedPose(hip, false, veh), W = wheelAt(P);
   if (T.cu === undefined) { T.lean = -S.rec; T.head = S.rec * 0.85; }

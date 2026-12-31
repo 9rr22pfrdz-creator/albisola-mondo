@@ -460,7 +460,7 @@ function poseRider(dt) {
   const v = VEHICLES[NOW.veh], sea = !!(v.boat || v.plane), on = ST.mode === 'car' && (!!v.two || sea);
   if (!on || !v.bici) PEDAL.off(); if (!on || v.bici || sea || !car.drive.nuova) MOTO.off();
   CABS.passenger(HIRE.p, NOW);
-  if (ST.mode === 'car' && !on) { if (hero.ride && !SEATED.on) { hero.ride = null; HM.helmet(false); } if (!NOW.dead) { SEATED.ride(dt, NOW, clamp(-car.steer * 2.2, -1, 1), FOTO.on ? FOTO.eroe : ST.cam !== 2); return; } }   // al volante di un'auto: si vede dai vetri
+  if (ST.mode === 'car' && !on) { if (hero.ride && !SEATED.on) { hero.ride = null; HM.helmet(false); } if (!NOW.dead) { SEATED.ride(dt, NOW, clamp(car.steer * 2.2, -1, 1), FOTO.on ? FOTO.eroe : ST.cam !== 2); return; } }   // al volante di un'auto: si vede dai vetri
   SEATED.off();
   if (!on) { if (hero.ride && !VOL.para.on) { hero.ride = null; HM.helmet(false); } return; }   // (appesi alla vela la posa è di updatePara)
   if (sea) {   // al timone (o ai comandi): seduto al suo posto, senza casco

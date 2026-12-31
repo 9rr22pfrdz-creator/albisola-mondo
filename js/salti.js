@@ -48,7 +48,7 @@ export function muriSalto(S) {
   for (const [st, su, hs, p] of sa.m) {
     const [c, tr] = C[st];
     for (let q = 0; q + 7 < p.length; q += 4) {
-      const [ax, az, at, ag, bx, bz, bt, bg] = p.slice(q, q + 8); if (Math.max(at - ag, bt - bg) < 0.12) continue; const F = asse(S, [ax, az], [bx, bz], [ax, az - 1e3]), k = su === 'cordolo' ? hs : 0.12, H = 0.17;
+      const [ax, az, at, ag, bx, bz, bt, bg] = p.slice(q, q + 8); if (Math.max(at - ag, bt - bg) < (su === 'soglia' ? 0.01 : 0.12)) continue; const F = asse(S, [ax, az], [bx, bz], [ax, az - 1e3]), k = su === 'cordolo' ? hs : 0.12, H = 0.17;
       const Q = (s, t, y) => F.P(s, t, y); S.trama(tr); if (st === 'nudo') { for (const t of [-0.01, 0.01]) S.quad(Q(0, t, ag - 0.2), Q(F.L, t, bg - 0.2), Q(F.L, t, bt), Q(0, t, at), c); S.trama(0); continue; }
       for (const t of [-H, H]) S.quad(Q(0, t, ag - 0.6), Q(F.L, t, bg - 0.6), Q(F.L, t, bt + k), Q(0, t, at + k), c); S.trama(TR.cemento);
       const T = sc(c, 1.18), h = H + 0.05; S.quad(Q(0, -h, at + k + 0.08), Q(F.L, -h, bt + k + 0.08), Q(F.L, h, bt + k + 0.08), Q(0, h, at + k + 0.08), T); for (const t of [-h, h]) S.quad(Q(0, t, at + k), Q(F.L, t, bt + k), Q(F.L, t, bt + k + 0.08), Q(0, t, at + k + 0.08), T); S.trama(0);
@@ -60,6 +60,7 @@ export function muriSalto(S) {
   for (const g of sa.g) {
     const { c, v, w, L, su, giu } = g, F = asse(S, c, [c[0] + v[0] * L, c[1] + v[1] * L], [c[0] - v[1] * 9, c[1] + v[0] * 9]), n = Math.round((su - giu) / 0.165), T = L / n, G = l(0xb5b0a4), y = (s) => su + (giu - su) * s / L, hw = w / 2;
     S.trama(TR.cemento); for (let i = 0; i < n; i++) { const a = su - (su - giu) * i / n; S.quad(F.P(i * T, -hw, a), F.P((i + 1) * T, -hw, a), F.P((i + 1) * T, hw, a), F.P(i * T, hw, a), i % 2 ? G : sc(G, 1.05)); S.quad(F.P((i + 1) * T, -hw, a), F.P((i + 1) * T, hw, a), F.P((i + 1) * T, hw, a - (su - giu) / n), F.P((i + 1) * T, -hw, a - (su - giu) / n), sc(G, 0.85)); }
+    S.quad(F.P(L, -hw, giu), F.P(L, hw, giu), F.P(L, hw, giu - 0.8), F.P(L, -hw, giu - 0.8), sc(G, 0.85));   // (gt88) sotto l'ultimo gradino, se il suolo lì è più basso
     S.trama(TR.consumato); for (const t of [-hw, hw]) { const u = t + Math.sign(t) * 0.16; for (const q of [t, u]) S.quad(F.P(0, q, giu - 0.8), F.P(L, q, giu - 0.8), F.P(L, q, giu + 0.12), F.P(0, q, su + 0.12), l(0xa9a394)); S.quad(F.P(0, t, su + 0.12), F.P(L, t, giu + 0.12), F.P(L, u, giu + 0.12), F.P(0, u, su + 0.12), G); }
     S.trama(0); for (const t of [-hw - 0.08, hw + 0.08]) { const a = F.P(0, t, 0), b = F.P(L, t, 0); tubi(S, [a[0], a[2]], [b[0], b[2]], su + 0.12, giu + 0.12, 0.98); }
   }
