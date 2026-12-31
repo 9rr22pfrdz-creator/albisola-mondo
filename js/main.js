@@ -1,4 +1,5 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
+import { rifate } from './leggera.js?v=gt89';
 import * as THREE from 'three';
 import { World, makeTextures, makeMaterials } from './world.js?v=gt89';
 import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt89';
@@ -74,7 +75,7 @@ import { Foto } from './foto.js?v=gt89';
 import { leggiLontano } from './lontano.js?v=gt89';
 import { keepPrograms } from './progs.js?v=gt89';
 import { filtroTrame } from './filtro.js?v=gt89';
-import { risparmi, facce } from './risparmi.js?v=gt89';
+import { risparmi, facce, ordine } from './risparmi.js?v=gt89';
 import { Vista } from './vista.js?v=gt89';
 import { updateCaselli } from './caselli.js?v=gt89';
 import { icona, metti } from './icone.js?v=gt89';
@@ -147,7 +148,7 @@ const far = await leggiLontano('data/lontano.bin?v=' + V);   // mondo lontano (j
 
 // ---------------- renderer e scena
 const renderer = new THREE.WebGLRenderer({ antialias: OPT.q !== 'low', powerPreference: 'high-performance' });
-risparmi(); facce(renderer);   // js/risparmi.js (gt74, gt80)
+risparmi(); facce(renderer); ordine(renderer);   // js/risparmi.js (gt74, gt80)
 keepPrograms(renderer);   // shader che non si ricompilano dopo un teletrasporto o un urto (gt52)
 const FILTRO = filtroTrame(renderer);   // il massimo del filtro di tutte le trame: FILTRO.fissa(n, scene)
 renderer.debug.checkShaderErrors = /[?&]shader\b/.test(location.search);   // leggere il log di ogni shader ferma il browser finché non è compilato: solo con ?shader (gt52)
@@ -1753,7 +1754,7 @@ const MAP = new Mappone($('#map'), { isTouch, OPT, JOY, meta, ZONES, places: met
 const mapSi = () => ST.started && !LIFE.dead && !MAP.open && !MENU.open && !SV.st;   // da morti, al bancone e in officina la mappa non si apre, da qualunque parte la si chieda
 function mapOpen(cat) { if (!mapSi()) return; ST.paused = true; MAP.apri(typeof cat === 'string' ? cat : ''); }
 function mapClose() { MAP.chiudi(); }
-renderer.domElement.addEventListener('webglcontextrestored', () => { rifaiRiflessi(renderer); M3.rifatta(); MAP.dV = true; miniT = 0; });   // le mappe si ridisegnano anche da fermi
+renderer.domElement.addEventListener('webglcontextrestored', () => { rifate(); world.rifai(); rifaiRiflessi(renderer); M3.rifatta(); MAP.dV = true; miniT = 0; });   // le mappe si ridisegnano anche da fermi
 $('#mini').addEventListener('click', (e) => { e.stopPropagation(); mapOpen(); });
 $('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); mapOpen(); });
 // punti d'interesse: i negozi in cui si entra (data/negozi.json; bar e ristoranti per primi, così le altre icone ci stanno sopra),

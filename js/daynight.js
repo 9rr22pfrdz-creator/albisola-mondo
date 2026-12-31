@@ -128,7 +128,10 @@ export class Aloni {
 // e anche auto e persone. È una regola sola dentro i pezzi di shader di three.js, uguale per ogni materiale illuminato:
 // nessun materiale va toccato. Quelli più lontani restano con la loro macchia a terra e l'alone (lightMaterial).
 // lampSetup(n) va chiamata prima del primo disegno; lampUpdate(camera, lista) prima di ogni disegno.
-export const LAMPS = { n: 0, P: null, Q: null };
+// (gt90) ogni punto dello schermo passava tutta la lista, 24 lampioni con la qualità alta, anche se ne riceveva due: di sera era la spesa più grossa. Ora una
+// griglia attorno alla camera (LATO caselle da CASA metri) dice a ogni casella quali luci la raggiungono, nell'ordine della lista: il risultato è lo stesso
+export const LAMPS = { n: 0, P: null, Q: null, O: new Float32Array(2), G: null };
+const LATO = 32, CASA = 8, TANTE = 16, GR = new Uint8Array(LATO * LATO * TANTE), GQ = new Uint8Array(LATO * LATO);
 // (gt67) una luce spenta (gli scoppi quasi sempre, i fari di giorno) non si calcola: colore nero, conto saltato per ogni punto dello schermo. Il risultato
 // è lo stesso, erano fra il 12 e il 18% delle operazioni. Toglierla dalla scena costerebbe di più: tutti gli shader si rifarebbero
 { const C = THREE.ShaderChunk; for (const [k, l] of [['getPointLightInfo', 'pointLight'], ['getSpotLightInfo', 'spotLight']]) { const a = C.lights_fragment_begin; C.lights_fragment_begin = a.replace(new RegExp(k + '\\([\\s\\S]*?RE_Direct\\([^;]*;'), (t) => `if ( ${l}.color != vec3( 0.0 ) ) {\n\t\t${t}\n\t\t}`); if (a === C.lights_fragment_begin) console.error('luci spente: three.js è cambiato'); } }
@@ -169,20 +172,26 @@ export function telaOmbra(sun, n) {
 export function lampSetup(n) {
   if (LAMPS.n || !(n > 0)) return;
   LAMPS.n = n; LAMPS.P = new Float32Array(n * 4); LAMPS.Q = new Float32Array(n * 4);
+  const G = LAMPS.G = new THREE.DataTexture(new Uint32Array(GR.buffer), LATO, LATO, THREE.RGBAIntegerFormat, THREE.UnsignedIntType); G.internalFormat = 'RGBA32UI'; GR.fill(255); G.needsUpdate = true;
   // i Float32Array passano per riferimento nella copia delle uniformi di ogni materiale: aggiornarli qui basta per tutti
-  for (const k of ['lambert', 'phong', 'standard', 'physical', 'toon']) { const S = THREE.ShaderLib[k]; if (S) { S.uniforms.uLampP = { value: LAMPS.P }; S.uniforms.uLampQ = { value: LAMPS.Q }; } }
+  for (const k of ['lambert', 'phong', 'standard', 'physical', 'toon']) { const S = THREE.ShaderLib[k]; if (S) { S.uniforms.uLampP = { value: LAMPS.P }; S.uniforms.uLampQ = { value: LAMPS.Q }; S.uniforms.uLampO = { value: LAMPS.O }; S.uniforms.uLampG = { value: [G] }; } }
   const C = THREE.ShaderChunk;
   C.lights_pars_begin += `
 uniform vec4 uLampP[ ${n} ];   // posizione (spazio della camera), intensità (0 = fine della lista)
 uniform vec4 uLampQ[ ${n} ];   // colore, raggio (negativo: fari, senza preferenza verso il basso)
+uniform vec2 uLampO;   // angolo della griglia, nel mondo
+uniform highp usampler2D uLampG[ 1 ];   // per casella fino a ${TANTE} numeri d'ordine, 255 = fine
 `;
   C.lights_fragment_end += `
-{
+if ( uLampP[ 0 ].w > 0.0 ) {
+	vec2 lampC = ( vec2( dot( viewMatrix[ 0 ].xyz, geometryPosition ), dot( viewMatrix[ 2 ].xyz, geometryPosition ) ) + cameraPosition.xz - uLampO ) * ${(1 / CASA).toFixed(4)};
+	if ( min( lampC.x, lampC.y ) >= 0.0 && max( lampC.x, lampC.y ) < ${LATO}.0 ) {
+	uvec4 lampG = texelFetch( uLampG[ 0 ], ivec2( lampC ), 0 );
 	vec3 lampUp = viewMatrix[ 1 ].xyz, lampSum = vec3( 0.0 );
-	for ( int i = 0; i < ${n}; i ++ ) {
-		vec4 lp = uLampP[ i ];
-		if ( lp.w <= 0.0 ) break;
-		vec4 lq = uLampQ[ i ];
+	for ( int k = 0; k < ${TANTE}; k ++ ) {
+		int i = int( ( lampG[ k >> 2 ] >> uint( 8 * ( k & 3 ) ) ) & 255u );
+		if ( i == 255 ) break;
+		vec4 lp = uLampP[ i ], lq = uLampQ[ i ];
 		vec3 L = lp.xyz - geometryPosition;
 		float d2 = dot( L, L ), R2 = lq.w * lq.w;
 		if ( d2 >= R2 ) continue;
@@ -193,12 +202,13 @@ uniform vec4 uLampQ[ ${n} ];   // colore, raggio (negativo: fari, senza preferen
 		lampSum += lq.rgb * ( lp.w * down * wrap * f * f );
 	}
 	reflectedLight.directDiffuse += lampSum * BRDF_Lambert( material.diffuseColor );
+	}
 }
 `;
 }
 // list: candidati { x, y, z, R, I, r, g, b, k } in ordine di k (distanza, pesata) crescente. Oltre i primi n si spengono
 // piano piano verso il bordo (niente luci che saltano dentro e fuori); di giorno la lista si chiude subito.
-const RSEL = 95;
+const RSEL = 95, SCELTE = [];
 export function lampUpdate(camera, list) {
   const n = LAMPS.n; if (!n) return;
   const P = LAMPS.P, Q = LAMPS.Q, on = DN.lamps; let w = 0;
@@ -207,10 +217,22 @@ export function lampUpdate(camera, list) {
     const cut = list.length > n ? Math.min(RSEL, list[n].k) : RSEL;
     for (let i = 0; i < list.length && w < n; i++) {
       const o = list[i], fade = 1 - ss(cut * 0.7, cut, o.k), I = o.I * (o.a ? 1 : on) * fade; if (I < 0.005) continue;
-      const j = w * 4; w++;
+      const j = w * 4; SCELTE[w++] = o;
       P[j] = e[0] * o.x + e[4] * o.y + e[8] * o.z + e[12]; P[j + 1] = e[1] * o.x + e[5] * o.y + e[9] * o.z + e[13]; P[j + 2] = e[2] * o.x + e[6] * o.y + e[10] * o.z + e[14]; P[j + 3] = I;
       Q[j] = o.r; Q[j + 1] = o.g; Q[j + 2] = o.b; Q[j + 3] = o.R;
     }
   }
-  if (w < n) P[w * 4 + 3] = 0;
+  if (w < n) P[w * 4 + 3] = 0; if (w) griglia(camera, list, w);
+}
+const _dove = new Float32Array(256 * 3); let _ng = 0;
+// le caselle toccate dal cerchio di ogni luce. Alla scheda grafica va solo se cambia: a lampioni fermi, quando la camera passa di casella
+function griglia(camera, list, w) {
+  const O = LAMPS.O, e = camera.matrixWorld.elements, ox = (Math.floor(e[12] / CASA) - LATO / 2) * CASA, oz = (Math.floor(e[14] / CASA) - LATO / 2) * CASA; let n = 0, uguale = O[0] === ox && O[1] === oz && _ng === w;
+  for (let i = 0; i < w; i++) { const o = SCELTE[i], R = Math.abs(o.R); if (_dove[n] !== Math.fround(o.x) || _dove[n + 1] !== Math.fround(o.z) || _dove[n + 2] !== Math.fround(R)) uguale = false; _dove[n++] = o.x; _dove[n++] = o.z; _dove[n++] = R; }
+  if (uguale) return; O[0] = ox; O[1] = oz; _ng = w; GR.fill(255); GQ.fill(0);
+  for (let i = 0; i < w; i++) {
+    const o = SCELTE[i], R = Math.abs(o.R) + 0.05, x = o.x - ox, z = o.z - oz, a = Math.max(0, Math.floor((x - R) / CASA)), b = Math.min(LATO - 1, Math.floor((x + R) / CASA)), c = Math.max(0, Math.floor((z - R) / CASA)), d = Math.min(LATO - 1, Math.floor((z + R) / CASA));
+    for (let j = c; j <= d; j++) for (let k = a; k <= b; k++) { const dx = Math.max(k * CASA - x, 0, x - (k + 1) * CASA), dz = Math.max(j * CASA - z, 0, z - (j + 1) * CASA), q = j * LATO + k; if (dx * dx + dz * dz < R * R && GQ[q] < TANTE) GR[q * TANTE + GQ[q]++] = i; }
+  }
+  LAMPS.G.needsUpdate = true;
 }

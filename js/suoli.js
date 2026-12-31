@@ -2,6 +2,7 @@
 // Un solo mazzo di trame (MATERIALI, una per strato) per il terreno e per i marciapiedi rialzati: la stessa funzione lastrico() le stende
 // nel verso della via, così fra piano e rialzo il disegno continua. Quale materiale c'è in ogni punto lo dice una mappa di 256 x 256 per
 // riquadro. STOP, BUS, triangoli, tombini e caditoie stanno in un foglio unico sul materiale delle strisce: nessuna chiamata di disegno in più.
+import { soloScheda } from './leggera.js?v=gt89';
 import * as THREE from 'three';
 import { solida, solidaA } from './solida.js?v=gt89';
 import { innesta, righe, piantaA, alzata, libera } from './pianta.js?v=gt89';
@@ -97,7 +98,7 @@ export const GLSL = `
 
 export function lastrico(T, q = 'mid') {
   const S = q === 'low' ? 256 : 512, tx = new THREE.DataArrayTexture(strati(S, T.sett.image), S, S, N_);
-  tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.magFilter = THREE.LinearFilter; tx.generateMipmaps = true; tx.anisotropy = q === 'low' ? 2 : 6; tx.needsUpdate = true; return tx;
+  tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.magFilter = THREE.LinearFilter; tx.generateMipmaps = true; tx.anisotropy = q === 'low' ? 2 : 6; tx.needsUpdate = true; return soloScheda(tx, () => { tx.image.data = strati(S, T.sett.image); tx.needsUpdate = true; });
 }
 // marciapiedi rialzati e cordoli: un materiale solo, aM = [materiale, verso in gradi, metri dal cordolo]
 export function matMarciapiede(tLast) {

@@ -4,7 +4,8 @@
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import { manda } from './risparmi.js?v=gt89';
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt89';
+import { VEHICLES, vehTraffic, vehLo, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt89';
+import { ombraDi } from './uniti.js?v=gt89';
 import { carMaterial, freeCarMat } from './models.js?v=gt89';
 import { tintaIstanza } from './tinte.js?v=gt89';
 import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt89';
@@ -374,12 +375,14 @@ export class Traffic {
       this.scene.add(m); return { m, colored, lamp };
     });
     const n = Math.max(2, Math.round(V.L / V.W / 0.75)), e = V.L / 2 - V.W / 2, offs = []; for (let i = 0; i < n; i++) offs.push(e - 2 * e * i / (n - 1));
-    sh = this.shapes[k] = { meshes, giro: perTraffico(vehTraffic(k)[0].geo).passo, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), usati: new Uint8Array(PER).fill(1), L: V.L, W: V.W, offs };
+    const om = !V.two && !V.volo && vehTraffic(k)[0].geo.index !== vehLo(k)[0].geo.index ? this.ombra(meshes, k) : null;
+    sh = this.shapes[k] = { om, meshes, giro: perTraffico(vehTraffic(k)[0].geo).passo, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), usati: new Uint8Array(PER).fill(1), L: V.L, W: V.W, offs };
     this.made.push(sh); return sh;
   }
+  ombra(meshes, k) { const o = ombraDi(meshes[0].m, vehLo(k)[0].geo); for (const m of meshes) m.m.castShadow = false; this.scene.add(o); return o; }   // (gt90) js/uniti.js
   // piloti rifatti (corpi nuovi arrivati a gioco avviato): stesse istanze, geometria nuova
   reride() { this.shapes.forEach((sh, k) => { if (sh && VEHICLES[k].two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); sh.giro = girevole(g, geo); }); }); }
-  rifaiAuto(solo) { this.shapes.forEach((sh, k) => { const V = VEHICLES[k]; if (sh && !V.two && (solo === undefined || solo === k)) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; if (g.attributes.position === geo.attributes.position) return; g.setIndex(geo.index); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); sh.giro = girevole(g, geo); }); }); }   // (gt64) forme disegnate arrivate dopo; solo: è pronta la vicina di quel veicolo (gt67)
+  rifaiAuto(solo) { this.shapes.forEach((sh, k) => { const V = VEHICLES[k]; if (sh && !V.two && (solo === undefined || solo === k)) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; if (g.attributes.position === geo.attributes.position) return; g.setIndex(geo.index); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); sh.giro = girevole(g, geo); if (sh.om) sh.om.forma(vehLo(k)[0].geo); else sh.om = this.ombra(sh.meshes, k); }); }); }   // (gt64) forme disegnate arrivate dopo; solo: è pronta la vicina di quel veicolo (gt67)
   paint(c) { const m = this.shapes[c.k].meshes.find((o) => o.colored).m; tintaIstanza(this._c, c.col, VEHICLES[c.k]); m.instanceColor.setXYZ(c.slot, this._c.r, this._c.g, this._c.b); m.instanceColor.needsUpdate = true; }
   // clacson con misura (gt60): uno ogni tanto in tutta la strada, non un coro; forte: quello che non può mancare (chi muore al volante)
   honk(c, forte = false) { if (!forte && this.honkT > 0) return; this.honkT = 2.5 + Math.random() * 2.5; const V = VEHICLES[c.k]; this.events.push({ t: 'honk', x: c.x, z: c.z, p: V.big ? 0.62 : V.old ? 1.14 : V.m < 1000 ? 1.26 : 1 }); }
@@ -1311,6 +1314,7 @@ export class Traffic {
         const M = m.m, n = M.count; M.visible = n > 0 && dx >= 0; if (!M.visible) continue; M.boundingSphere.center.set(sh.x0 + dx / 2, sh.y0 + dy / 2 + sh.L * 0.25, sh.z0 + dz / 2); M.boundingSphere.radius = Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + sh.L * 0.9 + 2;
         manda(M.instanceMatrix, n); manda(m.lamp, n);
       }
+      if (sh.om) { sh.om.count = sh.meshes[0].m.count; sh.om.visible = sh.meshes[0].m.visible; }
     }
   }
 
@@ -1344,7 +1348,7 @@ export class Traffic {
     const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = m.matrixAutoUpdate = false; m.renderOrder = MACCHIE; this.scene.add(m); return m;
   }
   // toglie tutte le auto (traffico spento)
-  clear() { for (const c of this.cars) { c.dead = true; togli(c); this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }
+  clear() { for (const c of this.cars) { c.dead = true; togli(c); this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) { for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (sh.om) { sh.om.count = 0; sh.om.visible = false; } } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }
 }
 Object.assign(Net.prototype, CORSIE);   // corsie distese e svolte (js/corsie.js)
 Object.assign(Traffic.prototype, GUIDATORE);   // sterzo, asse dietro, punto del percorso (js/guidatore.js)

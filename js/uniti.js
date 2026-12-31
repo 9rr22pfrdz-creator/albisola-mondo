@@ -29,6 +29,14 @@ export function fondi(L) {
 export function gemella(g) { const e = new THREE.BufferGeometry(); e.name = g.name; e.attributes = g.attributes; e.index = g.index; e.groups = g.groups; e.boundingSphere = g.boundingSphere; e.boundingBox = g.boundingBox; e.drawRange = { ...g.drawRange }; e.userData.gemella = true; return e; }
 export function viaGemella(g) { if (!g.userData.gemella) return; g.attributes = {}; g.index = null; g.dispose(); }
 
+// (gt90) l'ombra di un'auto viene dal suo modello semplice, che ha la stessa sagoma: col modello intero un parcheggio pieno erano quattrocentomila triangoli
+// in più solo per le ombre. Stesse matrici della mesh m; nel disegno vero non c'è (nessun triangolo, e js/vista.js la salta)
+export function ombraDi(m, geo) {
+  const o = new THREE.InstancedMesh(gemella(geo), m.material, 1); let quanti = geo.drawRange.count; o.instanceMatrix = m.instanceMatrix; o.count = 0; o.boundingSphere = m.boundingSphere; o.matrixAutoUpdate = false; o.castShadow = o.soloOmbra = true; m.castShadow = false;
+  o.geometry.setDrawRange(0, 0); o.onBeforeShadow = () => o.geometry.setDrawRange(0, quanti); o.onAfterShadow = () => o.geometry.setDrawRange(0, 0);
+  o.forma = (q) => { const v = o.geometry; quanti = q.drawRange.count; o.geometry = gemella(q); o.geometry.setDrawRange(0, 0); viaGemella(v); }; return o;
+}
+
 const VIVE = new Set();   // chi ha dettagli uniti (riferimenti deboli: un'auto buttata via se ne va da sola)
 const FERMA = 40;         // fotogrammi senza cambiamenti prima di riunire
 export class Uniti {

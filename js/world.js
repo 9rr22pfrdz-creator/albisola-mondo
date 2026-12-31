@@ -1,16 +1,17 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
+import { alleggerisci } from './leggera.js?v=gt89';
 import { pedonale, ALTO } from './pedonale.js?v=gt89';
 import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt89';
 import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt89';
 import { buildScale } from './scale.js?v=gt89';
 import * as THREE from 'three';
 import { solidaA } from './solida.js?v=gt89';
-import { gemella, viaGemella } from './uniti.js?v=gt89';
+import { gemella, viaGemella, ombraDi } from './uniti.js?v=gt89';
 import { Sosta } from './sosta.js?v=gt89';
 import { propGeos, umbrellaGeos } from './models.js?v=gt89';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt89';
-import { VEHICLES, RARE, vehHi, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt89';
+import { VEHICLES, RARE, vehHi, vehLo, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt89';
 import { autoDi } from './auto.js?v=gt89';
 import { tintaIstanza } from './tinte.js?v=gt89';
 import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt89';
@@ -895,6 +896,7 @@ export class World {
           const n = S.items.reduce((q, o) => q + (o._v === c._v ? 1 : 0), 0);
           set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(gemella(part.geo), part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
             m.boundingSphere = S.sfera; m.matrixAutoUpdate = false; S.group.add(m); return m; });
+          if (set[0].geometry.index !== vehLo(c._v)[0].geo.index) { const m = set.ombra = ombraDi(set[0], vehLo(c._v)[0].geo); for (const q of set) q.castShadow = false; S.group.add(m); }
           S.hi.set(c._v, set);
         }
         const slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
@@ -902,7 +904,7 @@ export class World {
         for (const m of set) { m.setMatrixAt(slot, mm); tintaIstanza(col, c[3], VEHICLES[c._v]); m.setColorAt(slot, col); }
         c._b.parts = set.map((m) => [m, slot]);
       }
-      const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
+      const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } if (L.ombra) { L.ombra.count = n; L.ombra.visible = n > 0; } };
       for (const [v, L] of S.hi) fin(L, nh.get(v) || 0);
     }
     this.sosta.vecchia = true;
@@ -911,7 +913,7 @@ export class World {
   get vicino() { return this.opts.bassa ? 23 : 41; }
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
   // k: è pronta solo la vicina di quel veicolo
-  rifaiAuto(k) { this._lodP = null; if (k === undefined) this.sosta.rifai(); for (const t of this.tiles.values()) for (const S of t.cars || []) for (const [v, L] of S.hi) if (k === undefined || k === v) vehHi(v).forEach((p, i) => { cambia(L[i], p.geo); }); }
+  rifaiAuto(k) { this._lodP = null; if (k === undefined) this.sosta.rifai(); for (const t of this.tiles.values()) for (const S of t.cars || []) for (const [v, L] of S.hi) if (k === undefined || k === v) { vehHi(v).forEach((p, i) => { cambia(L[i], p.geo); }); if (L.ombra) L.ombra.forma(vehLo(v)[0].geo); } }
   // f(auto) per ogni auto in sosta entro r da un punto
   parkedIn(x, z, r, f) { let dd;   // f(auto, distanza)
     for (const t of this.tiles.values()) {
@@ -935,6 +937,8 @@ export class World {
     if (!t.cars) return;   // (gt74) il riquadro si sta ancora facendo: ci sono già gli ingombri ma non le auto, e chi non c'è più non la si mette
     const P = this._lodP; this.carLod(t, t.carNear && P ? P[0] : 1e9, t.carNear && P ? P[1] : 1e9);   // appena caricato un riquadro il punto non c'è: lo rifà il prossimo giro
   }
+  // (gt90) la scheda grafica ha perso tutto (il telefono era passato a un'altra app): i riquadri non hanno più la loro copia e si rifanno
+  rifai() { for (const k of [...this.tiles.keys()]) this.unload(k); }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
     t.dead = true; this.sosta.vecchia = true; this.cambi++; this.aloni.vecchi = true; this.scene.remove(t.group);
@@ -1033,6 +1037,7 @@ export class World {
     const pr = this.prova && !this.corsa && this.prova(group); if (pr) for (const a = performance.now(); !pr.pronto && !this.corsa && performance.now() - a < 2000;) { yield 1; if (t.dead) return; }
     const L = [...group.children], peso = (o) => { let n = 60000; const g = o.geometry;
       if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
+    group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.name !== 'arredo' && !o.geometry.userData.gemella) alleggerisci(o.geometry); });   // (gt90) js/leggera.js
     group.updateMatrixWorld(true); group.traverse((o) => { o.matrixAutoUpdate = false; }); group.updateMatrixWorld = FERMO;   // (gt67) niente in un riquadro si sposta: le matrici si fanno una volta sola, e chi le rifà a ogni fotogramma non ci passa nemmeno
     // (gt67) nel fotogramma in cui entra un pezzo si disegna anche se è alle spalle: se no la scheda grafica lo riceveva quando ci si girava, e a ogni
     // ottavo di giro arrivavano fino a 20 MB. Se si costruisce di corsa (avvio, teletrasporto) i pezzi si mettono in fila: arriva()

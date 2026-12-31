@@ -44,6 +44,13 @@ export function facce(renderer) {
   renderer.renderBufferDirect = function (camera, scena, geo, mat, ogg, gruppo) { base.call(this, camera, scena, geo, mat.facce && mat.side !== THREE.DoubleSide ? mat.facce[mat.side === THREE.BackSide ? 0 : 1] : mat, ogg, gruppo); };
 }
 
+// (gt90) Ordine: prima chi è pieno, poi chi è bucato (foglie, ringhiere, scritte ritagliate, il terreno lontano che si dissolve). La scheda dei telefoni e dei
+// tablet salta da sola i punti coperti di chi è pieno; chi buca glielo impedisce, e disegnato per primo faceva colorare anche quello che gli sta dietro
+const bucato = (m) => m._bucato ?? (m._bucato = m.alphaTest > 0 || m.userData.bucato || m.defines && (m.defines.SFUMA || m.defines.SFRANGIA) ? 1 : 0);
+export function ordine(renderer) {
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || bucato(a.material) - bucato(b.material) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
+}
+
 export function risparmi() { ombre(); matrici(); }
 
 // alla scheda grafica solo i primi n, quelli usati

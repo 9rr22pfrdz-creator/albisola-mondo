@@ -8,6 +8,7 @@
 // riquadro: 0 si vede, 255 non c'è più). Le mesh gemelle che sfumano si disegnano solo in quel mezzo secondo: il resto del tempo niente discard.
 import * as THREE from 'three';
 import { DN } from './daynight.js?v=gt89';
+import { soloScheda } from './leggera.js?v=gt89';
 import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt89';
 import { chiomaDi, SPECIE } from './alberi.js?v=gt89';
 import { seme } from './facciate.js?v=gt89';
@@ -61,8 +62,10 @@ export class Lontano {
   // ---- terreno
   suolo(F) {
     const W = this.w, { nx, nz, h, step: s } = F, u = this.u, B = W.M.terrainBase, g = {};
-    const m = B.clone(); m.vertexColors = false; m.defines = { LONTANO: 1 };
-    const tS = this.img('suolo.webp', false), tB = this.img('fondo.jpg', true), tL = this.img('luci.png', false, { anisotropy: 1 }), uFine = this.uFine = { value: { low: 900, mid: 1300, high: 1700 }[this.q] || 1300 };
+    const m = B.clone(); m.vertexColors = false; m.defines = { LONTANO: 1 }; m.userData.bucato = true;
+    // (gt90) l'immagine più grande del gioco: a 16 bit per punto invece di 32 sono 44 MB in meno, e i suoi canali sono soglie, non colori
+    const tS = this.img('suolo.webp', false, { format: THREE.RGBFormat, type: 'UNSIGNED_SHORT_5_6_5', internalFormat: 'RGB565' }), src = `data/suolo.webp?v=${this.V}`; soloScheda(tS, () => { const im = new Image(); im.onload = () => { tS.image = im; tS.needsUpdate = true; }; im.src = src; });
+    const tB = this.img('fondo.jpg', true), tL = this.img('luci.png', false, { anisotropy: 1 }), uFine = this.uFine = { value: { low: 900, mid: 1300, high: 1700 }[this.q] || 1300 };
     const acqua = {}; if (W.M.river && W.M.river.userData.wet) { const f = { uniforms: {}, vertexShader: '', fragmentShader: '' }; W.M.river.onBeforeCompile(f); for (const k of ['uHor', 'uTop', 'uTint']) acqua[k] = f.uniforms[k]; }   // i colori del cielo di js/mare.js
     m.onBeforeCompile = (sh, r) => {
       B.onBeforeCompile(sh, r); Object.assign(sh.uniforms, u, acqua, { tBase: { value: tB }, tLuci: { value: tL }, uLampK: DN.u.uLampK, uLevel: DN.u.uLevel, uFine }); sh.uniforms.tSplat.value = tS;
@@ -199,6 +202,7 @@ export class Lontano {
       if (p.v) { const G = new THREE.BufferGeometry(); att(G, 'position', p.pos, 3); att(G, 'normal', p.nor, 4, true); att(G, 'fuv', p.uv, 2); att(G, 'finfo', p.inf, 4); att(G, 'cwall', p.cw, 4, true); att(G, 'cgf', p.cg, 4, true); att(G, 'csh', p.cs, 4, true); G.setIndex(ind(p.ix, p.v)); metti(k, G, mm, 'muri lontani'); }
       if (p.w) { const G = new THREE.BufferGeometry(); att(G, 'position', p.tp, 3); att(G, 'tin', p.tc, 4, true); att(G, 'cas', p.tt, 4); G.setIndex(ind(p.ti, p.w)); metti(k, G, mt, 'tetti lontani'); }
     }
+    P.clear();   // (gt90) le funzioni dei materiali qui sopra tengono in vita tutto quello che le circonda: erano 50 MB
   }
   // l'id scritto nei dati è l'impronta (crc32) di quello dei riquadri: qui si ritrova quello dei luoghi simbolo
   luogo(id) { if (!this._id) { this._id = new Map(); for (const k of senzaDi.ids || []) { let c = -1; for (let q = 0; q < k.length; q++) c = crcT[(c ^ k.charCodeAt(q)) & 255] ^ (c >>> 8); this._id.set((c ^ -1) >>> 0, k); } } return this._id.get(id); }
