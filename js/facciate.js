@@ -36,6 +36,9 @@ export const U = { uBalR: { value: 0 } };   // raggio (metri dalla camera) dei b
 const v3 = (c) => `vec3(${c.map((x) => x.toFixed(4)).join(',')})`, arr = (A) => `vec3[6](${A.map(v3).join(',')})`;
 // altezze nella cella di un piano: soletta 0-0,06, ringhiera fino a 0,4, tenda fra 0,62 e 0,95
 const YS = 0.06, YR = 0.4, YT0 = 0.62, YT1 = 0.95;
+// (gt91) tinta della luce di una casa: per lo più calda, qualche lampada bianca, un televisore ogni tanto
+export const TINTA = `
+vec3 tintaCasa(float r) { return r < 0.5 ? vec3(1.0, 0.66, 0.34) : r < 0.74 ? vec3(1.0, 0.82, 0.58) : r < 0.88 ? vec3(0.86, 0.93, 1.0) : r < 0.95 ? vec3(1.0, 0.5, 0.22) : vec3(0.38, 0.52, 0.95); }`;
 export const GLSL = `
       uniform float uBalR;
       const vec3 SOLET[6] = ${arr(SOLETTA)}; const vec3 FERRO[6] = ${arr(FERRO)};

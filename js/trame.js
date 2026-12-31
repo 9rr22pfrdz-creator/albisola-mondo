@@ -54,7 +54,7 @@ export function matMuri(uWin) {
         }
         if (k < 7.5) {   // vetro: riflesso del cielo di sbieco, luce di sera
           vec3 vv = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(normalize(vNormal), vv)), 3.0), e = max(vTr - 7.0, 0.0) * 1.1;
-          luce = vec3(1.0, 0.76, 0.46) * step(e + 0.02, uWin) * 0.5; return mix(c, vec3(0.40, 0.52, 0.60), clamp(0.10 + 0.12 * tn(p * 1.7) + 0.6 * fr, 0.0, 0.8));
+          luce = vec3(1.0, 0.76, 0.46) * step(e + 0.02, uWin * 2.3) * 0.5; return mix(c, vec3(0.40, 0.52, 0.60), clamp(0.10 + 0.12 * tn(p * 1.7) + 0.6 * fr, 0.0, 0.8));
         }
         if (k < 8.5) { vec2 r = p / 0.07, aa = fwidth(r); float lo = 1.0 - smoothstep(0.35, 1.0, max(aa.x, aa.y)); return c * sp * mix(1.0, 0.72 + 0.5 * th(floor(r)), lo); }
         if (k > 10.5) {   // foglie fitte: foglioline mosse una sull'altra, con le fessure in ombra, e ciuffi larghi più chiari e più scuri

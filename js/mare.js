@@ -267,7 +267,7 @@ export class Mare {
     U.uSun.value.copy(sun); U.uHor.value.copy(DN.hor); U.uTop.value.copy(DN.top);
     U.uGlow.value.copy(DN.fascia).multiplyScalar(0.78);   // (gt91) la fascia del sole basso, la stessa del cielo (js/daynight.js)
     U.uDeep.value.setRGB(0.013, 0.09, 0.185).multiplyScalar(k); U.uMid.value.setRGB(0.004, 0.115, 0.14).multiplyScalar(k); U.uTurq.value.setRGB(0.06, 0.3, 0.28).multiplyScalar(k);
-    U.uSunC.value.copy(DN.light).multiplyScalar(0.16 * Math.min(1, DN.lightI / 2.2 + 0.5 * sunset) + 0.07 * DN.moonGlow);
+    U.uSunC.value.copy(DN.light).multiplyScalar(0.16 * Math.min(1, DN.lightI / 2.2 + 0.5 * sunset) + 0.085 * DN.moonGlow);
     U.uTint.value.setRGB(1 - 0.2 * DN.day, 1 - 0.05 * DN.day, 1);   // di giorno il riflesso prende un filo dell'azzurro dell'acqua: senza, da lontano il mare tira al viola
     U.uFoam.value.copy(DN.hemiSky).lerp(DN.light, 0.25).multiplyScalar(0.1 + 0.8 * L); U.uLamp.value.setRGB(1, 0.56, 0.22).multiplyScalar(0.9 * DN.lamps);
   }

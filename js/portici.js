@@ -7,7 +7,7 @@
 // Le torri (b.k === 'torre') ricevono la scarpa, il coronamento sporgente su beccatelli e i merli.
 import * as THREE from 'three';
 import { solidaA } from './solida.js?v=gt90';
-import { glow } from './daynight.js?v=gt90';
+import { glowPortico } from './daynight.js?v=gt90';
 
 const s2l = (x) => Math.pow(x, 2.2);
 function lin(c) { if (typeof c === 'string') c = parseInt(c.replace('#', ''), 16); return [s2l(((c >> 16) & 255) / 255), s2l(((c >> 8) & 255) / 255), s2l((c & 255) / 255)]; }
@@ -74,11 +74,11 @@ function floorCanvas(kind) {
 }
 export function porticoMaterials(M) {
   if (M.porWall) return;
-  M.porWall = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.26, 'fill');   // sotto i portici di sera c'è luce
+  M.porWall = glowPortico(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.55);   // sotto i portici di sera c'è luce
   M.porFloor = [];
   for (let k = 0; k < FLOOR_SIZE.length; k++) {
     const t = new THREE.CanvasTexture(floorCanvas(k)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    M.porFloor.push(glow(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 }), 0.34, 'fill'));
+    M.porFloor.push(glowPortico(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 }), 0.48, FLOOR_SIZE[k]));
   }
 }
 
@@ -116,26 +116,27 @@ function rayDepth(px, pz, dx, dz, pts) {
 }
 
 export class PorticoBuilder {
+  // lu: quanta luce del portico prende la faccia che si scrive
   // ground(x, z) = quota del terreno; grid = { x0, z0, gs } della griglia del terreno (per posare i pavimenti)
-  constructor(ground, grid) { this.ground = ground; this.grid = grid; this.P = []; this.N = []; this.C = []; this.F = new Map(); this.coll = []; }
+  constructor(ground, grid) { this.ground = ground; this.grid = grid; this.P = []; this.N = []; this.C = []; this.L = []; this.lu = 1; this.forte = 1; this.F = new Map(); this.coll = []; }
   tri(a, b, c, n, ca, cb = ca, cc = ca) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx;
     if (gx * n[0] + gy * n[1] + gz * n[2] < 0) { [b, c] = [c, b]; [cb, cc] = [cc, cb]; }
     this.P.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     this.N.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
-    this.C.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
+    this.C.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]); const l = this.lu * this.forte; this.L.push(l, l, l);
   }
   quad(a, b, c, d, n, col, colTop) { this.tri(a, b, c, n, col, col, colTop || col); this.tri(a, c, d, n, col, colTop || col, colTop || col); }
   // scatola in un riferimento locale: F(s, t, y) -> punto; s0..s1 lungo, t0..t1 in profondità, y0..y1; faces = quali facce
   box(F, U, T, s0, s1, t0, t1, y0, y1, col, faces = 'fblrud', shade = true) {
     const k = shade ? [1, .84, .93, .93, .8, 1] : [1, 1, 1, 1, 1, 1], up = [0, 1, 0], dn = [0, -1, 0], nT = [-T[0], 0, -T[2]], nU = [-U[0], 0, -U[2]];
-    if (faces.includes('f')) this.quad(F(s0, t0, y0), F(s1, t0, y0), F(s1, t0, y1), F(s0, t0, y1), nT, mul(col, k[0]));
-    if (faces.includes('b')) this.quad(F(s0, t1, y0), F(s1, t1, y0), F(s1, t1, y1), F(s0, t1, y1), T, mul(col, k[1]));
-    if (faces.includes('l')) this.quad(F(s0, t0, y0), F(s0, t1, y0), F(s0, t1, y1), F(s0, t0, y1), nU, mul(col, k[2]));
-    if (faces.includes('r')) this.quad(F(s1, t0, y0), F(s1, t1, y0), F(s1, t1, y1), F(s1, t0, y1), U, mul(col, k[3]));
-    if (faces.includes('d')) this.quad(F(s0, t0, y0), F(s1, t0, y0), F(s1, t1, y0), F(s0, t1, y0), dn, mul(col, k[4]));
-    if (faces.includes('u')) this.quad(F(s0, t0, y1), F(s1, t0, y1), F(s1, t1, y1), F(s0, t1, y1), up, mul(col, k[5]));
+    this.lu = .12; if (faces.includes('f')) this.quad(F(s0, t0, y0), F(s1, t0, y0), F(s1, t0, y1), F(s0, t0, y1), nT, mul(col, k[0]));
+    this.lu = 1; if (faces.includes('b')) this.quad(F(s0, t1, y0), F(s1, t1, y0), F(s1, t1, y1), F(s0, t1, y1), T, mul(col, k[1]));
+    this.lu = .75; if (faces.includes('l')) this.quad(F(s0, t0, y0), F(s0, t1, y0), F(s0, t1, y1), F(s0, t0, y1), nU, mul(col, k[2]));
+    this.lu = .75; if (faces.includes('r')) this.quad(F(s1, t0, y0), F(s1, t1, y0), F(s1, t1, y1), F(s1, t0, y1), U, mul(col, k[3]));
+    this.lu = 1; if (faces.includes('d')) this.quad(F(s0, t0, y0), F(s1, t0, y0), F(s1, t1, y0), F(s0, t1, y0), dn, mul(col, k[4]));
+    this.lu = .3; if (faces.includes('u')) this.quad(F(s0, t0, y1), F(s1, t0, y1), F(s1, t1, y1), F(s0, t1, y1), up, mul(col, k[5])); this.lu = 1;
   }
 
   vaVicino(va, r, x, z) {   // distanza dal varco più vicino
@@ -213,7 +214,7 @@ export class PorticoBuilder {
         let ps = s0, py = ySpr;
         for (let i = 1; i <= m; i++) {
           const a = i / m, s = s0 + ow * a, xx = (2 * a - 1) * hw, y = ySpr + Math.max(0, Math.sqrt(Math.max(0, Rc * Rc - xx * xx)) - (Rc - rise));
-          this.quad(F(ps, 0, py), F(s, 0, y), F(s, 0, yTop), F(ps, 0, yTop), nOut, con);
+          this.lu = .12; this.quad(F(ps, 0, py), F(s, 0, y), F(s, 0, yTop), F(ps, 0, yTop), nOut, con); this.lu = 1;
           this.quad(F(ps, pd, py), F(s, pd, y), F(s, pd, yTop), F(ps, pd, yTop), nIn, mul(con, .84));
           const ds = s - ps, dy = y - py, ln = Math.hypot(ds, dy) || 1, nn = [ux * dy / ln, -ds / ln, uz * dy / ln];
           this.quad(F(ps, 0, py), F(s, 0, y), F(s, pd, y), F(ps, pd, py), nn, und(con, .78, Math.min(1, -nn[1] * 1.2)));
@@ -271,7 +272,7 @@ export class PorticoBuilder {
       const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r3[0] - p[0], vy = r3[1] - p[1], vz = r3[2] - p[2];
       const flip = (uz * vx - ux * vz) > 0;
       const A = [p, q, r3], I = flip ? [0, 2, 1] : [0, 1, 2];
-      for (const i of I) { this.P.push(A[i][0], A[i][1], A[i][2]); this.N.push(n[i][0], n[i][1], n[i][2]); this.C.push(cc[i][0], cc[i][1], cc[i][2]); }
+      for (const i of I) { this.P.push(A[i][0], A[i][1], A[i][2]); this.N.push(n[i][0], n[i][1], n[i][2]); this.L.push(this.lu * this.forte); this.C.push(cc[i][0], cc[i][1], cc[i][2]); }
     };
     for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
       const u0 = i / m, u1 = (i + 1) / m, v0 = j / m, v1 = (j + 1) / m;
@@ -297,7 +298,7 @@ export class PorticoBuilder {
   // lanterna appesa in chiave di volta
   lamp(F, U, T, s, t, y) {
     this.box(F, U, T, s - .015, s + .015, t - .015, t + .015, y - .75, y, DARK, 'fblr', false);
-    this.box(F, U, T, s - .13, s + .13, t - .13, t + .13, y - 1.12, y - .75, lin('#f3e6b4'), 'fblrd', false);
+    this.forte = 6; this.box(F, U, T, s - .13, s + .13, t - .13, t + .13, y - 1.12, y - .75, lin('#f3e6b4'), 'fblrd', false); this.forte = 1;
     this.box(F, U, T, s - .16, s + .16, t - .16, t + .16, y - .77, y - .72, DARK, 'fblrud', false);
   }
 
@@ -327,7 +328,8 @@ export class PorticoBuilder {
   }
 
   // ------------------------------------------------------------ torre: scarpa, beccatelli, camminamento, merli
-  addTower(b) {
+  addTower(b) { this.forte = 0; try { this.torre(b); } finally { this.forte = 1; } }
+  torre(b) {
     const r = b.r, n = r.length / 2, ground = this.ground, T = b.y1, col = lin(b.c), dark = mul(col, .72), lite = mul(col, 1.12);
     const pts = []; for (let q = 0; q < n; q++) pts.push([r[q * 2], r[q * 2 + 1]]);
     let area = 0, cx = 0, cz = 0; for (let q = 0; q < n; q++) { const a = pts[q], c = pts[(q + 1) % n]; area += a[0] * c[1] - c[0] * a[1]; cx += a[0]; cz += a[1]; }
@@ -389,7 +391,7 @@ export class PorticoBuilder {
   *finish(group, M) {
     porticoMaterials(M);
     if (this.P.length) {
-      const g = yield* solidaA({ position: [this.P, 3], normal: [this.N, 3], color: [this.C, 3] });
+      const g = yield* solidaA({ position: [this.P, 3], normal: [this.N, 3], color: [this.C, 3], luce: [this.L, 1] });
       const m = new THREE.Mesh(g, M.porWall); m.castShadow = true; m.receiveShadow = true; m.name = 'portici'; group.add(m);
     }
     for (const [pat, o] of this.F) {

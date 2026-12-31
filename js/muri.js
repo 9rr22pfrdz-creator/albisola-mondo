@@ -14,7 +14,7 @@
 //   j: [sbalzo dei piani alti sul terreno, di quanto si allunga o si accorcia ai due capi per incontrare il lato vicino, 1 se lì si vede il fianco (due volte), piano da cui comincia] } } }
 // misure in centimetri, tinte come interi, -1 = nessuna
 import * as THREE from 'three';
-import { GLSL as FGLSL, U as FU } from './facciate.js?v=gt90';
+import { GLSL as FGLSL, TINTA, U as FU } from './facciate.js?v=gt90';
 import { planMuri } from './signs.js?v=gt90';
 
 const LETTERE = '.fFpPvVbslgcaAod', CV = 9, AP = [   // per lettera: davanzale e architrave (metri dal pavimento, per un piano di 3,05), profondità del vano, prima casella dell'atlante
@@ -31,7 +31,7 @@ const caso = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 214
 const PARS = `
   uniform sampler2D tMu, tMm, tAtlas, tTint, tNoise; uniform float uWin, uShop;
   varying vec4 vA, vB, vC, vD; varying vec3 vCw, vCg, vCs, vCn;
-  float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }${FGLSL}
+  float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }${FGLSL}${TINTA}
   const vec4 MAP[16] = vec4[16](${AP.map((a) => `vec4(${a.map(f1).join(',')})`).join(',')});
   const float MVA[12] = float[12](${VANO.map(f1).join(',')});
   float mCod(float j) { if (j < -0.5 || j > 8.5) return 0.0; int k = int(j / 3.0 + 0.01); float v = floor(vC[k] + 0.5), e = j - 3.0 * float(k); return mod(floor(v / (e < 0.5 ? 1.0 : e < 1.5 ? 32.0 : 1024.0) + 0.0001), 32.0); }
@@ -116,14 +116,14 @@ const CORPO = `
           else if (casella > 31.5) {   // vetrine dell'atlante di sempre (js/signs.js sceglie la casella)
             float n = casella - 32.0, r = floor(n / 8.0); vec2 cu = vec2(0.035 + 0.93 * clamp(u.x, 0.0, 1.0), 0.005 + 0.755 * clamp(u.y, 0.0, 1.0)), uv = vec2((n - r * 8.0 + cu.x) / 8.0, 1.0 - (r + 1.0 - cu.y) / 16.0), ex = gx * vec2(0.116, 0.0472), ey = gy * vec2(0.116, 0.0472);
             vec4 t = textureGrad(tAtlas, uv, ex, ey); float tm = textureGrad(tTint, uv, ex, ey).r; m = vec3(tm, t.a * (1.0 - tm) * (1.0 - smoothstep(0.08, 0.22, dot(t.rgb, vec3(0.3, 0.5, 0.2)))) * smoothstep(0.002, 0.012, t.b - t.r), 0.0);
-            el = mix(vCs * 0.55, mix(t.rgb, vCs * (0.35 + 1.1 * t.r), tm), t.a); float acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop), sat = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b)); nGlow = (vec3(1.0, 0.86, 0.62) * m.g * 0.30 + t.rgb * t.a * (1.0 - tm) * smoothstep(0.19, 0.32, sat) * 0.5) * acc * fondo;
+            el = mix(vCs * 0.55, mix(t.rgb, vCs * (0.35 + 1.1 * t.r), tm), t.a); float acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop), sat = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b)); nGlow = (vec3(1.0, 0.86, 0.62) * m.g * 0.55 + t.rgb * t.a * (1.0 - tm) * smoothstep(0.19, 0.32, sat) * 0.8) * acc * fondo;
           } else if (tipo > 10.5) { el = muro * 0.09; bordo = -1.0; }   // passaggio: un andito buio
           else {
             if (cod == 8.0) u.y = q.y / fh; if (tipo == 8.0) casella = floor(st * 3.999);
             el = mCasella(casella, u, gx, gy, m); el = mix(el, tin * (0.03 + 1.6 * el.g), m.r); if (vC.x > 15.5 && !alto) el = mix(el, vCs * dot(el, vec3(0.3, 0.6, 0.1)) * (casella < 12.5 ? 9.0 : casella < 13.5 ? 14.0 : casella < 14.5 ? 3.0 : 17.0), 1.0 - m.g);
-            float acc, forza = 0.5; vec3 wc = mix(vec3(1.0, 0.72, 0.4), vec3(0.72, 0.84, 1.0), step(0.88, h21(vec2(hb * 3.1, hb))));
+            float acc, forza = 0.5; vec3 wc = tintaCasa(h21(vec2(hb * 3.1, hb)));
             if (alto) { acc = step(cod == 8.0 ? h21(vec2(vA.z + seme, 3.0)) * 0.8 : h21(vec2(hb * 5.7, fl + seme * 0.1)), uWin); if (cod == 8.0) wc = vec3(1.0, 0.86, 0.6); }
-            else if (tipo == 4.0 || tipo == 10.0) { acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop); wc = vec3(1.0, 0.86, 0.62); forza = 0.45; } else if (tipo == 2.0) { acc = step(0.001, uWin); wc = vec3(1.0, 0.84, 0.58); forza = 0.4; } else acc = step(st, uWin) * step(7.5, tipo);
+            else if (tipo == 4.0 || tipo == 10.0) { acc = step(h21(vec2(vA.z * 0.23 + seme, 1.7)), uShop); wc = vec3(1.0, 0.86, 0.62); forza = 0.7; } else if (tipo == 2.0) { acc = step(0.001, uWin); wc = vec3(1.0, 0.84, 0.58); forza = 0.4; } else acc = step(st, uWin) * step(7.5, tipo);
             nGlow = wc * m.g * acc * forza * (0.3 + 2.2 * dot(el, vec3(0.3, 0.6, 0.1))) * fondo;
           }
           if (cod == 8.0) el = mix(el, vec3(0.27, 0.32, 0.31), m.g * 0.55);   // le vetrate delle scale di giorno sono chiare
@@ -179,7 +179,7 @@ export function materialeMuri(muri, maschera, atlas, atlasTint, noise, DN) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + PARS).replace('#include <color_fragment>', CORPO)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
-  m.customProgramCacheKey = () => 'muri3'; return m;
+  m.customProgramCacheKey = () => 'muri4'; return m;
 }
 export const ATTRIBUTI = ' mA:s4 mB:s4 mC:h4 mD:h4 cwall:u3n cgf:u3n csh:u3n csign:u3n';   // per i campioni (js/provini.js)
 

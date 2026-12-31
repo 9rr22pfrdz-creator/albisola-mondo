@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ARIA, TONO, STATO, ARIA_VELO } from './aria.js?v=gt90';   // (gt91) per primo: cambia i pezzi di shader di three.js
 import { luceCitta, tintaDi, LUCE } from './luce.js?v=gt90';
-import { fariUpdate } from './fari.js?v=gt90';
+import { fariUpdate, MONUMENTI } from './fari.js?v=gt90';
 
 const C = (h) => new THREE.Color(h);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -55,12 +55,12 @@ export function dnUpdate(dt) {
   DN.hemiI = 1.15 * wd + 0.85 * ws + 0.85 * NOTTE * wn;
   const sunUp = ss(-0.03, 0.1, e), moonUp = ss(-0.06, -0.2, e);
   if (e > -0.045) { DN.dir.copy(DN.sunDir); if (DN.dir.y < 0.07) { DN.dir.y = 0.07; DN.dir.normalize(); } DN.lightI = (2.75 * wd + 2.2 * ws) * sunUp; mix3(DN.light, PAL.sun, wd, 1 - wd, 0); }
-  else { DN.dir.copy(DN.moonDir); DN.lightI = 0.5 * NOTTE * moonUp; DN.light.copy(PAL.sun[2]); }
+  else { DN.dir.copy(DN.moonDir); DN.lightI = 0.25 * NOTTE * moonUp; DN.light.copy(PAL.sun[2]); }
   DN.sunGlow = ss(-0.12, 0.02, e); DN.moonGlow = moonUp; DN.stars = ss(-0.05, -0.25, e);
   DN.level = wd + 0.55 * ws + 0.15 * wn; ariaOra(e, wd, ws, wn);          // quanta luce c'è in giro rispetto al giorno pieno
   // finestre accese: tante la sera, poche a notte fonda, qualcuna prima dell'alba; vetrine fino a tardi; insegne tutta la notte
   const L = DN.lamps, late = h >= SET - 1 ? Math.max(0, h - 22.5) : h + 1.5;   // ore dopo le 22:30 (0 = sera)
-  DN.u.uWin.value = L * (h < 12 && h > 5 ? 0.22 : Math.max(0.05, 0.36 - late * 0.12));
+  DN.u.uWin.value = L * (h < 12 && h > 5 ? 0.22 : Math.max(0.04, 0.22 - late * 0.07));
   DN.u.uShop.value = L * (h < 12 ? 0.3 : Math.max(0.3, 1 - late * 0.3));
   DN.u.uGlow.value = L; DN.u.uLampK.value = L; DN.u.uLevel.value = DN.level;
 }
@@ -91,6 +91,19 @@ export function glow(mat, k, kind = 'glow') {
   };
   mat.customProgramCacheKey = () => key + '|glow' + kind + k.toFixed(3);
   return mat;
+}
+
+// (gt91) portici di sera: luce calda da sotto le volte. Muri e pilastri: quanta ne prende ogni faccia sta nell'attributo luce (js/portici.js); pavimenti (T: metri
+// per ripetizione della trama): più chiari sotto ogni lanterna, più scuri verso la strada
+export function glowPortico(mat, k, T = 0) {
+  const passo = { value: T };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uLevel = DN.u.uLevel; sh.uniforms.uLampK = DN.u.uLampK; sh.uniforms.uPasso = passo;
+    if (!T) sh.vertexShader = 'attribute float luce; varying float vLu;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvLu = luce;');
+    sh.fragmentShader = 'uniform float uLevel, uLampK' + (T ? ', uPasso' : '; varying float vLu') + ';\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.74, 0.42 ) * ( ${k.toFixed(3)} * ( 1.0 - uLevel ) * uLampK * ${T ? 'mix( 0.3, 1.0, smoothstep( 0.0, 1.6, vMapUv.y * uPasso ) ) * ( 0.78 + 0.22 * cos( vMapUv.x * uPasso * 0.95 ) )' : 'vLu'} );`);
+  };
+  mat.customProgramCacheKey = () => (T ? 'pavimento' : 'portico') + k.toFixed(3); return mat;
 }
 
 // macchia di luce morbida (lampioni, fari): bianca al centro, nera al bordo, da usare con fusione additiva
@@ -175,15 +188,32 @@ const SOLE = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); SOLE.compareFu
   cambia('shadowmap_pars_fragment', 'vec2 cubeToUV(', `#if NUM_DIR_LIGHT_SHADOWS > 0
 	uniform highp sampler2DShadow uSole[ 1 ];
 	float ombraSole( vec2 lato, float forza, float scarto, float raggio, vec4 q ) {
+		if ( forza <= 0.0 ) return 1.0;   // luna: niente letture
 		vec3 c = q.xyz / q.w; c.z += scarto; vec2 orlo = min( c.xy, 1.0 - c.xy ); float o = min( orlo.x, orlo.y );
 		if ( o < 0.0 || c.z > 1.0 ) return 1.0;
-		vec2 k = c.xy * lato + 0.5, f = fract( k ), w0 = 2.0 - f, w1 = 1.0 + f, b0 = ( floor( k ) - 1.5 + 1.0 / w0 ) / lato, b1 = ( floor( k ) + 0.5 + f / w1 ) / lato;
-		float luce = ( texture( uSole[ 0 ], vec3( b0, c.z ) ) * w0.x * w0.y + texture( uSole[ 0 ], vec3( b1.x, b0.y, c.z ) ) * w1.x * w0.y
-			+ texture( uSole[ 0 ], vec3( b0.x, b1.y, c.z ) ) * w0.x * w1.y + texture( uSole[ 0 ], vec3( b1, c.z ) ) * w1.x * w1.y ) / 9.0;
+		vec2 k = c.xy * lato + 0.5, f = fract( k ), b = floor( k ) - 0.5; float luce;
+		if ( raggio > 1.5 ) {   // (gt91) alta sui computer: tenda 5x5 in nove letture, bordo di circa 28 cm
+			vec2 w0 = 4.0 - 3.0 * f, w2 = 1.0 + 3.0 * f, p0 = ( b - 2.0 + ( 3.0 - 2.0 * f ) / w0 ) / lato, p1 = ( b + ( 3.0 + f ) / 7.0 ) / lato, p2 = ( b + 2.0 + f / w2 ) / lato;
+			luce = ( w0.y * ( w0.x * texture( uSole[ 0 ], vec3( p0, c.z ) ) + 7.0 * texture( uSole[ 0 ], vec3( p1.x, p0.y, c.z ) ) + w2.x * texture( uSole[ 0 ], vec3( p2.x, p0.y, c.z ) ) )
+				+ 7.0 * ( w0.x * texture( uSole[ 0 ], vec3( p0.x, p1.y, c.z ) ) + 7.0 * texture( uSole[ 0 ], vec3( p1, c.z ) ) + w2.x * texture( uSole[ 0 ], vec3( p2.x, p1.y, c.z ) ) )
+				+ w2.y * ( w0.x * texture( uSole[ 0 ], vec3( p0.x, p2.y, c.z ) ) + 7.0 * texture( uSole[ 0 ], vec3( p1.x, p2.y, c.z ) ) + w2.x * texture( uSole[ 0 ], vec3( p2, c.z ) ) ) ) / 144.0;
+		} else {
+			vec2 w0 = 2.0 - f, w1 = 1.0 + f, b0 = ( b - 1.0 + 1.0 / w0 ) / lato, b1 = ( b + 1.0 + f / w1 ) / lato;
+			luce = ( texture( uSole[ 0 ], vec3( b0, c.z ) ) * w0.x * w0.y + texture( uSole[ 0 ], vec3( b1.x, b0.y, c.z ) ) * w1.x * w0.y
+				+ texture( uSole[ 0 ], vec3( b0.x, b1.y, c.z ) ) * w0.x * w1.y + texture( uSole[ 0 ], vec3( b1, c.z ) ) * w1.x * w1.y ) / 9.0;
+		}
 		return mix( 1.0, luce, forza * smoothstep( 0.0, 0.14, o ) );
 	}
 	#endif
 	vec2 cubeToUV(`);
+  // (gt91) lo scarto lungo la normale va sempre verso la luce (sui muri a due facce la normale scritta può guardare dentro) e sui muri è più largo che a terra
+  C.shadowmap_pars_vertex = `
+float versoLuce( mat4 m, vec3 n ) {
+	vec3 l = - normalize( vec3( m[ 0 ].z, m[ 1 ].z, m[ 2 ].z ) );
+	return clamp( 8.0 * dot( n, l ), - 1.0, 1.0 ) * ( 2.5 - 1.5 * abs( n.y ) );
+}
+` + C.shadowmap_pars_vertex;
+  cambia('shadowmap_vertex', 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias', 'shadowWorldNormal * ( directionalLightShadows[ i ].shadowNormalBias * versoLuce( directionalShadowMatrix[ i ], shadowWorldNormal ) )');
 }
 // la tela dell'ombra, n quadretti per lato (si può richiamare per cambiarla). Il colore non lo legge nessuno: un canale solo, un quarto dei dati da scrivere
 export function telaOmbra(sun, n) {
@@ -234,7 +264,7 @@ if ( uLampP[ 0 ].w > 0.0 ) {
 const RSEL = 95, SCELTE = [];
 // lampioni: null nelle stanze e negli specchi (la trama della città si spegne); in città l'elenco di quelli da specchiare sulle auto
 export function lampUpdate(camera, list, lampioni = null) {
-  if (!lampioni) fariUpdate(null);
+  if (!lampioni) { fariUpdate(null); MONUMENTI.F[0] = 0; }
   luceCitta(lampioni ? DN.lamps : 0, lampioni ? DN.u.uShop.value / Math.max(DN.lamps, 1e-3) : 0); riflessi(camera, lampioni || list);
   const n = LAMPS.n; if (!n) return;
   const P = LAMPS.P, Q = LAMPS.Q, on = DN.lamps; let w = 0;

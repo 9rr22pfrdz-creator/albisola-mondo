@@ -50,7 +50,7 @@ import { Explosives } from './explosives.js?v=gt90';
 import { loadSignFonts } from './signs.js?v=gt90';
 import { Campi } from './campo.js?v=gt90';   // (gt59 campo)
 import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra, tonoStanza } from './daynight.js?v=gt90';
-import { fariSetup, fariFine, fariUpdate, FASCI } from './fari.js?v=gt90';
+import { fariSetup, fariFine, fariUpdate, FASCI, MONUMENTI, monumentiPasso } from './fari.js?v=gt90';
 import { LUCE, luceSetup, lucePasso, luceRifai } from './luce.js?v=gt90';   // luce dei lampioni (gt91)
 import { ARIA, ARIA_GLSL, ariaNebbia, ariaTono } from './aria.js?v=gt90';   // cielo, nebbia e tono (gt91)
 import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt90';
@@ -109,11 +109,12 @@ const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 
 if (Q.get('q')) OPT.q = Q.get('q');
 if (OPT.guidaV !== 63) { if (OPT.drive === 'gt51') OPT.drive = 'gt63'; OPT.guidaV = 63; }   // (gt63) gt51 era la guida predefinita, non una scelta: chi l'ha salvata passa alla nuova una volta sola; chi ha la classica la tiene
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
-fariSetup({ low: 1, mid: 4, high: 7 }[OPT.q] || 4);   // fasci dei fari (js/fari.js): il mio e quelli delle auto più vicine
+fariSetup({ low: 1, mid: 4, high: 7 }[OPT.q] || 4, { low: 2, mid: 3, high: 5 }[OPT.q] || 3);   // fasci dei fari (js/fari.js): il mio e quelli delle auto più vicine
 luceSetup(OPT.q === 'high');   // la luce di tutti i lampioni, precalcolata (js/luce.js); prima di lampSetup. Tinta e vetrine solo in alta: sui telefoni è una lettura in meno
 lampSetup({ low: 6, mid: 16, high: 24 }[OPT.q] || 16);   // lampioni e fari vicini fanno luce davvero (js/daynight.js)
 fariFine();
-const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 2048, near: 520, far: 4000 } }[OPT.q] || {};
+fetch('data/monumenti.json').then((r) => r.json()).then((L) => { MONUMENTI.L = L; }).catch(() => {});
+const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 1536, near: 520, far: 4000 } }[OPT.q] || {};
 
 // ---------------- dati
 const PERSONA_READY = loadPersona('?v=' + V);   // corpo, mosse e trame del protagonista: si scaricano intanto
@@ -177,7 +178,7 @@ const SUN_DIR = new THREE.Vector3(-0.55, 0.62, 0.56).normalize();
 sun.castShadow = renderer.shadowMap.enabled;
 if (sun.castShadow) {
   const S = 70;
-  Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06;   // (gt60) prima l'ombra partiva a 30 cm dalle ruote: l'auto sembrava sospesa
+  Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06; sun.shadow.radius = OPT.q === 'high' && !isTouch ? 2 : 1;   // (gt60) prima l'ombra partiva a 30 cm dalle ruote: l'auto sembrava sospesa
   telaOmbra(sun, QUAL.shadow);
 }
 scene.add(sun, sun.target);
@@ -2939,6 +2940,12 @@ const TVIEW = { x: 0, z: 0, dx: 0, dz: 1 }, TX = { horn: false, siren: false, L:
 // giorno e notte: l'ora avanza, e sole (o luna), cielo, nebbia, mare e fari la seguono
 let clockShown = '';
 const ENVM = []; for (const m of LOOK_MATS) ENVM.push([m, 1]); HEROCAR.group.traverse((o) => { const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); });
+const _ax = new THREE.Vector3(), _ay = new THREE.Vector3(), _an = new THREE.Vector3(1e9, 0, 0), _ad = new THREE.Vector3();
+function agganciaSole(px, py, pz) {   // (gt91) il centro dell'ombra si sposta solo di quadretti interi: i bordi non tremano camminando
+  const D = SUN_DIR, h = Math.hypot(D.x, D.z) || 1, t = 140 / sun.shadow.mapSize.x; _ax.set(D.z / h, 0, -D.x / h); _ay.crossVectors(D, _ax);
+  if (Math.abs(_an.x - px) > 2000) _an.set(px, py, pz); _ad.set(px, py, pz).sub(_an); const a = _ad.dot(_ax), b = _ad.dot(_ay), c = _ad.dot(D);
+  _an.addScaledVector(_ax, Math.round(a / t) * t).addScaledVector(_ay, Math.round(b / t) * t).addScaledVector(D, c); sun.target.position.copy(_an); sun.position.copy(_an).addScaledVector(D, 200);
+}
 function dayNight(dt, fx, fz) {
   DN.mode = FOTO.on || SVI.tempo ? 'auto' : OPT.time || 'auto'; dnUpdate(dt); if (INT.shown) tonoStanza(); dnMaterials();
   SUN_DIR.copy(DN.dir); sun.color.copy(DN.light); sun.intensity = DN.lightI;
@@ -2946,6 +2953,7 @@ function dayNight(dt, fx, fz) {
   const su = sky.material.uniforms; su.sunGlow.value = DN.sunGlow; su.moonGlow.value = DN.moonGlow; su.stars.value = DN.stars;
   MARE.light(SUN_DIR);
   const env = 0.12 + 0.88 * DN.level; setCarLevel(env); for (const q of ENVM) q[0].envMapIntensity = q[1] * env;
+  sun.shadow.intensity = DN.sunDir.y > -0.045 ? 1 : 0;   // la luna non fa ombre (gt91): quattro letture in meno per punto, e la notte è dei lampioni
   const ck = dnClock(); if (ck !== clockShown) { clockShown = ck; $('#clock').textContent = ck; }
 }
 // fari del veicolo che si guida (gt66): da soli col buio (anabbaglianti), o scelti a mano (tasto L, controller, tocco sugli strumenti, Opzioni) finché non si cambia veicolo
@@ -3001,7 +3009,7 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
     CAMPI.lampade(cx, cz, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d * 0.8));   // (gt59 campo)
     RESCUE.lights(add, ST.t, cp);
   }
-  if (cam === camera) fasci(cx, cz); else fariUpdate(FA);
+  if (cam === camera) fasci(cx, cz); else fariUpdate(FA); monumentiPasso(cp.x, cp.z, DN.lamps);
   LS.sort((a, b) => a.k - b.k);
   // sulle auto si specchiano le sei luci più vicine, lampioni compresi
   LR.length = 0; for (const o of LS) LR.push(o); let m = 0;
@@ -3294,7 +3302,7 @@ function frame(now) {
   // sole e ombre seguono il giocatore
   const py = SVI.cam ? SVI.cam.suolo : ST.mode === 'car' ? car.y : hero.y;
   dayNight(ST.paused ? 0 : dt, fx, fz);
-  sun.position.set(px + SUN_DIR.x * 200, py + SUN_DIR.y * 200, pz + SUN_DIR.z * 200); sun.target.position.set(px, py, pz);
+  agganciaSole(px, py, pz);
   sky.position.copy(camera.position); if (!INT.shown) world.fac.passo(camera.position.x, camera.position.y, camera.position.z);   // (gt62) balconi veri vicino alla camera; dentro casa restano quelli davanti alla finestra (windowView)
   MARE.update(SEA.t, camera.position);   // stesso orologio delle barche
   // HUD

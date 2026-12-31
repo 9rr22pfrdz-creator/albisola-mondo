@@ -92,7 +92,7 @@ ${tinta ? 'uniform mediump sampler2D uLuceC[ 1 ];\nuniform float uLuceV[ 1 ];' :
 `;
   C.lights_fragment_end += `
 vec3 luP = vec3( 0.0 ); mat3 luV = mat3( viewMatrix );
-if ( uLuceM.w > 0.0 || uLampP[ 0 ].w > 0.0 || uFaroP[ 0 ].w > 0.0 ) luP = geometryPosition * luV + cameraPosition;   // il punto nel mondo: serve anche alle luci vive (js/daynight.js)
+if ( uLuceM.w > 0.0 || uLampP[ 0 ].w > 0.0 || uFaroP[ 0 ].w > 0.0 || uMonF[ 0 ] > 0.0 ) luP = geometryPosition * luV + cameraPosition;   // il punto nel mondo: serve anche alle luci vive (js/daynight.js)
 if ( uLuceM.w > 0.0 ) {
 	float luD = dot( geometryPosition, geometryPosition ); vec2 luG = max( vec2( 1.0 ), fwidth( luP.xz ) * ${(1 / P).toFixed(3)} );   // quanti punti della trama copre un punto dello schermo (qui il ramo è uguale per tutti: la derivata vale)
 	if ( luD < ${(FINE * FINE).toFixed(1)} ) {

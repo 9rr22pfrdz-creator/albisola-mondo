@@ -29,7 +29,7 @@ import { buildCaselli } from './caselli.js?v=gt90';
 import { matMuri, TR as TRAMA } from './trame.js?v=gt90';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt90';
 import { Muri, materialeMuri, quoteMuri, leggiMuro, fraLesene, ATTRIBUTI } from './muri.js?v=gt90';
-import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt90';
+import { Facciate, TINTA, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt90';
 import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt90';
 import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt90';
 
@@ -225,7 +225,7 @@ export function makeMaterials(T, atlas, atlasTint, atlasMuri, atlasMuriM) {
   // facciate: atlante + colori per palazzo; uv = (campate, piani)
   M.facade = new THREE.MeshLambertMaterial({});
   M.facade.onBeforeCompile = (sh) => {
-    sh.uniforms.tAtlas = { value: atlas }; sh.uniforms.tTint = { value: atlasTint }; sh.uniforms.tNoise = { value: T.wallNoise }; sh.uniforms.uWin = DN.u.uWin; sh.uniforms.uShop = DN.u.uShop; sh.uniforms.uBalR = FU_.uBalR;
+    sh.uniforms.tAtlas = { value: atlas }; sh.uniforms.tTint = { value: atlasTint }; sh.uniforms.tNoise = { value: T.wallNoise }; sh.uniforms.uWin = DN.u.uWin; sh.uniforms.uShop = DN.u.uShop; sh.uniforms.uLevel = DN.u.uLevel; sh.uniforms.uLampK = DN.u.uLampK; sh.uniforms.uBalR = FU_.uBalR;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec2 fuv; attribute vec4 finfo; attribute vec3 cwall; attribute vec3 cgf; attribute vec3 csh; attribute vec3 csign;
       varying vec2 vF; varying vec4 vI; varying vec3 vCw; varying vec3 vCg; varying vec3 vCs; varying vec3 vCn;`)
@@ -234,13 +234,14 @@ export function makeMaterials(T, atlas, atlasTint, atlasMuri, atlasMuriM) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D tAtlas, tTint, tNoise; uniform float uWin, uShop;
       varying vec2 vF; varying vec4 vI; varying vec3 vCw; varying vec3 vCg; varying vec3 vCs; varying vec3 vCn;
-      float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }${FGLSL}`)
+      float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }${FGLSL}${TINTA}
+      uniform float uLevel, uLampK;`)
       .replace('#include <color_fragment>', `
       vec3 nGlow = vec3(0.0);
       vec2 q = vF; float fl = floor(q.y); float bay = floor(q.x);
       float upper = floor(vI.x + 0.5); float ground = floor(vI.y + 0.02); float gcol = floor(fract(vI.y + 0.02) * 20.0); float vTop = vI.z;
       // (gt62) seme del palazzo (stile), campate del lato, lato: js/facciate.js; lo zero-nove di ground in su è il rivestimento a lastre
-      float sw = floor(vI.w + 0.5), ql = floor(sw / 8192.0), nb = floor((sw - ql * 8192.0) / 256.0), sd = sw - ql * 8192.0 - nb * 256.0, seed = (sd + ql * 13.0) * 0.173;
+      float sw = floor(vI.w + 0.5), sotto = step(32767.5, sw); sw -= sotto * 32768.0; float ql = floor(sw / 8192.0), nb = floor((sw - ql * 8192.0) / 256.0), sd = sw - ql * 8192.0 - nb * 256.0, seed = (sd + ql * 13.0) * 0.173;
       float gm = floor(ground / 10.0 + 0.001); ground -= gm * 10.0; float bal = 0.0, ring = 0.0; int tinte = 0; bool bsx = false, bdx = false;
       vec3 wall = (q.y < 1.0) ? vCg : vCw;
       float nz = texture2D(tNoise, vec2(q.x * 0.37, q.y * 0.53)).r;
@@ -290,19 +291,19 @@ export function makeMaterials(T, atlas, atlasTint, atlasMuri, atlasMuriM) {
           if (row > 8.5) {   // (gt62) solo i negozi: finestre e portoni delle case al piano terra fanno come ai piani, garage spenti; cornici, soglie e zoccoli chiari non brillano più
             float open = step(h21(vec2(bay * 2.3 + seed * 5.0, seed + 1.7)), uShop) * step(0.5, abs(row - 10.0));
             float sat = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
-            nGlow = (vec3(1.0, 0.86, 0.62) * glass * 0.55 + t.rgb * t.a * (1.0 - tm) * smoothstep(0.19, 0.32, sat) * 0.5) * open;
+            nGlow = (vec3(1.0, 0.82, 0.55) * glass * 0.95 + t.rgb * t.a * (1.0 - tm) * smoothstep(0.19, 0.32, sat) * 0.8) * open;
           } else {
             float lit = step(h21(vec2(bay * 3.7 + seed * 11.0, fl * 5.3 + seed * 2.0)), uWin);
-            vec3 wc = mix(vec3(1.0, 0.72, 0.4), vec3(0.72, 0.84, 1.0), step(0.88, h21(vec2(bay + 9.1 + seed, fl * 1.9))));
-            nGlow = wc * glass * lit * (0.55 + 0.5 * h21(vec2(fl + seed, bay * 0.7)));
+            nGlow = tintaCasa(h21(vec2(bay * 1.9 + seed, fl * 2.7 + seed * 3.0))) * glass * lit * (0.3 + 0.85 * h21(vec2(fl + seed, bay * 0.7))) * mix(0.7, 1.2, fract(q.y));
           }
         }
       }
       ${GLSL_BALCONE}
-      diffuseColor.rgb = col;`)
+      diffuseColor.rgb = col;
+      nGlow += col * vec3(1.0, 0.74, 0.42) * (sotto * 0.55 * uLampK * (1.0 - uLevel));   // (gt91) muro di fondo di un portico`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
-  M.facade.customProgramCacheKey = () => 'facade7';
+  M.facade.customProgramCacheKey = () => 'facade8';
   M.muri = materialeMuri(atlasMuri, atlasMuriM, atlas, atlasTint, T.wallNoise, DN);
   // tende, cassonetti e staffe delle insegne: tinta per vertice
   M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -1309,7 +1310,7 @@ export class World {
             if (swap) { [A, B] = [B, A]; [u0, u1] = [u1, u0]; }
             const quad = [[A, ya, u0, va], [B, ya, u1, va], [B, yt, u1, vt], [A, ya, u0, va], [B, yt, u1, vt], [A, yt, u0, vt]];
             for (const [[x, z], y, u, v] of quad) {
-              P.push(x, y, z); N.push(ox, 0, oz); FU.push(u, v); FI.push(ufam, gcode + gmat, vTop, seme(seed, nb, q));
+              P.push(x, y, z); N.push(ox, 0, oz); FU.push(u, v); FI.push(ufam, gcode + gmat, vTop, seme(seed, nb, q) + (e[5] ? 32768 : 0));
               CW.push(...cw); CG.push(...cg); CS.push(...cs); CN.push(...csign);
             }
           };
@@ -1675,7 +1676,7 @@ export class World {
   // piscine): si provano sulla schermata d'inizio (js/provini.js) e la scheda grafica non le scopre a 130 all'ora
   campioni() {
     const M = this.M, G = new THREE.Group(), L = (o) => new THREE.MeshLambertMaterial(o), P = 'position:f3', N = P + ' normal:f3', B = P + ' normal:b3n', U = ' uv:f2', K = ' color:u3n', C = ' color:f3', T = M.deckAsph.map, D = THREE.DoubleSide; porticoMaterials(M);
-    for (const [m, a, o, i] of [[this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C, 'rc'], [M.porWall, B + K, 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
+    for (const [m, a, o, i] of [[this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C + ' luce:f1', 'rc'], [M.porWall, B + K + ' luce:f1', 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
       [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N], [matCartello(T), P + U + ' normal:f3', 'r'], [matCartello(T), P + U + ' normal:f3'],
       [matInsegna(T), B + U, 'r'], [M.facade, B + ' fuv:f2 finfo:f4 cwall:u3n cgf:u3n csh:u3n csign:u3n', 'rc'], [M.muri, B + ATTRIBUTI, 'rc'], [M.marciapiede, B + ' aM:f3', 'r'], [this.matLampada(), B, 'r'], [M.decal, B + K, 'r'], [M.vcolDS, N + C],
       [L({ vertexColors: true, side: D }), N + C, 'rc'], [L({ vertexColors: true, side: D }), N + C, 'rc', 2], [M.inst, N + C, 'rc', 1], [L({ vertexColors: true }), N + C, 'rc'], [new THREE.MeshBasicMaterial({ color: '#ffffff' }), N + C]]) G.add(campione(m, a, o, i));
