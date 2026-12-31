@@ -2973,24 +2973,25 @@ function fariGira() {   // il primo colpo fa sempre vedere qualcosa: di notte ab
   ST.fari = g[(i + 1) % 3]; audio.click(0.2, 1500); flash(FARI[ST.fari]);
 }
 // fasci dei fari (gt91, js/fari.js): il mio e quelli delle auto del traffico più vicine a dove si guarda
-const FA = [], FAO = [], MIOFARO = { abb: 0 }, FARO_K = 6.5; let faroG = 0, faroT = 0;
+const FA = [], FAO = [], MIOFARO = { abb: 0 }, FARO_K = 9.5; let faroG = 0, faroT = 0;
 function fasci(cx, cz) {
   FA.length = 0; let n = 0; const notte = DN.lamps, t = performance.now(), dt = Math.min(0.1, (t - faroT) / 1000), v = VEHICLES[NOW.veh]; faroT = t; faroG++;
-  const metti = (c, x, y, z, yaw, p, I, abb, L, k) => { const o = FAO[n] || (FAO[n] = { c: null }); n++; const sx = Math.sin(yaw), sz = Math.cos(yaw); o.x = x + sx * L * 0.42; o.z = z + sz * L * 0.42; o.y = y + 0.72; o.sx = sx; o.sz = sz; o.p = p; o.I = I; o.abb = abb; o.c = HEAD; o.L = c.muroF === undefined ? 200 : c.muroF; o.k = k; FA.push(o); };
-  // un muro davanti ferma il fascio: si misura una macchina sola ogni fotogramma
-  const muro = (c, x, y, z, yaw) => { const D = 175, k = camBlocked(x, z, x + Math.sin(yaw) * D, z + Math.cos(yaw) * D, y), m = k < 1 ? k * D + 3 : 200; c.muroV = m; };
-  const verso = (c) => { if (c.muroV === undefined) c.muroV = 200; if (c.muroF === undefined) c.muroF = c.muroV; c.muroF += (c.muroV - c.muroF) * Math.min(1, dt * (c.muroV < c.muroF ? 14 : 5)); };
+  const metti = (c, x, y, z, yaw, p, I, abb, L, k) => { const o = FAO[n] || (FAO[n] = { c: null }); n++; const sx = Math.sin(yaw), sz = Math.cos(yaw); o.x = x + sx * L * 0.42; o.z = z + sz * L * 0.42; o.y = y + 0.72; o.sx = sx; o.sz = sz; o.p = p; o.I = I; o.abb = abb; o.c = HEAD; o.M = c.muroF; o.k = k; FA.push(o); };
+  // i muri fermano il fascio: tre raggi, davanti e 20 gradi a sinistra e a destra (1 / distanza lungo l'asse). Un'auto appena arrivata si misura subito: se no
+  // per qualche fotogramma il suo fascio passava attraverso i palazzi (gt95)
+  const muro = (c, x, y, z, yaw) => { const m = c.muroV || (c.muroV = [0, 0, 0]), D = 175; for (let i = 0; i < 3; i++) { const t = i ? (i === 1 ? 0.357 : -0.357) : 0, dx = Math.sin(yaw) + Math.cos(yaw) * t, dz = Math.cos(yaw) - Math.sin(yaw) * t, k = camBlocked(x, z, x + dx * D, z + dz * D, y); m[i] = k < 1 ? 1 / Math.max(3, k * D) : 0; } if (!c.muroF) c.muroF = m.slice(); };
+  const verso = (c) => { for (let i = 0; i < 3; i++) c.muroF[i] += (c.muroV[i] - c.muroF[i]) * Math.min(1, dt * 7); };
   if (ST.mode === 'car' && !v.volo && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF) && !car.rib) {
     const on = luciMie(); MIOFARO.abb += ((ST.fari === 'abb' ? 1 : 0) - MIOFARO.abb) * Math.min(1, dt * 12);
-    if (on > 0.01) { if (faroG % 5 === 0) muro(MIOFARO, car.x, car.y, car.z, car.yaw); verso(MIOFARO); metti(MIOFARO, car.x, car.y, car.z, car.yaw, Math.sin(car.pitch || 0), FARO_K * FASCI.k * on * (0.25 + 0.75 * notte) * (v.bici ? 0.3 : v.two ? 0.8 : 1), MIOFARO.abb, v.L, -1); }
+    if (on > 0.01) { if (faroG % 4 === 0 || !MIOFARO.muroF) muro(MIOFARO, car.x, car.y, car.z, car.yaw); verso(MIOFARO); metti(MIOFARO, car.x, car.y, car.z, car.yaw, Math.sin(car.pitch || 0), FARO_K * FASCI.k * on * (0.25 + 0.75 * notte) * (v.bici ? 0.3 : v.two ? 0.8 : 1), MIOFARO.abb, v.L, -1); }
   }
   if (notte > 0.01 && FASCI.n > 1 && OPT.traffic !== 'off') {
     const m = traffic.cars; let g = 0;
     for (const c of m) {
       if (c.dead || c.fly || c.burn || c.wreck || c.rib) continue; const dx = c.x - cx, dz = c.z - cz, d = Math.hypot(dx, dz); if (d > 150) continue;
       // conta di più chi illumina la scena: il punto venti metri davanti al suo muso
-      const k = Math.hypot(dx + Math.sin(c.yaw) * 20, dz + Math.cos(c.yaw) * 20); if ((faroG + g++) % 24 === 0) { muro(c, c.x, c.y, c.z, c.yaw); c.abbV = abbagliante(c, m); }
-      verso(c); c.abb = (c.abb || 0) + ((c.abbV || 0) - (c.abb || 0)) * Math.min(1, dt * 6); metti(c, c.x, c.y, c.z, c.yaw, Math.sin(c.pitch || 0), FARO_K * FASCI.k * 0.9 * notte, c.abb, c.L, k);
+      const k = Math.hypot(dx + Math.sin(c.yaw) * 20, dz + Math.cos(c.yaw) * 20); if ((faroG + g++) % 12 === 0 || !c.muroF) { muro(c, c.x, c.y, c.z, c.yaw); c.abbV = abbagliante(c, m); }
+      verso(c); c.abb = (c.abb || 0) + ((c.abbV || 0) - (c.abb || 0)) * Math.min(1, dt * 6); metti(c, c.x, c.y, c.z, c.yaw, Math.sin(c.pitch || 0), FARO_K * FASCI.k * 0.75 * notte, c.abb, c.L, k);
     }
     const mio = FA.length && FA[0].k < 0 ? 1 : 0; FA.sort((a, b) => a.k - b.k); const P = FASCI.n, cut = FA.length > P ? Math.min(120, FA[P].k) : 120;
     for (let i = mio; i < FA.length; i++) { const o = FA[i], f = clamp((cut - o.k) / (0.3 * cut), 0, 1); o.I *= f; }
