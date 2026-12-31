@@ -46,14 +46,20 @@ export const MOTO_ = [
   ['pesa', 'Più pesante andando forte', 0, 0.9, 0.01, '', 2, 'Quanto curva e piega diventano più lente in velocità. A 0 è uguale a 50 e a 200 all’ora.'],
   ['contro', 'Controsterzo', 0, 4, 0.05, '', 2, 'Il colpetto di manubrio dalla parte opposta mentre scende. Alto: si vede di più, ma l’ingresso in curva è più dolce.'],
   'Peso, freni e gas',
-  ['corpo', 'Peso di chi guida', 0, 4, 0.05, '', 2, 'Quanto conta spostarsi avanti e indietro con la levetta. Alto: impennate e stoppie più facili.'],
+  ['corpo', 'Peso di chi guida', 0, 4, 0.05, '', 2, 'Quanto conta spostarsi avanti e indietro con la levetta. Alto: impennate e stoppie più facili. A 0 decidono motore e freni: impenna solo in prima.'],
   ['aiuto', 'Aiuto in impennata e stoppie', 0, 1, 0.05, '', 2, 'A 1 la moto resta da sola all’angolo che chiedi. Da 0,40 in giù ti puoi ribaltare.'],
   ['frena', 'Forza dei freni', 0.2, 2, 0.05, 'g', 2, 'Quanto frena a fondo. Una moto vera arriva a circa 1. Oltre un certo punto decidono le gomme.'],
   ['coda', 'Retro che si allarga col gas', 0, 0.6, 0.01, 'rad', 2, 'Quanto scappa la ruota dietro dando gas pieno in piega. A 0 resta sempre in linea.']];
+export const CORPO_ = [
+  'Il corpo di chi guida: si vede soltanto',
+  ['dritto', 'Quanto resta dritto andando piano', 0, 1.2, 0.05, '', 2, 'A 0 si piega con la moto. A 1 resta verticale e va giù solo la moto, con un braccio steso e uno piegato.'],
+  ['piano', 'Fino a che velocità resta dritto', 30, 200, 5, 'km/h', 0, 'Sotto metà di questa velocità è dritto del tutto, poi si piega sempre di più con la moto.'],
+  ['sporge', 'Quanto si sporge andando forte', 0, 1.6, 0.05, '', 2, 'Quanto tira fuori il sedere e apre il ginocchio dalla parte della curva. A 0 resta sulla sella.'],
+  ['forte', 'Da che velocità si sporge', 40, 220, 5, 'km/h', 0, 'Comincia qui e si sporge del tutto 55 km/h più su. Sotto, piega e basta.']];
 export const AUTO_ = [
   'Lo sterzo',
   ['dolce', 'Dolcezza al centro', 0.5, 5, 0.05, '', 2, 'Quanto è delicata la levetta vicino al centro. A 1 è diretta. Alta: i piccoli tocchi sterzano poco.'],
-  ['sterzo', 'Prontezza del volante', 0.2, 3, 0.05, '', 2, 'Quanto in fretta girano le ruote davanti quando muovi la levetta.'],
+  ['sterzo', 'Prontezza del volante', 0.2, 2.5, 0.05, '', 2, 'Quanto in fretta girano le ruote davanti quando muovi la levetta.'],
   ['volta', 'Prontezza a girare', 0.2, 4, 0.05, '', 2, 'Quanto in fretta tutta l’auto segue le ruote. Bassa: pesante, come un furgone.'],
   'Le gomme',
   ['tenuta', 'Tenuta delle gomme', 0.3, 3, 0.02, '', 2, 'Quanto si aggrappano. Bassa: come sul bagnato. Alta: curve più strette e frenate più corte.'],

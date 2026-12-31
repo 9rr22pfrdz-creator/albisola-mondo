@@ -123,16 +123,17 @@ Il giro è già scritto in `js/palestra_urti.js`: conviene leggere quello. I pun
 La levetta comanda subito la curva, la piega la insegue (richiesta dell'utente del 31-12-2026; prima era la piega a comandare, e il muso andava per 0,2 s dalla parte sbagliata). Quanto si può stringere dipende sempre da piega massima e velocità.
 
 - `gira`: prontezza della curva. `subito`: parte della curva che c'è al primo tocco; il resto arriva in `tenuta` secondi. `ritardo`: quanto dopo parte la piega, senza cambiare la strada (raddrizzandosi, la metà).
-- I valori di serie di `DUE` sono quelli mandati dall'utente (preset «La tua»). Li sta ancora provando.
+- I valori di serie di `DUE` sono quelli mandati dall'utente (preset «La tua», aggiornato il 31-12-2026): ha detto «così mi piace». Lo stesso vale per `AUTO`. Con questi il peso (`corpo`) è a 0: gas e levetta indietro impennano solo nelle marce basse, freno a fondo e levetta avanti possono ancora ribaltare.
 - Scendendo in piega sono le ruote a spostarsi sotto al peso, dalla parte opposta (controsterzo): può rallentare l'ingresso in curva, mai rovesciarlo. La ruota dietro segue quella davanti senza strisciare.
 - Il peso di chi guida (`inp.peso`: −1 indietro, 1 avanti) conta davvero. Impennata: gas e peso indietro. Stoppie: freno e peso avanti. Senza spostarsi non succede né l'una né l'altro.
+- **Il corpo di chi guida** (`js/pilota.js`, valori `PILOTA`; solo da vedere) dipende dalla velocità. Sotto 35 km/h resta quasi dritto rispetto al terreno e va giù la moto, con il braccio interno steso e quello esterno piegato; a velocità medie piega con lei; da 100 km/h si sporge verso l'interno, del tutto a 155, col ginocchio che sfiora l'asfalto. Segue la levetta: al centro torna sulla sella, dall'altra parte passa dall'altro lato. Sugli scooter si sporge poco.
 - **Sterzando non si cade mai**: si cade solo per un urto sopra 4,5 m/s, come adesso.
 
 Montaggio: `montaDue(Car)`, una riga in `js/main.js` dopo `monta(Car)`. In `inp` va aggiunto `peso`, dalla levetta su e giù quando si guida una moto; il vecchio tasto dell'impennata continua a valere (è come il peso tutto indietro). Per il corpo, `Pilota` di `js/pilota.js` al posto di `HeroMoto`. `car.steer` delle moto diventa l'angolo del manubrio da disegnare, `car.stp` l'angolo dello stoppie, `car.y1` quanto il muso guarda fuori dalla strada: come disegnarli è in `js/palestra_guida.js`. Biciclette, freno a mano e sgommata da fermi passano ancora dal codice di prima, e così tutto con `DUE.nuovo = false`. Da ricontrollare dopo il montaggio: moto del traffico e della polizia, missioni e gare a tempo, perché le moto ora girano più largo.
 
 ## 4. Regolazioni delle auto
 
-La guida delle auto è quella del gioco: `js/quattroruote.js` moltiplica i suoi numeri (levetta, volante, prontezza a girare, tenuta, retro, motore, freni, scocca, aiuti). **Con tutti i valori a 1 è identica al gioco**, verificato su sei auto. È separata dalle moto: `AUTO` e `DUE` non hanno niente in comune.
+La guida delle auto è quella del gioco: `js/quattroruote.js` moltiplica i suoi numeri (levetta, volante, prontezza a girare, tenuta, retro, motore, freni, scocca, aiuti). **Con tutti i valori a 1 (pulsante «Come nel gioco») è identica al gioco**, verificato su sei auto. È separata dalle moto: `AUTO` e `DUE` non hanno niente in comune.
 
 Montaggio: `montaAuto(Car)` dopo gli altri, e `car.regolata = true` sull'auto del protagonista. Le auto senza quel segno, cioè il traffico, non cambiano.
 
@@ -173,7 +174,7 @@ La velocità in avanti resta tutta. Fra due salti di fila si sta a terra almeno 
 | Auto contro il muro a 110 / 160 km/h, quanto torna indietro | 0 / 0 m | 6,8 / 17,1 m |
 | Calcolo a fotogramma (computer di prova) | 0,2-0,8 ms con un pilota e una moto | |
 
-### Guida (moto naked a 60 km/h, levetta a fondo, valori «La tua»)
+### Guida (moto naked a 60 km/h, levetta a fondo, primi valori «La tua»)
 
 | | |
 | --- | --- |
@@ -183,6 +184,8 @@ La velocità in avanti resta tutta. Fra due salti di fila si sta a terra almeno 
 | Quanto sposta un colpetto di levetta in autostrada («Equilibrata») | 0,65-0,75 m |
 | Impennata col peso indietro / stoppie col peso avanti | 53° / 49° |
 | Calcolo a fotogramma in autostrada con quindici auto | 0,2-0,5 ms |
+
+Inclinazione del busto con la moto a 52-53°, levetta a fondo: 15° a 30 km/h, 56° a 85, 73° a 180 (bacino fuori di 19 cm). Misurata dal bacino al collo.
 
 Non misurato: telefoni e iPad veri.
 

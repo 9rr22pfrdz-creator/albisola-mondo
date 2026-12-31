@@ -13,20 +13,20 @@
 const g = 9.81, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), vai = (v, w, d) => v + clamp(w - v, -d, d), lerp = (a, b, t) => a + (b - a) * t;
 export const DUE = { nuovo: true,
   // la curva (i valori sono quelli scelti dall'utente il 31-12-2026, preset «La tua» della palestra)
-  gira: 16,         // prontezza a girare (1/s): quanto in fretta la strada segue la levetta
-  dolce: 2,         // levetta: 1 diretta; più alto, più dolce al centro (vale da 70 km/h in su, piano è sempre più diretta)
-  subito: 0.6,      // quanta della curva chiesta c'è al primo tocco; il resto arriva in 'tenuta'
-  tenuta: 0.35,     // secondi tenendola ferma perché la curva chiesta arrivi in fondo
-  stringe: 1.95,    // quanto curva a parità di piega: 1 è la fisica vera, che in città sembra non girare
+  gira: 11.5,       // prontezza a girare (1/s): quanto in fretta la strada segue la levetta
+  dolce: 3.8,       // levetta: 1 diretta; più alto, più dolce al centro (vale da 70 km/h in su, piano è sempre più diretta)
+  subito: 0.65,     // quanta della curva chiesta c'è al primo tocco; il resto arriva in 'tenuta'
+  tenuta: 0.45,     // secondi tenendola ferma perché la curva chiesta arrivi in fondo
+  stringe: 1.6,     // quanto curva a parità di piega: 1 è la fisica vera, che in città sembra non girare
   // la piega
-  ritardo: 0.1,     // secondi di cui la piega segue la curva
-  pronta: 9.75,     // prontezza a scendere in piega (1/s)
-  ritorno: 1.2,     // quanto è più svelta a rialzarsi che a scendere
-  piega: 0.88,      // piega massima (radianti: 0,88 sono 50 gradi); le gomme peggiori ne danno meno
-  pesa: 0.42,       // quanto diventa più lenta andando forte (0 niente, a 200 km/h)
-  contro: 1.5,      // controsterzo: quanto le ruote escono di sotto al peso cambiando piega, e quanto lo si vede sul manubrio
+  ritardo: 0,       // secondi di cui la piega segue la curva
+  pronta: 14,       // prontezza a scendere in piega (1/s)
+  ritorno: 2.55,    // quanto è più svelta a rialzarsi che a scendere
+  piega: 0.92,      // piega massima (radianti: 0,92 sono 53 gradi); le gomme peggiori ne danno meno
+  pesa: 0.55,       // quanto diventa più lenta andando forte (0 niente, a 200 km/h)
+  contro: 1.7,      // controsterzo: quanto le ruote escono di sotto al peso cambiando piega, e quanto lo si vede sul manubrio
   // peso, freni e gas
-  corpo: 1.95,      // quanto conta il peso di chi guida, avanti e indietro
+  corpo: 0,         // quanto conta il peso di chi guida, avanti e indietro; a 0 decidono spinta e freni: si impenna solo nelle marce basse
   frena: 1.6,       // frenata massima, in g
   aiuto: 0.4,       // impennata e stoppie: 1 si tengono da soli all'angolo che si chiede, 0 tutto a mano (e ci si ribalta)
   coda: 0.14,       // di quanto si allarga il retro a gas pieno in piega (radianti)

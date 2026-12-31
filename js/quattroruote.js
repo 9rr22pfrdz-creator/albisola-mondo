@@ -1,13 +1,13 @@
 // Regolazioni della guida delle auto (palestra; PALESTRA.md). La guida è quella del gioco (js/guida.js): qui si moltiplicano i suoi numeri, tutti a 1
-// (dolce compreso) sono il gioco com'è. Si monta con montaAuto(Car), dopo gli altri, senza toccare js/car.js. Due ruote, barche e aerei restano fuori.
+// sono il gioco com'è; quelli di serie qui sono i valori scelti dall'utente il 31-12-2026. Si monta con montaAuto(Car), dopo gli altri, senza toccare js/car.js. Due ruote, barche e aerei restano fuori.
 export const AUTO = {
-  dolce: 1.35,      // levetta: 1 diretta come nel gioco; più alto, più dolce al centro
+  dolce: 1,         // levetta: 1 diretta come nel gioco; più alto, più dolce al centro
   sterzo: 1,        // prontezza del volante
   volta: 1,         // prontezza dell'auto a girare
   tenuta: 1,        // presa delle gomme
-  retro: 1,         // presa dietro rispetto a davanti: sotto 1 il retro scappa prima
-  motore: 1,        // spinta
-  freni: 1,         // forza dei freni
+  retro: 0.86,      // presa dietro rispetto a davanti: sotto 1 il retro scappa prima
+  motore: 1.05,     // spinta
+  freni: 1.3,       // forza dei freni
   scocca: 1,        // quanto la scocca si corica e affonda
   aiuti: true };    // controllo di trazione e stabilità
 const CHI = ['dolce', 'sterzo', 'volta', 'tenuta', 'retro', 'motore', 'freni', 'scocca'];
