@@ -11,6 +11,7 @@ import { gemella, viaGemella, ombraDi } from './uniti.js?v=gt91';
 import { Sosta } from './sosta.js?v=gt91';
 import { propGeos, umbrellaGeos } from './models.js?v=gt91';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt91';
+import { mediaDi } from './medie.js?v=gt91';
 import { VEHICLES, RARE, vehHi, vehLo, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt91';
 import { autoDi } from './auto.js?v=gt91';
 import { tintaIstanza } from './tinte.js?v=gt91';
@@ -811,7 +812,7 @@ export class World {
       this._lodP = [px, pz];
       for (const t of this.tiles.values()) {
         if (!t.cars) continue;
-        const near = Math.hypot(Math.max(0, Math.abs(px - t.ox - T / 2) - T / 2), Math.max(0, Math.abs(pz - t.oz - T / 2) - T / 2)) < 70;
+        const near = Math.hypot(Math.max(0, Math.abs(px - t.ox - T / 2) - T / 2), Math.max(0, Math.abs(pz - t.oz - T / 2) - T / 2)) < this.medio + 12;
         if (near || t.carNear) { this.carLod(t, near ? px : 1e9, near ? pz : 1e9); t.carNear = near; }
       }
     }
@@ -891,7 +892,7 @@ export class World {
       for (const c of S.items) {
         if (c._gone) continue;
         const dd = Math.hypot(c[0] - px, c[1] - pz), dis = autoDi(VEHICLES[c._v].P), near = c._near = vicinaPronta(c._v) && dd < (dis ? (c._near ? 41 : 35) : c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m. (gt64) le auto disegnate da 35 m reggono il modello semplice, e la vicina ha più triangoli. (gt67) Finché la vicina non è pronta resta la lontana
-        if (!near) { const mm = cur.get(c); if (mm) S.f.setMatrixAt(c, mm); S.lontane.push(c); c._b.parts = [[S.f, c]]; continue; }
+        if (!near) { const mm = cur.get(c); c._f = dis && !c._b.dead && dd < this.medio + (c._f && c._f.media ? 6 : 0) && mediaDi(c._v) ? this.sosta.forma(c._v, true) : S.f; if (mm) c._f.setMatrixAt(c, mm); S.lontane.push(c); c._b.parts = [[c._f, c]]; continue; }
         let set = S.hi.get(c._v);
         if (!set) {   // primo veicolo di questo tipo vicino: creo il suo modello completo
           const n = S.items.reduce((q, o) => q + (o._v === c._v ? 1 : 0), 0);
@@ -912,6 +913,7 @@ export class World {
   }
   // fin dove le auto in sosta disegnate hanno il modello vicino (carLod): chi le chiede guarda un po' più in là
   get vicino() { return this.opts.bassa ? 23 : 41; }
+  get medio() { return this.opts.bassa ? 50 : 95; }   // (gt92) fin dove hanno quello di mezzo (js/medie.js)
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
   // k: è pronta solo la vicina di quel veicolo
   rifaiAuto(k) { this._lodP = null; if (k === undefined) this.sosta.rifai(); for (const t of this.tiles.values()) for (const S of t.cars || []) for (const [v, L] of S.hi) if (k === undefined || k === v) { vehHi(v).forEach((p, i) => { cambia(L[i], p.geo); }); if (L.ombra) L.ombra.forma(vehLo(v)[0].geo); } }

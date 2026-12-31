@@ -5,21 +5,23 @@
 import * as THREE from 'three';
 import { VEHICLES, vehLo, loKey } from './vehicles.js?v=gt91';
 import { tintaIstanza } from './tinte.js?v=gt91';
-import { gemella, viaGemella } from './uniti.js?v=gt91';
+import { gemella, viaGemella, ombraDi } from './uniti.js?v=gt91';
+import { mediaDi } from './medie.js?v=gt91';
 
 const PASSO = 3, GIRO = 0.07;   // metri e radianti prima di rifare il conto
 const _p = new THREE.Vector3(), _d = new THREE.Quaternion(), _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _c = new THREE.Color(), _o = new THREE.Object3D();
 // una forma: L le auto (prima le nv in vista), W quelle già scritte nella mesh, posto per posto. Per i riquadri è come una mesh a istanze (c._b.parts), e il posto è l'auto
 class Forma {
-  constructor(sosta, v) { this.sosta = sosta; this.v = v; this.k = loKey(v); this.L = []; this.W = []; this.nv = 0; this.m = null; this.instanceMatrix = {}; }
+  constructor(sosta, v, media = false) { this.sosta = sosta; this.v = v; this.media = media; this.k = loKey(v);   // media: a mezza distanza (js/medie.js), una per veicolo e con la sua ombra
+    this.L = []; this.W = []; this.nv = 0; this.m = null; this.instanceMatrix = {}; }
   getMatrixAt(c, m) { m.copy(c._m); }
   setMatrixAt(c, m) { if (!c._m) c._m = new THREE.Matrix4(); c._m.copy(m); c._volata = true; this.sosta.giro = -1; const i = c._i; if (this.W[i] === c) { this.m.setMatrixAt(i, c._m); this.manda(this.m.instanceMatrix, i, i); } }   // abbattuta: vola via
   manda(q, a, b) { q.addUpdateRange(a * q.itemSize, (b - a + 1) * q.itemSize); q.needsUpdate = true; }
-  via() { if (this.m) { this.sosta.scene.remove(this.m); viaGemella(this.m.geometry); this.m.dispose(); this.m = null; } this.W.length = 0; }
+  via() { if (this.om) { this.sosta.scene.remove(this.om); viaGemella(this.om.geometry); this.om.dispose(); this.om = null; } if (this.m) { this.sosta.scene.remove(this.m); viaGemella(this.m.geometry); this.m.dispose(); this.m = null; } this.W.length = 0; }
   scrivi() {
     const { L, W } = this, n = L.length; if (!n) { W.length = 0; return; }
-    if (!this.m || this.m.instanceMatrix.count < n) { this.via(); const p = vehLo(this.v)[0], m = this.m = new THREE.InstancedMesh(gemella(p.geo), p.mat, Math.ceil(n * 1.5) + 4); m.name = 'sosta'; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.setColorAt(0, _c); this.sosta.scene.add(m); }
-    W.length = n; this.riga(0, n);
+    if (!this.m || this.m.instanceMatrix.count < n) { this.via(); const p = vehLo(this.v)[0], gg = this.media ? mediaDi(this.v) : p.geo, m = this.m = new THREE.InstancedMesh(gemella(gg), p.mat, Math.ceil(n * 1.5) + 4); m.name = 'sosta'; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.setColorAt(0, _c); this.sosta.scene.add(m); if (this.media) { m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); this.om = ombraDi(m, p.geo); this.om.frustumCulled = false; this.sosta.scene.add(this.om); } }
+    if (this.om) this.om.count = n; W.length = n; this.riga(0, n);
   }
   // riscrive nella mesh i posti da i0 a n che hanno cambiato auto
   riga(i0, n) {
@@ -32,7 +34,7 @@ export class Sosta {
     this.scene = scene; this.tiles = tiles; this.F = new Map(); this.vecchia = true; this.tutte = false; this.giro = -1; this.n = 0; this.q = new THREE.Vector3(1e9, 0, 0); this.dq = new THREE.Quaternion(); this.e = new Float64Array(16);
     scene.onBeforeRender = (r, s, cam, tela) => this.guarda(cam, !tela); scene.onAfterRender = () => { if (this.tutte) { this.giro = -1; this.conta(false); } };   // un disegno dentro un altro (specchi) lascia i conti come li ha trovati
   }
-  forma(v) { const k = loKey(v); let f = this.F.get(k); if (!f) this.F.set(k, f = new Forma(this, v)); return f; }
+  forma(v, media = false) { const k = media ? 'm' + v : loKey(v); let f = this.F.get(k); if (!f) this.F.set(k, f = new Forma(this, v, media)); return f; }
   conta(tutte) { const V = !tutte && this.vista && this.vista.on ? this.vista : null, g = V ? V.giro : -1; if (V && g === this.giro) return; this.giro = g; this.tutte = tutte; for (const f of this.F.values()) if (f.m) { const n = tutte ? f.L.length : V ? this.quante(f, f.nv, V) : f.nv; f.m.count = n; f.m.visible = n > 0; } }
   // il margine di scegli non sa dei palazzi (js/vista.js, l'orizzonte): quelle coperte passano in coda e non si disegnano, auto per auto (gt81). Finché l'orizzonte non cambia vale il conto di prima (giro)
   quante(f, n, V) {
@@ -52,8 +54,8 @@ export class Sosta {
   // chi c'è: i posti di prima restano dove sono, chi se n'è andato lascia il suo all'ultimo
   elenco() {
     this.vecchia = false; this.giro = -1; this.q.x = 1e9; const n = ++this.n; for (const f of this.F.values()) f.N = [];
-    for (const t of this.tiles.values()) if (t.ready && t.cars) for (const S of t.cars) for (const c of S.lontane) { c._n0 = n; if (!c._m) { _o.position.set(c[0], c._y, c[1]); _o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); _o.updateMatrix(); c._m = _o.matrix.clone(); } S.f.N.push(c); }
-    for (const f of this.F.values()) { const L = f.L; for (let i = 0; i < L.length; i++) if (L[i]._n0 !== n) { const u = L.pop(); if (i < L.length) L[i--] = u; } const gia = new Set(L); for (const c of f.N) if (!gia.has(c)) L.push(c); f.N = null; }
+    for (const t of this.tiles.values()) if (t.ready && t.cars) for (const S of t.cars) for (const c of S.lontane) { c._n0 = n; if (!c._m) { _o.position.set(c[0], c._y, c[1]); _o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); _o.updateMatrix(); c._m = _o.matrix.clone(); } c._f.N.push(c); }
+    for (const f of this.F.values()) { const L = f.L; for (let i = 0; i < L.length; i++) if (L[i]._n0 !== n || L[i]._f !== f) { const u = L.pop(); if (i < L.length) L[i--] = u; } const gia = new Set(L); for (const c of f.N) if (!gia.has(c)) L.push(c); f.N = null; }
   }
   scegli(cam) {
     this.giro = -1;
@@ -66,5 +68,5 @@ export class Sosta {
   }
   // sono arrivate le forme disegnate: geometrie nuove, e forse altri raggruppamenti
   rifai() { for (const f of this.F.values()) f.via(); this.F.clear(); for (const t of this.tiles.values()) for (const S of t.cars || []) this.del(S); this.vecchia = true; }
-  del(S) { S.f = this.forma(S.items[0]._v); for (const c of S.lontane) c._b.parts = [[S.f, c]]; }
+  del(S) { S.f = this.forma(S.items[0]._v); for (const c of S.lontane) { c._f = S.f; c._b.parts = [[S.f, c]]; } }
 }

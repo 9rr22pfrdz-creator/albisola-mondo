@@ -30,7 +30,7 @@ export { scomprimi };
 // un file che non finisce di arrivare si lascia perdere dopo ms: tiene il posto agli altri, e si richiederà
 function scarica(f, ms = 45e3) {
   const a = new AbortController(), t = setTimeout(() => a.abort(), ms);
-  return fetch(f + VER, { signal: a.signal }).then((r) => { if (!r.ok) throw Object.assign(new Error(f + ' ' + r.status), { manca: r.status === 404 }); return r.arrayBuffer(); }).then(scomprimi).finally(() => clearTimeout(t));
+  return fetch(f + VER, { signal: a.signal, cache: 'force-cache' }).then((r) => { if (!r.ok) throw Object.assign(new Error(f + ' ' + r.status), { manca: r.status === 404 }); return r.arrayBuffer(); }).then(scomprimi).finally(() => clearTimeout(t));
 }
 const PAUSA = (n) => Math.min(30e3, 1500 * 2 ** n);   // fra una richiesta fallita e la prossima
 export function caricaAuto(v = '', prova = 0) {
@@ -70,6 +70,11 @@ function parti() {
       .catch((e) => { q.no = !!e.sbagliato; q.dopo = ORA() + PAUSA(q.prove++); if (q.prove < 4) console.warn(`auto, ${nomeDi(c)}: non arrivata, resta il modello più semplice (${e.message})`); })   // un file che non va bene non si richiede
       .finally(() => { q.va = false; corrono--; parti(); });
   }
+}
+// (gt92) tutte le vicine nella memoria del browser, una per volta e senza fretta (meno di 3 MB): chi poi la vuole la trova già scaricata. Qui non si tiene niente
+export async function anticipa() {
+  if (!FILE || (navigator.connection && navigator.connection.saveData)) return; let no = 0;
+  for (const k in FILE.H.forme) { const q = RICH.get('v|' + k); if (q && q.F) continue; try { const r = await fetch('data/auto/vicine/' + k + '.bin' + VER, { cache: 'force-cache', priority: 'low' }); await r.arrayBuffer(); } catch { if (++no > 3) return; } await new Promise((f) => setTimeout(f, 60)); }
 }
 // da dove si legge il livello liv di una forma: il file di tutte (le lontane; quello di prova li ha tutti) o il suo, se è arrivato. null: non c'è
 function casa(m, liv) {
