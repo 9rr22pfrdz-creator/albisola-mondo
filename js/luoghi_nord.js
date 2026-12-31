@@ -9,8 +9,9 @@ const urto = (S, a, b, y, Y, hw = .22) => S.coll.push({ seg: [...a, ...b], y, h:
 
 // ---- muro della ferrovia in via Papa Sisto Quarto: pietra a vista fino alla quota del piazzale, sopra il parapetto ad archi di mattoni da cui si vede il cielo
 const MURO = [[178.6, 277.6], [177, 277.9], [140, 286.4], [129.8, 288.7], [112.2, 294.6], [97.9, 300.4], [86.3, 306.2], [61.7, 321.1], [31.5, 340.9], [16.4, 349.9]], CIMA = [6.95, 6.95, 8.1, 8.45, 8.8, 9.6, 10.15, 11, 12.4, 12.35];   // (gt88) quote della carta regionale, sale verso il centro
-function archi(S, i) {
-  const a = MURO[i], b = MURO[i + 1], F = asse(S, a, b, [a[0] - 3, a[1] + 8]), L = F.L, l = S.lin, P = l(0xab9372), P2 = l(0x9a8264), M = l(0x9c5f45), M2 = l(0x84503b), y0 = CIMA[i], y1 = CIMA[i + 1], Y = (s) => y0 + (y1 - y0) * s / L;
+const MURO2 = [[186.5, 268.3], [156.5, 275.35], [126.5, 282.4], [107.1, 288.6], [90.7, 295.9], [67.3, 308.4]], CIMA2 = [12.6, 12.5, 12.45, 12.4, 12.4, 12.15];   // il muro alto della ferrovia, dietro la rampa: anche lui con gli archetti in cima (foto)
+function archi(S, i, MU = MURO, CI = CIMA) {
+  const a = MU[i], b = MU[i + 1], F = asse(S, a, b, [a[0] - 3, a[1] + 8]), L = F.L, l = S.lin, P = l(0xab9372), P2 = l(0x9a8264), M = l(0x9c5f45), M2 = l(0x84503b), y0 = CI[i], y1 = CI[i + 1], Y = (s) => y0 + (y1 - y0) * s / L;
   const g = Math.min(S.ground(...a), S.ground(...b), S.ground(a[0] - 1, a[1] + 3), S.ground(b[0] - 1, b[1] + 3)) - .6, q = (s0, s1, t, h0, h1, c) => S.quad(F.P(s0, t, h0(s0)), F.P(s1, t, h0(s1)), F.P(s1, t, h1(s1)), F.P(s0, t, h1(s0)), c), piano = () => g;
   S.trama(TR.incerta); q(0, L, .18, piano, Y, P); q(0, L, -.18, piano, Y, P); S.trama(TR.cemento); for (const [t0, t1] of [[-.26, .26]]) { q(0, L, t1, (s) => Y(s), (s) => Y(s) + .12, P2); q(0, L, t0, (s) => Y(s), (s) => Y(s) + .12, P2); S.quad(F.P(0, t0, Y(0) + .12), F.P(L, t0, Y(L) + .12), F.P(L, t1, Y(L) + .12), F.P(0, t1, Y(0) + .12), P2); }
   const n = Math.max(1, Math.round(L / 2.1)), w = L / n, r = .72, e = .2, N = 7, B = (s) => Y(s) + .12, H = 1.28;
@@ -83,7 +84,7 @@ function tabelloni(S) {
 function ciottoli(S, x, z) { const y = S.ground(x, z) + .19, l = S.lin, B = l(0xd8d4c8), N = l(0x4a4b4c), r = [3, 2.6, 2.2, 1.7, 1.3, .8, .0]; S.trama(TR.ghiaia); for (let i = 0; i + 1 < r.length; i++) for (let k = 0; k < 24; k++) { const a = k / 24 * 2 * PI, b = (k + 1) / 24 * 2 * PI, P = (R, t) => [x + Math.cos(t) * R, y, z + Math.sin(t) * R], c = i === 2 || i === 4 ? (k % 4 < 2 ? B : N) : i % 2 ? N : B; if (r[i + 1] < .01) S.tri(P(r[i], b), P(r[i], a), [x, y, z], c); else S.quad(P(r[i], b), P(r[i], a), P(r[i + 1], a), P(r[i + 1], b), c); } S.trama(0); }
 function pozzo(S, x, z) { const y = S.ground(x, z), l = S.lin; S.trama(TR.pietra); giro(S, x, z, .75, y - .2, .72, y + .85, l(0xa79c8a), 12); giro(S, x, z, .84, y + .85, .84, y + 1, l(0xbfb5a2), 12); giro(S, x, z, .84, y + 1, 0, y + .98, l(0x2c2f30), 12); S.trama(0); S.coll.push({ c: [x, z, .85] }); }
 export const NORD_PUNTI = [
-  ...MURO.slice(1).map((b, i) => ({ x: (b[0] + MURO[i][0]) / 2, z: (b[1] + MURO[i][1]) / 2, fai: (S) => archi(S, i) })),
+  ...MURO.slice(1).map((b, i) => ({ x: (b[0] + MURO[i][0]) / 2, z: (b[1] + MURO[i][1]) / 2, fai: (S) => archi(S, i) })), ...MURO2.slice(1).map((b, i) => ({ x: (b[0] + MURO2[i][0]) / 2, z: (b[1] + MURO2[i][1]) / 2, fai: (S) => archi(S, i, MURO2, CIMA2) })),
   { x: -283.6, z: 27.8, vuoti: [[-283.6, 27.8, 5.6]], fai: (S, x, z) => rotonda(S, x, z, 1) }, { x: -223.4, z: -151.7, vuoti: [[-223.4, -151.7, 5.6]], fai: (S, x, z) => rotonda(S, x, z, 0) }, { x: -185.7, z: 29.7, vuoti: [[-185.7, 29.7, 2.6]], fai: rotondaMassa },
   { x: -47, z: 254, vuoti: [[-46.6, 252, 3.4]], fai: bocca }, { x: -23.1, z: 361, vuoti: [[-22.7, 363.5, 2.4]], fai: boccaSud }, { x: -.5, z: -38, vuoti: [[-.5, -38, 4]], fai: volta }, { x: -706, z: -456, fai: tabelloni }, { x: -237, z: -139, fai: ciottoli }, { x: -243, z: -167, fai: pozzo },
 ];

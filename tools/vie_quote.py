@@ -11,6 +11,8 @@ import terreno as T; I = T.I
 PROFILI = os.path.join(T.ROOT, 'data-src', 'vie_profili.json')   # rifatto a ogni giro di terreno.py
 RIPIDA = .24   # pendenza massima di una via
 TRAV, MIN, VIA, FASCIA = .06, .8, 28., 4.3   # pendenza di traverso massima; salto minimo di un muro; fin dove da una via si taglia; larghezza della zona di sopra
+# rampa fra i due muri di via Papa Sisto IV: dal piazzale (6,3 m) al piano della ferrovia (12,4). La quota e' la cima del muro di sotto (carta regionale; il muro doppio si vede nelle foto)
+RAMPE = [[(181, 272.5, 6.3), (174, 275, 6.7), (139, 283.5, 8.1), (129, 286, 8.5), (110, 291.5, 8.8), (95, 298, 9.6), (84, 303, 10.1), (59.5, 317.5, 11), (30, 336.5, 12.4)]]
 def riquadri(Z):
     for i in range(int((Z[0] + 6800) // 200), int((Z[2] + 6800) // 200) + 1):
         for j in range(int((Z[1] + 2800) // 200), int((Z[3] + 2800) // 200) + 1):
@@ -44,6 +46,10 @@ class Vie:
                     continue
                 k = max(2, round(l.length) + 1); d = np.linspace(0, l.length, k); p = shapely.get_coordinates(shapely.line_interpolate_point(l, d)); y = quota(p[:, 0], p[:, 1])
                 if not np.isfinite(y).all(): continue
+                for R_ in RAMPE:   # la quota e' quella della rampa, non del terreno smussato fra i due muri
+                    g = LineString([c[:2] for c in R_])
+                    if g.buffer(3, cap_style='flat').contains(l.interpolate(.5, normalized=True)) and l.intersection(g.buffer(4)).length > .8 * l.length:
+                        c = np.r_[0, np.cumsum([math.dist(u[:2], v[:2]) for u, v in zip(R_, R_[1:])])]; y = np.interp([g.project(Point(v)) for v in p], c, [v[2] for v in R_])
                 m = min(12, k - 1); e = np.concatenate([2 * y[0] - y[m:0:-1], y, 2 * y[-1] - y[-2:-m - 2:-1]]); y = ndimage.gaussian_filter1d(e, 3.5)[m:m + k]
                 s.L.append(l); s.w.append(r[2]); s.q.append((d, y)); s.n.append(r[0]); s.k.append(f'{k_} {n_}')
         s.T = STRtree(s.L)
@@ -191,7 +197,7 @@ def nodi(Z, X0, Z0, H1, H0, visto, parla=print):
             if (j, i) in tagliate and (B := best.get((u, v))) and B[1]: continue
             fatti[u, v] = 1
     for u, v in fatti:
-        x, z = X0 + v * T.G, Z0 + u * T.G; c = V.piano(x, z, 4.)
+        x, z = X0 + v * T.G, Z0 + u * T.G; B = best.get((u, v)); c = V.piano(x, z, 4., sotto=K[B[2]].cima(x, z) - MIN) if B and not B[1] else V.piano(x, z, 4.)   # ai piedi di un muro non vale la via che passa di sopra
         if c is None or fermo(x, z) or not np.isfinite(H1[u, v]): continue
         g = TRAV * min(c[2], 6) + max(0, c[1] - 1.3) * .2; H[u, v] = min(c[0] + g, max(c[0] - g, H[u, v]))
     # punte isolate: un nodo che nessun muro spiega e che sta sopra (o sotto) a quasi tutti i vicini di oltre mezzo metro, e prima non era cosi'

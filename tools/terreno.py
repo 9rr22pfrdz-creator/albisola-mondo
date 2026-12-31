@@ -22,6 +22,8 @@ FERMI = [(-140, 890, 130, 'piazzale Marinetti, tools/salti.py')] + [(x, z, 15, '
 # muri della carta la cui quota e' la testa di un muro di cinta o di una scala, non il terreno di sopra: (x, z, raggio, perche')
 FALSI = [(269, 820, 4, "cinta fra via Balbi e il cortile: le quote al suolo li' attorno sono 3-4,5 m"), (294, 809, 4, 'scala della casa sul giardino')]
 # dove il muro si interrompe, il resto del tratto si fa: (x, z, raggio, perche')
+# muri che la carta ha disegnato al contrario (il terreno alto dalla parte sbagliata): lo dicono insieme le quote misurate dei due lati e il versante di partenza; elenco di tools/rilievo/muri_girati.py
+GIRATI = [(-1329.2, -1628.45), (-1381.9, -1287.1), (-1392.1, -1508.5), (-1369.2, -1520.5), (-1148.7, -1385.3), (-1156.6, -1373.7), (-1339.0, -1621.4), (-858.5, -1295.0), (-130.7, -1793.2), (-1155.9, 510.2), (313.4, 210.7), (80, 301.6), (191, 267.3), (203, 261.3), (46, 322.5)]
 VARCHI = [(-46.75, 254.45, 7, 'imbocco nord del sottopasso pedonale'), (-1421, 1036, 16, 'via Nomaxio: la via del gioco sta 3 m a ponente di quella vera e il muro finirebbe in mezzo')]
 FINTI = {460690728, '144256767x35'}   # impalcati bassi sopra via dei Siri che non esistono
 f_ = lambda i, j: os.path.join(ROOT, 'data', 't', f'{i}_{j}.json')
@@ -61,7 +63,7 @@ def muri(Z, terra=True):
             if len(q) < 2 or not any(Z[0] < a[0] < Z[2] and Z[1] < a[1] < Z[3] for a in q): continue
             l = LineString([a[:2] for a in q])
             if len(A.query(l, predicate='intersects')) or any(l.distance(Point(a, b)) < R for a, b, R, _ in FERMI + FALSI): continue
-            L.append((q, t))
+            L.append((q[::-1] if any(l.distance(Point(*g)) < .8 for g in GIRATI) else q, t))
     return unisci(L)
 class Muri:   # le linee dei muri: chi vede chi
     def __init__(s, Z): s.M = [(LineString([a[:2] for a in q]), [a[2] for a in q], t) for q, t in muri(Z)]; s.L = [m[0] for m in s.M]; s.T = STRtree(s.L); s.d = [np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(l.coords, l.coords[1:])])] for l in s.L]

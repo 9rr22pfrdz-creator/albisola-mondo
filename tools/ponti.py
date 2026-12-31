@@ -21,7 +21,6 @@ RIALZI = [
 ]
 # ---- posti dove il terreno smussato fa un dosso che non c'e': dentro l'area si abbassa alla quota data (gt85: spiazzo sotto la spalla della ferrovia in via Casarino)
 ABBASSA = [dict(area=[(-506.4, 402), (-528, 407), (-531, 421), (-528, 440), (-504, 440)], y=4.6),
-           dict(area=[(34.8, 345.9), (64.9, 326.2), (89.2, 311.5), (100.4, 305.9), (114.3, 300.2), (131.4, 294.5), (153.4, 289.4), (151.7, 282.2), (129.5, 287.3), (111.7, 293.2), (97.4, 299.1), (85.6, 304.9), (60.9, 319.9), (30.7, 339.7)], y=5.7),   # gt86: ai piedi del muro ad archetti di via Papa Sisto Quarto, dove il terrapieno della ferrovia scivolava sulla strada
            # sottopasso di via San Sebastiano: fuori dai muri di cemento niente punte del terrapieno
            dict(area=[(191.8, 197.8), (193.5, 204.6), (208.4, 201.1), (206.8, 194.3)], y=8.45),
            dict(area=[(193.5, 204.6), (195.1, 211.4), (210.0, 207.9), (208.4, 201.1)], y=8.3),
