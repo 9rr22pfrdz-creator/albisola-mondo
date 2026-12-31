@@ -1541,7 +1541,7 @@ export class World {
         const q = p._c, D = bk[5], ux = Math.cos(p[2]), uz = -Math.sin(p[2]), o = q.o, y0 = p._y; q.c = [p[0] + ux * D, p[1] + uz * D, bk[1]]; q.o = [o[0] - D, o[1] - D, o[2], o[3], o[4]];
         t.coll.push({ c: [p[0] - ux * D, p[1] - uz * D, bk[1]], b: p._b, o: [o[0] + D, o[1] + D, o[2], o[3], o[4]], a: p[2], y0 });
       }
-      if (LAMPADE[k]) { const s = Math.sin(p[2]), c = Math.cos(p[2]); for (const [x, y, z] of LAMPADE[k]) { const hx = p[0] + x * c + z * s, hz = p[1] - x * s + z * c; const l = [hx, p._y + y, hz, this.surfaceAt(hx, hz, p._y + 1.2)]; luci.push(l); if (p._b) (p._b.luci || (p._b.luci = [])).push(l); } }
+      if (LAMPADE[k]) { const s = Math.sin(p[2]), c = Math.cos(p[2]); for (const [x, y, z] of LAMPADE[k]) { const hx = p[0] + x * c + z * s, hz = p[1] - x * s + z * c; const l = [hx, p._y + y, hz, this.surfaceAt(hx, hz, p._y + 1.2)]; if (z) { const q = Math.sign(z); l.g = [s * q, c * q, 1]; } luci.push(l); if (p._b) (p._b.luci || (p._b.luci = [])).push(l); } }
     }
     yield; if (d.props.length || tesi) group.add(new Fuso(d.props, tesi, [t.ox, t.oz, t.ox + this.TILE, t.oz + this.TILE]).mesh);
     yield; if (luci.length) this.lampLights(t, luci);
@@ -1563,7 +1563,7 @@ export class World {
     for (const l of lampade) {
       const [x, y, z, gy] = l, h = y - gy, k = L.length; L.push(x, y, z, 4.6 * h, 0.2 * h); l.t = t; l.k = k;   // più alta la lampada, più larga e forte la luce
       if (gy > this.groundAt(x, z) + 4) { l.v = (t.vive || (t.vive = [])).length; t.vive.push(x, y, z, 4.6 * h, 0.2 * h); }   // su un impalcato alto: nella trama illuminerebbe anche chi sta sotto
-      else t.fisse.push(l.f = [x, y, z, h, tintaDi(x, z)]);
+      else t.fisse.push(l.f = [x, y, z, h, tintaDi(x, z), l.g]);
     }
   }
   // un palo abbattuto si porta via la sua luce

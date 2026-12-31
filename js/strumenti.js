@@ -21,7 +21,7 @@ export class Strumenti {
   draw(s) {
     if (!this.w) return;
     const n = Math.round(s.giri * N), tb = s.turbo == null ? -1 : Math.round(s.turbo * 24), nb = s.nos == null ? -1 : Math.round(s.nos * 40);
-    const key = [s.vel, s.uni, n, Math.round(s.rosso * N), s.marcia, s.sotto, s.cambia ? 1 : 0, tb, nb, s.spinge ? 1 : 0, s.male ? 1 : 0, s.rec ? 1 : 0].join();
+    const key = [s.vel, s.uni, n, Math.round(s.rosso * N), s.marcia, s.sotto, s.cambia ? 1 : 0, tb, nb, s.spinge ? 1 : 0, s.male ? 1 : 0, s.rec ? 1 : 0, s.fari || 0].join();
     if (key === this.key) return; this.key = key;
     const c = this.c, W = this.w, H = this.h, u = H / 84, big = u > 1.3; c.setTransform(this.d, 0, 0, this.d, 0, 0); c.clearRect(0, 0, W, H);
     const px = (v, min = 11) => Math.max(min, v * u), extra = tb >= 0 || nb >= 0, y0 = extra ? 0 : 12 * u;
@@ -37,6 +37,12 @@ export class Strumenti {
     // in volo l'unità sta sotto il numero, come «quota» sotto i metri: accanto non c'è posto per tutti e due (gt59)
     c.textAlign = 'right'; c.font = `700 ${(s.alta ? 37 : 40) * u}px ${F}`; c.fillText(String(s.vel), xv, y1 - (s.alta ? 5 : 0) * u);
     c.textAlign = s.alta ? 'right' : 'left'; c.font = `600 ${px(big || s.alta ? 10 : 12.5)}px ${F}`; c.fillStyle = SP; c.fillText(s.uni, s.alta ? xv : xv + 4 * u, y1 + (s.alta ? (big ? 5 : 6) * u : 0));
+    // spia dei fari sopra l'unità: verde e raggi in giù gli anabbaglianti, blu e raggi dritti gli abbaglianti (come nelle auto vere)
+    if (s.fari && !s.alta) {
+      const x = xv + 11 * u, y = y0 + 40 * u, k = 1.15 * u, g = s.fari === 1 ? 2.2 : 0; c.strokeStyle = c.fillStyle = s.fari === 1 ? VERDE : '#4d8dff'; c.lineWidth = 1.5 * k; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y - 5 * k); c.quadraticCurveTo(x + 9 * k, y - 4 * k, x + 9 * k, y); c.quadraticCurveTo(x + 9 * k, y + 4 * k, x, y + 5 * k); c.closePath(); c.fill();
+      c.beginPath(); for (const q of [-4, 0, 4]) { c.moveTo(x - 2.5 * k, y + q * k); c.lineTo(x - 9 * k, y + (q + g) * k); } c.stroke();
+    }
     // marcia (o verso, o quota)
     if (s.marcia !== '') {
       c.textAlign = 'right'; const xr = W - m, len = String(s.marcia).length;

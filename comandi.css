@@ -277,7 +277,7 @@ body.touch #mini{width:var(--mini);height:var(--mini);margin:0 0 5px 3px;display
 body.touch #mini.hide{display:none}
 /* strumenti (gt63): subito sotto la minimappa, nella stessa colonna: si leggono con la stessa occhiata, non coprono auto né strada e
    il pollice dello sterzo, più in basso, non ci passa sopra. js/comandi.js mette qui il canvas */
-body.touch #gauge{position:static;display:block;width:100%;height:calc(var(--col)*.54);margin:0 0 5px}
+body.touch #gauge{position:static;display:block;width:100%;height:calc(var(--col)*.54);margin:0 0 5px;pointer-events:auto;touch-action:manipulation}
 body.touch.foot #gauge,body.touch.inside #gauge{display:none}
 body.touch:not(.foot) #weap,body.touch:not(.foot) #stam{display:none}   /* alla guida non si spara */
 @media (max-height:420px){body.touch.volo #borsa,body.touch.volo #street,body.touch.volo #luogo{display:none!important}}   /* telefono basso, in volo: la levetta è alta e la colonna si ferma alla salute */

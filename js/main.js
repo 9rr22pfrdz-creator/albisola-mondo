@@ -50,6 +50,7 @@ import { Explosives } from './explosives.js?v=gt90';
 import { loadSignFonts } from './signs.js?v=gt90';
 import { Campi } from './campo.js?v=gt90';   // (gt59 campo)
 import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra, tonoStanza } from './daynight.js?v=gt90';
+import { fariSetup, fariFine, fariUpdate, FASCI } from './fari.js?v=gt90';
 import { LUCE, luceSetup, lucePasso, luceRifai } from './luce.js?v=gt90';   // luce dei lampioni (gt91)
 import { ARIA, ARIA_GLSL, ariaNebbia, ariaTono } from './aria.js?v=gt90';   // cielo, nebbia e tono (gt91)
 import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt90';
@@ -108,8 +109,10 @@ const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 
 if (Q.get('q')) OPT.q = Q.get('q');
 if (OPT.guidaV !== 63) { if (OPT.drive === 'gt51') OPT.drive = 'gt63'; OPT.guidaV = 63; }   // (gt63) gt51 era la guida predefinita, non una scelta: chi l'ha salvata passa alla nuova una volta sola; chi ha la classica la tiene
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
+fariSetup({ low: 1, mid: 4, high: 7 }[OPT.q] || 4);   // fasci dei fari (js/fari.js): il mio e quelli delle auto più vicine
 luceSetup(OPT.q === 'high');   // la luce di tutti i lampioni, precalcolata (js/luce.js); prima di lampSetup. Tinta e vetrine solo in alta: sui telefoni è una lettura in meno
 lampSetup({ low: 6, mid: 16, high: 24 }[OPT.q] || 16);   // lampioni e fari vicini fanno luce davvero (js/daynight.js)
+fariFine();
 const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 2048, near: 520, far: 4000 } }[OPT.q] || {};
 
 // ---------------- dati
@@ -178,11 +181,6 @@ if (sun.castShadow) {
   telaOmbra(sun, QUAL.shadow);
 }
 scene.add(sun, sun.target);
-// fari dell'auto del giocatore: un fascio vero (illumina strada, muri, auto); con la qualità bassa solo la macchia a terra
-const beam = OPT.q === 'low' ? null : new THREE.SpotLight('#fff0d2', 0, 85, 0.85, 1, 1.5);   // un fascio largo e morbido
-if (beam) scene.add(beam, beam.target);
-const beamPool = new THREE.Mesh(new THREE.PlaneGeometry(9, 17).rotateX(-Math.PI / 2).translate(0, 0.05, 9.5), lightMaterial('#fff0d2', beam ? 0.35 : 0.9));
-beamPool.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); beamPool.frustumCulled = false; beamPool.renderOrder = MACCHIE; scene.add(beamPool);
 // cielo: sfumatura, sole con l'alone caldo di alba e tramonto, luna e stelle di notte
 const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
@@ -1736,7 +1734,7 @@ const opzioni = () => [
   { g: 'Guida', t: 'Aiuti', opt: { l: [['on', 'Attivi'], ['off', 'Spenti']], get: optGet('assist'), set: optSet('assist') }, d: 'Correggono l\'auto quando scivola.' },
   { g: 'Guida', t: 'Risposta', opt: { l: [['gt63', 'Nuova'], ['gt51', 'Precedente'], ['gt50', 'Classica']], get: () => (DRIVE[OPT.drive] ? OPT.drive : 'gt63'), set: optSet('drive') }, d: 'Nuova: sterza anche in frenata; gas e freno insieme da fermi, sgomma. Le altre due sono più nervose.' },
   { g: 'Guida', t: 'Scosse negli urti', opt: { l: [['piene', 'Piene'], ['poche', 'Poche'], ['no', 'Spente']], get: () => OPT.scosse || (SCOSSE() < 1 ? 'poche' : 'piene'), set: optSet('scosse') }, d: 'Quanto trema la camera.' },
-  { g: 'Guida', t: 'Fari', opt: { l: [['auto', 'Automatici'], ['on', 'Accesi'], ['off', 'Spenti']], get: () => ST.fari || 'auto', set: (v) => { ST.fari = v; } }, d: 'Automatici: dal tramonto all\'alba. Vale finché non cambi veicolo.' },
+  { g: 'Guida', t: 'Fari', opt: { l: [['auto', 'Automatici'], ['on', 'Anabbaglianti'], ['abb', 'Abbaglianti'], ['off', 'Spenti']], get: () => ST.fari || 'auto', set: (v) => { ST.fari = v; } }, d: 'Automatici: dal tramonto all\'alba. Vale finché non cambi veicolo.' },
   { g: 'Volo', t: 'Modo', opt: { l: [['facile', 'Normale'], ['libero', 'Libero']], get: () => (OPT.volo === 'libero' ? 'libero' : 'facile'), set: optSet('volo') }, d: 'Normale: lasci la levetta e l\'aereo si raddrizza. Libero: tiene l\'assetto, con acrobazie e stalli.' },
   { g: 'Volo', t: 'Levetta su e giù', opt: { l: [['dir', 'Tira e sale'], ['inv', 'Spingi e sale']], get: () => (OPT.volY === 'inv' ? 'inv' : 'dir'), set: optSet('volY') }, d: 'Come si alza il muso degli aerei. Vale anche per W e S.' },
   ...PAD.opzioni(optGet, optSet),
@@ -2184,7 +2182,8 @@ function drawMini(x, z, a) {
 // strumenti (js/strumenti.js): si ridisegnano solo se cambia qualcosa
 const STR = new Strumenti($('#gauge'));
 const quota = () => { const gr = world.surfaceAt(car.x, car.z, car.y + 3); return Math.max(0, Math.round(car.y - Math.max(0, gr))); };
-function drawGauge() { STR.draw(letture(car, quota)); }
+function drawGauge() { const L = letture(car, quota), v = VEHICLES[NOW.veh]; L.fari = v.bici || v.volo ? 0 : ST.fari === 'abb' ? 2 : luciMie() > 0.3 ? 1 : 0; STR.draw(L); }
+$('#gauge').addEventListener('pointerdown', (e) => { if (isTouch) { e.preventDefault(); e.stopPropagation(); colpetto(); fariGira(); } });   // sul telefono i fari si cambiano toccando gli strumenti
 
 // ---------------- pulsanti e suggerimenti del momento (js/comandi.js), dieci volte al secondo
 const CMD = new Comandi(JOY), FERMO = new Bloccato(), CS = { nos: null }, NOSS = { k: 1 };
@@ -2844,7 +2843,7 @@ function devAmbulanza() {
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { RITMO.sveglia(); const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; if (!INT.shown) BAGLIORI.prepara(camera, 0, null); renderer.render(INT.shown ? INT.scene : scene, camera); if (!INT.shown) BAGLIORI.passo(); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 // (gt89) prima persona: js/prima.js. cambiata(): la mano alla leva dove il cambio è a mano di fabbrica, le palette dove è automatico e nelle opzioni si è scelto di cambiare da sé
-const OCCHI = new Prima({ renderer, scene, camera, ST, car, hero, HERO, HM, SEATED, NOW: () => NOW, luci: [hemi, sun, ...(beam ? [beam] : [])], sole: sun, cielo: hemi, scoppi: () => FX3.light, DN, OPT, isTouch, VISTA: () => VISTA, cityLights: (c) => cityLights(c), INT, BOARD, FOTO: () => FOTO, ARM: () => ARM, HIRE: () => HIRE, VOL, calmo: () => CALM, preso: () => drag.id !== null });
+const OCCHI = new Prima({ renderer, scene, camera, ST, car, hero, HERO, HM, SEATED, NOW: () => NOW, luci: [hemi, sun], sole: sun, cielo: hemi, scoppi: () => FX3.light, DN, OPT, isTouch, VISTA: () => VISTA, cityLights: (c) => cityLights(c), INT, BOARD, FOTO: () => FOTO, ARM: () => ARM, HIRE: () => HIRE, VOL, calmo: () => CALM, preso: () => drag.id !== null });
 CAPOSPECCHIO.f = (si) => { if (OCCHI.modo() === 'stanza') OCCHI.capo(si); };
 function cambiata(su) { const q = cambioDi(NOW.veh); SEATED.cambio(car.gear, su, q === 'palette' && car.auto ? '' : q); }
 const VISTA = new Vista(renderer, scene, camera, world, sun); VISTA.traffico = traffic;   // si disegna solo quello che si può vedere (gt74). Sta prima della modalità sviluppatore, che lo cronometra già all'avvio (gt74b)
@@ -2901,7 +2900,7 @@ const CAPO = new Cappotto({ car, now: () => NOW, traffic, LEFT, hero, ST, LIFE, 
   sosta: looseParked, molle: (x, z, y) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && !(y - world.groundAt(x, z) > 0.8); }, promuovi: (c) => traffic.promote(c, true), ferro: () => !!SVI.fx.ferro, posto: (o, W, L) => exitSpot(o, W, L), bloccato: (o, df, ds) => { if (df > 0 && ds > 0 || muroFra(o.x, o.z, hero.x, hero.z, hero.y)) return true; vehBoxes(hero.boxes); const [x, z] = hero.pushOut(hero.x, hero.z); return Math.hypot(x - hero.x, z - hero.z) > 0.25; },
   tip: (k, t, s) => help.tip(k, t, s), pad: (dv) => { if (JOY.inUso) PAD.evento('urto', 4 + dv); } });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { BAGLIORI, LUCE, PRIMA: OCCHI, FILTRO, RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { BAGLIORI, LUCE, FASCI, PRIMA: OCCHI, FILTRO, RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, drawMini, mapOpen });
@@ -2947,18 +2946,44 @@ function dayNight(dt, fx, fz) {
   const su = sky.material.uniforms; su.sunGlow.value = DN.sunGlow; su.moonGlow.value = DN.moonGlow; su.stars.value = DN.stars;
   MARE.light(SUN_DIR);
   const env = 0.12 + 0.88 * DN.level; setCarLevel(env); for (const q of ENVM) q[0].envMapIntensity = q[1] * env;
-  // fari: accesi dal tramonto all'alba quando si guida
-  const on = ST.mode === 'car' ? luciMie() : 0, v = VEHICLES[NOW.veh], yw = car.yaw, cp = Math.cos(car.pitch || 0);
-  if (beam) { beam.intensity = 190 * on * (NOW.dmg && NOW.dmg.lampF ? 0 : 1) * (NOW.dead ? 0 : 1); if (on > 0) { beam.position.set(car.x + fx * 2.2, car.y + 5.5, car.z + fz * 2.2); beam.target.position.set(car.x + fx * 17, car.y - Math.sin(car.pitch || 0) * 17, car.z + fz * 17); } }
-  beamPool.visible = beamPool.material.visible && on > 0.01;
-  if (beamPool.visible) { beamPool.position.set(car.x + fx * v.L * 0.5 * cp, car.y, car.z + fz * v.L * 0.5 * cp); beamPool.rotation.set(0, 0, 0); beamPool.rotateY(yw); beamPool.rotateX(-(car.pitch || 0)); }
   const ck = dnClock(); if (ck !== clockShown) { clockShown = ck; $('#clock').textContent = ck; }
 }
-// fari del veicolo che si guida (gt66): da soli col buio, o accesi e spenti a mano (tasto L, controller, Opzioni) finché non si cambia veicolo
-function luciMie() { return ST.fari === 'on' ? 1 : ST.fari === 'off' ? 0 : DN.lamps; }
-function fariGira() {
-  const v = VEHICLES[NOW.veh]; if (ST.mode !== 'car' || v.volo || v.bici || NOW.dead) return; const f = ST.fari || 'auto', acc = DN.lamps > 0.3;   // il primo colpo fa sempre vedere qualcosa: di notte spegne, di giorno accende
-  ST.fari = f === 'auto' ? (acc ? 'off' : 'on') : f === (acc ? 'off' : 'on') ? (acc ? 'on' : 'off') : 'auto'; audio.click(0.2, 1500); flash(FARI[ST.fari]);
+// fari del veicolo che si guida (gt66): da soli col buio (anabbaglianti), o scelti a mano (tasto L, controller, tocco sugli strumenti, Opzioni) finché non si cambia veicolo
+function luciMie() { return ST.fari === 'on' || ST.fari === 'abb' ? 1 : ST.fari === 'off' ? 0 : DN.lamps; }
+function fariGira() {   // il primo colpo fa sempre vedere qualcosa: di notte abbaglianti, di giorno accesi
+  const v = VEHICLES[NOW.veh]; if (ST.mode !== 'car' || v.volo || v.bici || NOW.dead) return; const g = DN.lamps > 0.3 ? ['auto', 'abb', 'off'] : ['auto', 'on', 'abb'], i = g.indexOf(ST.fari || 'auto');
+  ST.fari = g[(i + 1) % 3]; audio.click(0.2, 1500); flash(FARI[ST.fari]);
+}
+// fasci dei fari (gt91, js/fari.js): il mio e quelli delle auto del traffico più vicine a dove si guarda
+const FA = [], FAO = [], MIOFARO = { abb: 0 }, FARO_K = 6.5; let faroG = 0, faroT = 0;
+function fasci(cx, cz) {
+  FA.length = 0; let n = 0; const notte = DN.lamps, t = performance.now(), dt = Math.min(0.1, (t - faroT) / 1000), v = VEHICLES[NOW.veh]; faroT = t; faroG++;
+  const metti = (c, x, y, z, yaw, p, I, abb, L, k) => { const o = FAO[n] || (FAO[n] = { c: null }); n++; const sx = Math.sin(yaw), sz = Math.cos(yaw); o.x = x + sx * L * 0.42; o.z = z + sz * L * 0.42; o.y = y + 0.72; o.sx = sx; o.sz = sz; o.p = p; o.I = I; o.abb = abb; o.c = HEAD; o.L = c.muroF === undefined ? 200 : c.muroF; o.k = k; FA.push(o); };
+  // un muro davanti ferma il fascio: si misura una macchina sola ogni fotogramma
+  const muro = (c, x, y, z, yaw) => { const D = 175, k = camBlocked(x, z, x + Math.sin(yaw) * D, z + Math.cos(yaw) * D, y), m = k < 1 ? k * D + 3 : 200; c.muroV = m; };
+  const verso = (c) => { if (c.muroV === undefined) c.muroV = 200; if (c.muroF === undefined) c.muroF = c.muroV; c.muroF += (c.muroV - c.muroF) * Math.min(1, dt * (c.muroV < c.muroF ? 14 : 5)); };
+  if (ST.mode === 'car' && !v.volo && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF) && !car.rib) {
+    const on = luciMie(); MIOFARO.abb += ((ST.fari === 'abb' ? 1 : 0) - MIOFARO.abb) * Math.min(1, dt * 12);
+    if (on > 0.01) { if (faroG % 5 === 0) muro(MIOFARO, car.x, car.y, car.z, car.yaw); verso(MIOFARO); metti(MIOFARO, car.x, car.y, car.z, car.yaw, Math.sin(car.pitch || 0), FARO_K * FASCI.k * on * (0.25 + 0.75 * notte) * (v.bici ? 0.3 : v.two ? 0.8 : 1), MIOFARO.abb, v.L, -1); }
+  }
+  if (notte > 0.01 && FASCI.n > 1 && OPT.traffic !== 'off') {
+    const m = traffic.cars; let g = 0;
+    for (const c of m) {
+      if (c.dead || c.fly || c.burn || c.wreck || c.rib) continue; const dx = c.x - cx, dz = c.z - cz, d = Math.hypot(dx, dz); if (d > 150) continue;
+      // conta di più chi illumina la scena: il punto venti metri davanti al suo muso
+      const k = Math.hypot(dx + Math.sin(c.yaw) * 20, dz + Math.cos(c.yaw) * 20); if ((faroG + g++) % 24 === 0) { muro(c, c.x, c.y, c.z, c.yaw); c.abbV = abbagliante(c, m); }
+      verso(c); c.abb = (c.abb || 0) + ((c.abbV || 0) - (c.abb || 0)) * Math.min(1, dt * 6); metti(c, c.x, c.y, c.z, c.yaw, Math.sin(c.pitch || 0), FARO_K * FASCI.k * 0.9 * notte, c.abb, c.L, k);
+    }
+    const mio = FA.length && FA[0].k < 0 ? 1 : 0; FA.sort((a, b) => a.k - b.k); const P = FASCI.n, cut = FA.length > P ? Math.min(120, FA[P].k) : 120;
+    for (let i = mio; i < FA.length; i++) { const o = FA[i], f = clamp((cut - o.k) / (0.3 * cut), 0, 1); o.I *= f; }
+  }
+  fariUpdate(FA);
+}
+// chi guida nel traffico tiene gli abbaglianti solo dove non ci sono lampioni e nessuno gli viene incontro o gli sta davanti
+function abbagliante(c, m) {
+  if (Math.abs(c.v) < 8 || c.man) return 0; const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw), via = (x, z) => { const dx = x - c.x, dz = z - c.z, a = dx * sx + dz * sz; return a < 3 || a > 130 || Math.abs(dx * sz - dz * sx) > 6 + a * 0.12; };
+  if (!via(car.x, car.z) || (ST.mode === 'foot' && !via(hero.x, hero.z))) return 0; for (const q of m) if (q !== c && !q.dead && !via(q.x, q.z)) return 0;
+  let luce = false; world.lampadeVicine(c.x + sx * 15, c.z + sz * 15, 32, () => { luce = true; }); return luce ? 0 : 1;
 }
 // luci della città che fanno luce davvero (js/daynight.js): i lampioni vicini a dove guarda la camera, il riverbero dei fari
 // davanti ai veicoli del traffico (un po' meno importanti) e ai miei; in ordine di distanza, i primi accesi, gli altri restano macchie e aloni
@@ -2974,13 +2999,9 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
     if (!LUCE.C) for (const d of INT.near) { const s = Math.sin(d.a), c = Math.cos(d.a), x = d.x + s * 0.9, z = d.z + c * 0.9; add(x, d.y + 2.1, z, 4.5, 0.45, WARM, Math.hypot(x - cx, z - cz) * 0.9); }   // porte dei negozi accese (in alta la luce delle vetrine sta nella trama)
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
     CAMPI.lampade(cx, cz, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d * 0.8));   // (gt59 campo)
-    if (OPT.traffic !== 'off') for (const c of traffic.cars) {
-      if (c.dead || c.fly || c.burn || c.wreck || c.rib) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 70) continue;
-      const f = c.L / 2 + 4; add(c.x + Math.sin(c.yaw) * f, c.y + 2.2, c.z + Math.cos(c.yaw) * f, 11, 0.6, HEAD, d * 1.25 + 4);
-    }
     RESCUE.lights(add, ST.t, cp);
-    if (ST.mode === 'car' && ST.fari !== 'off' && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF)) { const v = VEHICLES[NOW.veh], f = v.L / 2 + 5; add(car.x + Math.sin(car.yaw) * f, car.y + 2.4, car.z + Math.cos(car.yaw) * f, 15, 0.8, HEAD, 0); }
   }
+  if (cam === camera) fasci(cx, cz); else fariUpdate(FA);
   LS.sort((a, b) => a.k - b.k);
   // sulle auto si specchiano le sei luci più vicine, lampioni compresi
   LR.length = 0; for (const o of LS) LR.push(o); let m = 0;
@@ -3259,7 +3280,7 @@ function frame(now) {
   for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; if (w.prop || car.S.volo) w.spin.rotation.x = car.wheelRot; else { const d = car.wheelRot - giroV[0] + (w.front ? 0 : car.rotR - giroV[1]); if (d) w.spin.rotation.x = (w.spin.rotation.x + passoVisto(d, passoMax(w.spin.geometry))) % (Math.PI * 2); } if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   giroV[0] = car.wheelRot; giroV[1] = car.rotR;
   poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
-  NOW.night(ST.mode === 'car' || CORSA.on || (car.S.volo && car.fly) ? luciMie() : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
+  NOW.night(ST.mode === 'car' || CORSA.on || (car.S.volo && car.fly) ? luciMie() * (ST.fari === 'abb' ? 1.7 : 1) : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand || car.reg > 0.08), car.gear === -1);   // reg: anche il recupero di un'elettrica accende gli stop (gt65)
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo

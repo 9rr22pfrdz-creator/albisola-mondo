@@ -9,7 +9,7 @@ import * as THREE from 'three';
 export const NB = 8, LATO = 128, TT = 200, FINE = 700;
 const P = TT / LATO, DIR = 96, ORLO = 42, EPS = 2e-4, NP = LATO * LATO;
 export const AMBRA = [1.0, 0.6, 0.26], BIANCA = [0.86, 0.92, 0.88], VETRINA = [1.0, 0.8, 0.55];
-export const LUCE = { M: new Float32Array(4), k: 1, T: null, C: null, posti: [], fatti: 0, ms: 0 };   // M: angolo del mondo x e z, 1 / lato della trama, forza (0 = spenta)
+export const LUCE = { M: new Float32Array(4), k: 1.35, T: null, C: null, posti: [], fatti: 0, ms: 0 };   // M: angolo del mondo x e z, 1 / lato della trama, forza (0 = spenta)
 
 const A = new Float32Array(NP), DX = new Float32Array(NP), DZ = new Float32Array(NP), H = new Float32Array(NP), W = new Float32Array(NP), TI = new Float32Array(NP), VE = new Float32Array(NP), PF = new Float32Array(DIR + 1);
 const CO = Float32Array.from({ length: DIR }, (_, i) => Math.cos((i + 0.5) / DIR * 2 * Math.PI)), SI = Float32Array.from({ length: DIR }, (_, i) => Math.sin((i + 0.5) / DIR * 2 * Math.PI));
@@ -35,16 +35,19 @@ function muri(x, y, z, R, B) {
   PF[DIR] = PF[0]; return n;
 }
 const velo = (w) => (w <= 0 ? 1 : w >= 1 ? 0 : 1 - w * w * (3 - 2 * w));
-// un riquadro. lampade: [x, y, z, altezza sulla strada, tinta]; vetrine: [xa, za, xb, zb, normale x, normale z, piede]. Si ferma ogni tanto (yield)
+// La luce di un lampione stradale non è una pozza tonda: l'ottica la stende lungo la via, dove arriva quasi fino al palo dopo, un po' in avanti sulla carreggiata
+// e poco dietro (gt91, chiesto guardando le vie vere). g = [x, z, verso]: da che parte guarda il braccio; verso 1 palo a lato, 2 appesa in mezzo (uguale dai due lati)
+const FORMA = { lungo: 2.0, largo: 1.35, dietro: 0.85, piazza: 1.65, forza: 0.36 };
+// un riquadro. lampade: [x, y, z, altezza sulla strada, tinta, g]; vetrine: [xa, za, xb, zb, normale x, normale z, piede]. Si ferma ogni tanto (yield)
 export function* cuoci(ox, oz, lampade, palazzi, vetrine, out, tin) {
   for (const a of [A, DX, DZ, H, W, TI, VE]) a.fill(0); let n = 0;
-  for (const [x, y, z, h, t] of lampade) {
-    if (!(h > 0)) continue; const R = Math.min(ORLO, 4.6 * h), R2 = R * R, I = 0.38 * h, k2 = 1 / (1.3 * h) ** 2, h2 = h * h;
+  for (const [x, y, z, h, t, g] of lampade) {
+    if (!(h > 0)) continue; const R = Math.min(ORLO, (g ? 6.4 : 5.2) * h), R2 = R * R, I = FORMA.forza * h, h2 = h * h, gx = g ? g[0] : 0, gz = g ? g[1] : 1, av = g && g[2] === 1 ? 0.3 * h : 0, kl = 1 / (FORMA[g ? 'lungo' : 'piazza'] * h) ** 2, ka = 1 / (FORMA[g ? 'largo' : 'piazza'] * h) ** 2, kd = g && g[2] === 1 ? 1 / (FORMA.dietro * h) ** 2 : ka;
     const i0 = Math.max(0, Math.ceil((x - R - ox) / P - 0.5)), i1 = Math.min(LATO - 1, Math.floor((x + R - ox) / P - 0.5)), j0 = Math.max(0, Math.ceil((z - R - oz) / P - 0.5)), j1 = Math.min(LATO - 1, Math.floor((z + R - oz) / P - 0.5));
     if (i0 > i1 || j0 > j1) continue; const chiuso = muri(x, y, z, R, palazzi) > 0;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const dx = x - (ox + (i + 0.5) * P), dz = z - (oz + (j + 0.5) * P), d2 = dx * dx + dz * dz; if (d2 >= R2) continue;
-      const u = 1 + d2 * k2, f = 1 - d2 / R2; let a = I * f * f / (u * Math.sqrt(u)); const e = EPS * f * f;   // la pozza di un lampione vero (coseno per inverso del quadrato, un po' allargata), spenta piano al bordo
+      const l0 = dx * gz - dz * gx, b0 = -(dx * gx + dz * gz) - av, u = 1 + l0 * l0 * kl + b0 * b0 * (b0 < 0 ? kd : ka), f = 1 - d2 / R2; let a = I * f * f / (u * Math.sqrt(u)); const e = EPS * f * f;   // la pozza di un lampione vero (coseno per inverso del quadrato, un po' allargata), spenta piano al bordo
       if (chiuso) { const d = Math.sqrt(d2) - 1.6, g = (Math.atan2(-dz, -dx) / (2 * Math.PI) * DIR + DIR - 0.5) % DIR, k = g | 0, q = g - k; a *= velo((d - PF[k]) / 2) * (1 - q) + velo((d - PF[k + 1]) / 2) * q; }   // 1,6 m dentro il muro è ancora luce: la faccia del muro sta sul punto giusto
       const o = j * LATO + i, w = a + e, l = w / Math.sqrt(d2 + h2); A[o] += a; W[o] += w; DX[o] += dx * l; DZ[o] += dz * l; H[o] += y * w; TI[o] += t * w;
     }
@@ -89,7 +92,7 @@ ${tinta ? 'uniform mediump sampler2D uLuceC[ 1 ];\nuniform float uLuceV[ 1 ];' :
 `;
   C.lights_fragment_end += `
 vec3 luP = vec3( 0.0 ); mat3 luV = mat3( viewMatrix );
-if ( uLuceM.w > 0.0 || uLampP[ 0 ].w > 0.0 ) luP = geometryPosition * luV + cameraPosition;   // il punto nel mondo: serve anche alle luci vive (js/daynight.js)
+if ( uLuceM.w > 0.0 || uLampP[ 0 ].w > 0.0 || uFaroP[ 0 ].w > 0.0 ) luP = geometryPosition * luV + cameraPosition;   // il punto nel mondo: serve anche alle luci vive (js/daynight.js)
 if ( uLuceM.w > 0.0 ) {
 	float luD = dot( geometryPosition, geometryPosition ); vec2 luG = max( vec2( 1.0 ), fwidth( luP.xz ) * ${(1 / P).toFixed(3)} );   // quanti punti della trama copre un punto dello schermo (qui il ramo è uguale per tutti: la derivata vale)
 	if ( luD < ${(FINE * FINE).toFixed(1)} ) {
@@ -114,7 +117,12 @@ export function luceCitta(k, vetrine = 0) { LUCE.M[3] = k * LUCE.k; if (LUCE.uV)
 
 // i lampioni lontani (sezione lam di data/lontano.bin: x, y, z, altezza se > 1), riquadro per riquadro
 const LON = new Map();
-export function luceLontana(L, x0, z0, quota) { for (let q = 0; q < L.length; q += 4) { const x = L[q], y = L[q + 1], z = L[q + 2], k = Math.floor((x - x0) / TT) + '_' + Math.floor((z - z0) / TT), h = L[q + 3] > 1 ? L[q + 3] : lim(y - quota(x, z), 3.6, 9); if (!LON.has(k)) LON.set(k, []); LON.get(k).push([x, y, z, h, tintaDi(x, z)]); } }
+export function luceLontana(L, x0, z0, quota) {
+  const G = new Map();
+  for (let q = 0; q < L.length; q += 4) { const x = L[q], y = L[q + 1], z = L[q + 2], k = Math.floor((x - x0) / TT) + '_' + Math.floor((z - z0) / TT), h = L[q + 3] > 1 ? L[q + 3] : lim(y - quota(x, z), 3.6, 9); if (!LON.has(k)) { LON.set(k, []); G.set(k, []); } const l = [x, y, z, h, tintaDi(x, z), null]; LON.get(k).push(l); G.get(k).push(l); }
+  // di queste non si sa da che parte guarda il braccio: la via va verso il lampione più vicino della fila
+  for (const T of G.values()) for (const a of T) { let m = 48, v = null; for (const b of T) { if (b === a) continue; const d = Math.hypot(b[0] - a[0], b[2] - a[2]); if (d > 7 && d < m) { m = d; v = b; } } if (v) a[5] = [-(v[2] - a[2]) / m, (v[0] - a[0]) / m, 2]; }
+}
 // qualche via ha le lampade bianche nuove: a zone di 120 m, sempre le stesse
 export function tintaDi(x, z) { const a = Math.floor(x / 120), b = Math.floor(z / 120), s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) < 0.05 ? 1 : 0; }
 

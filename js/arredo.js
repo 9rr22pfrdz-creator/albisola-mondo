@@ -275,7 +275,7 @@ export function cavi(L, luci, terra) {
       const [x, y, z] = A(f), n = 10, R = 0.27, y0 = y - 0.4, V = (k, rr, h) => { const a = k * Math.PI * 2 / n; return [x + Math.cos(a) * rr, y0 + h, z + Math.sin(a) * rr]; };
       for (let k = 0; k < n; k++) { tr(V(k, R, 0), V(k, R * 0.8, 0.15), V(k + 1, R, 0), CP); tr(V(k + 1, R, 0), V(k, R * 0.8, 0.15), V(k + 1, R * 0.8, 0.15), CP); tr(V(k, R * 0.8, 0.15), [x, y0 + 0.24, z], V(k + 1, R * 0.8, 0.15), CP); tr(V(k, R * 0.92, 0.01), V(k + 1, R * 0.92, 0.01), [x, y0 - 0.05, z], LU); }
       for (const [a, b] of [[0.02, 0], [-0.02, 0], [0, 0.02], [0, -0.02]]) { const c = [x + a, y0 + 0.2, z + b], d = [x + b, y0 + 0.2, z - a], e = [x + b, y, z - a], g = [x + a, y, z + b]; tr(c, g, d, CP); tr(d, g, e, CP); }
-      const gy = terra(x, z); luci.push([x, y0 - 0.1, z, gy, Math.min(13, 5 + (y0 - gy) * 1.1), 0.85]);
+      const gy = terra(x, z), q = [x, y0 - 0.1, z, gy, Math.min(13, 5 + (y0 - gy) * 1.1), 0.85]; q.g = [dx / l, dz / l, 2]; luci.push(q);   // g: il cavo attraversa la via (js/luce.js)
     }
   }
   return { p: P, n: M, u: U };

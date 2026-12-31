@@ -8,7 +8,7 @@ import { icona } from './icone.js?v=gt90';
 const $ = (s) => document.querySelector(s);
 const vista = (s) => !$(s).classList.contains('hide');
 const piu = (a, b) => (Math.abs(a) > Math.abs(b) ? a : b);
-export const FARI = { auto: 'Fari automatici', on: 'Fari accesi', off: 'Fari spenti' };
+export const FARI = { auto: 'Fari automatici', on: 'Anabbaglianti', abb: 'Abbaglianti', off: 'Fari spenti' };
 
 export class Controller {
   constructor(joy, H) {

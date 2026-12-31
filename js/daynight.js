@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { ARIA, TONO, STATO, ARIA_VELO } from './aria.js?v=gt90';   // (gt91) per primo: cambia i pezzi di shader di three.js
 import { luceCitta, tintaDi, LUCE } from './luce.js?v=gt90';
+import { fariUpdate } from './fari.js?v=gt90';
 
 const C = (h) => new THREE.Color(h);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -233,6 +234,7 @@ if ( uLampP[ 0 ].w > 0.0 ) {
 const RSEL = 95, SCELTE = [];
 // lampioni: null nelle stanze e negli specchi (la trama della città si spegne); in città l'elenco di quelli da specchiare sulle auto
 export function lampUpdate(camera, list, lampioni = null) {
+  if (!lampioni) fariUpdate(null);
   luceCitta(lampioni ? DN.lamps : 0, lampioni ? DN.u.uShop.value / Math.max(DN.lamps, 1e-3) : 0); riflessi(camera, lampioni || list);
   const n = LAMPS.n; if (!n) return;
   const P = LAMPS.P, Q = LAMPS.Q, on = DN.lamps; let w = 0;

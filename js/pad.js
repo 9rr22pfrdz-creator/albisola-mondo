@@ -62,7 +62,7 @@ export const NOMI_SCHEMI = [['predefinito', 'Predefinito'], ['classico', 'Classi
 export const CONTESTI = [['piedi', 'A piedi'], ['mira', 'Mirando'], ['auto', 'In auto'], ['moto', 'In moto'], ['bici', 'In bici'], ['barca', 'In barca'], ['aereo', 'In aereo'], ['elicottero', 'In elicottero'], ['caduta', 'In caduta e col paracadute'], ['mappa', 'Sulla mappa'], ['foto', 'Modalità foto'], ['menu', 'Nei menu']];
 // che cosa fa ogni azione, in parole; con contesto.azione dove la parola cambia
 const PAROLE = {
-  muovi: 'Sterzo', guarda: 'Visuale', gas: 'Gas', freno: 'Freno e retromarcia', mano: 'Freno a mano', sali: 'Scendi', clacson: 'Clacson o sirena', nos: 'NOS, se montato, mentre dai gas', fari: 'Fari: accesi, spenti, automatici',
+  muovi: 'Sterzo', guarda: 'Visuale', gas: 'Gas', freno: 'Freno e retromarcia', mano: 'Freno a mano', sali: 'Scendi', clacson: 'Clacson o sirena', nos: 'NOS, se montato, mentre dai gas', fari: 'Fari: abbaglianti, spenti, automatici',
   marciaSu: 'Marcia su (cambio manuale)', marciaGiu: 'Marcia giù (cambio manuale)', dietro: 'Guarda dietro', radio: 'Radio', radioPrec: 'Stazione prima', radioSucc: 'Stazione dopo', radioVia: 'Radio accesa o spenta', ritirati: 'Ritirati dalla gara',
   accetta: 'Accetta, riprova', rifiuta: 'Rifiuta, chiudi', camera: 'Cambia camera', strada: 'Rimetti in strada', mappa: 'Mappa', menu: 'Menu', impenna: 'Impennata, col gas',
   scatto: 'Scatto', salta: 'Salta, scavalca', colpisci: 'Pugni e calci', ricarica: 'Ricarica', mira: 'Mira, o guardia', spara: 'Spara, lancia, colpisci', fondina: 'Fondina, o riprendi l\'arma', ruota: 'Ruota delle armi', scambia: 'Arma di prima', bersSx: 'Bersaglio a sinistra', bersDx: 'Bersaglio a destra',
