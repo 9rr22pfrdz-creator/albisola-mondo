@@ -114,7 +114,8 @@ export function stepVolo(car, dt, inp) {
     A.prep = 1; A.basso = car.y - g < 260;
   }
   if (A.prep) A.prep = !prepara(w, car.x, car.z, A.basso);   // gli indici di quello che si può urtare, un po' per volta prima che servano (gt71)
-  if (P.heli) heliStep(car, A, P, dt, thr, brk, pw);
+  if (A.rotta) { const q = A.rotta(dt); car.x = q[0]; car.y = q[1]; car.z = q[2]; car.fly = car.air = true; setPose(A, q[3], q[4], q[5]); A.V = [q[6], q[7], q[8]]; A.eng = 0.8; A.spool = 1; A.lev = 0.8; A.flying = 9; car.u = Math.hypot(q[6], q[8]); pose(car, A); }   // (gt94) la prova di volo: va per la sua rotta, uguale su ogni telefono
+  else if (P.heli) heliStep(car, A, P, dt, thr, brk, pw);
   else wingStep(car, A, P, dt, thr, brk, pw, inp);
   if (car.sink) { car.sink += dt; const g = w.groundAt(car.x, car.z); car.y = Math.max(-car.sink * 0.45, g - 0.4); car.pitch += (-0.16 - car.pitch) * Math.min(1, dt * 0.5); car.u *= 1 - Math.min(1, dt); }
   if (!(car.fly && Math.abs(car.x) < 1e6)) guard(car, A);

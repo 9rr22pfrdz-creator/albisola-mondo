@@ -3,14 +3,16 @@ Lo usano terreno.py (quote dei nodi) e muraglie.py (taglio e facce). Da solo e' 
     [N=righe] python3 tools/vie_quote.py [x0 z0 x1 z1]"""
 import json, math, os, sys, collections
 import numpy as np, shapely
-from scipy import ndimage
+from scipy import ndimage, sparse
+from scipy.sparse.linalg import spsolve
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union, substring
 import terreno as T; I = T.I
 PROFILI = os.path.join(T.ROOT, 'data-src', 'vie_profili.json')   # rifatto a ogni giro di terreno.py
 RIPIDA = .24   # pendenza massima di una via
-TRAV, MIN, VIA, FASCIA = .06, .8, 28., 4.3   # pendenza di traverso massima; salto minimo di un muro; fin dove da una via si taglia; larghezza della zona di sopra
+ONDA, DOSSO, PIAZZA = 55., 32., 45.   # (gt94) sotto queste lunghezze (m) un'ondulazione della carreggiata, o di una piazza, e' rumore delle misure e si toglie
+TRAV, MIN, VIA, FASCIA = .025, .8, 28., 4.3   # pendenza di traverso massima; salto minimo di un muro; fin dove da una via si taglia; larghezza della zona di sopra
 # rampa fra i due muri di via Papa Sisto IV: dal piazzale (6,3 m) al piano della ferrovia (12,4). La quota e' la cima del muro di sotto (carta regionale; il muro doppio si vede nelle foto)
 RAMPE = [[(181, 272.5, 6.3), (174, 275, 6.7), (139, 283.5, 8.1), (129, 286, 8.5), (110, 291.5, 8.8), (95, 298, 9.6), (84, 303, 10.1), (59.5, 317.5, 11), (30, 336.5, 12.4)]]
 def riquadri(Z):
@@ -34,7 +36,7 @@ def lastre(Z):   # marciapiedi, isole, aiuole e asfalto posati: poligoni
     return [g for p in P for g in getattr(p, 'geoms', [p]) if g.geom_type == 'Polygon' and g.area > .05]
 class Vie:
     def __init__(s, Z, quota, prima=None):   # quota(x, z): terreno di partenza (vettori), o i profili gia' calcolati da terreno.py (PROFILI)
-        s.L, s.w, s.q, s.n, s.k = [], [], [], [], []; pro = json.load(open(PROFILI)) if quota is None else None
+        s.L, s.w, s.q, s.n, s.k, s.r = [], [], [], [], [], []; pro = json.load(open(PROFILI)) if quota is None else None
         for k_, t in riquadri(Z):
             for n_, r in enumerate(t.get('rd', [])):
                 if len(r[4]) < 4 or 'utostrad' in r[0]: continue
@@ -50,10 +52,33 @@ class Vie:
                     g = LineString([c[:2] for c in R_])
                     if g.buffer(3, cap_style='flat').contains(l.interpolate(.5, normalized=True)) and l.intersection(g.buffer(4)).length > .8 * l.length:
                         c = np.r_[0, np.cumsum([math.dist(u[:2], v[:2]) for u, v in zip(R_, R_[1:])])]; y = np.interp([g.project(Point(v)) for v in p], c, [v[2] for v in R_])
-                m = min(12, k - 1); e = np.concatenate([2 * y[0] - y[m:0:-1], y, 2 * y[-1] - y[-2:-m - 2:-1]]); y = ndimage.gaussian_filter1d(e, 3.5)[m:m + k]
-                s.L.append(l); s.w.append(r[2]); s.q.append((d, y)); s.n.append(r[0]); s.k.append(f'{k_} {n_}')
+                rampa = any(LineString([c[:2] for c in R_]).distance(l.interpolate(.5, normalized=True)) < 3 for R_ in RAMPE)
+                s.L.append(l); s.w.append(r[2]); s.q.append((d, y)); s.n.append(r[0]); s.k.append(f'{k_} {n_}'); s.r.append(rampa)
         s.T = STRtree(s.L)
-        if prima is not None and s.L: s.spiana(prima)
+        if prima is not None and s.L: s.liscia(Z); s.spiana(prima); s.liscia(Z, DOSSO)
+    def liscia(s, Z, tonda=0):   # tonda: solo gli spigoli lasciati dal limite di pendenza, arrotondati su questi metri
+        """(gt94) Il profilo di tutte le vie insieme. Le quote della carta ballano di 20-40 cm da un vertice all'altro, e il terreno che le segue faceva cunette e gobbe che nella realta' non ci sono
+        (piazza Dante, segnalata dall'utente). Si cerca la rete piu' liscia che passa in mezzo alle misure: sotto ONDA metri niente su e giu', le misure sbagliate perdono peso, agli incroci le vie
+        hanno la stessa quota e chi prosegue dritto lo fa senza spigoli. Restano ferme le testate dei ponti, le rampe e i bordi della zona."""
+        ini = np.r_[0, np.cumsum([len(d) for d, _ in s.q])]; Y = np.concatenate([y for _, y in s.q]); XZ = np.concatenate([shapely.get_coordinates(shapely.line_interpolate_point(l, d)) for l, (d, _) in zip(s.L, s.q)]); N = len(Y); via = np.repeat(np.arange(len(s.L)), np.diff(ini)); W0 = np.ones(N); P_ = shapely.points(XZ); T_ = STRtree(P_)
+        F = [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI + T.VARCHI] + [Point(q[k], q[k + 2]).buffer(5) for _, t in riquadri(Z) for b in t.get('br', []) for q in [b.get('p') or []] if len(q) >= 6 for k in (0, len(q) - 3)]
+        F += [p.buffer(4) for p in T.autostrada(Z)]; W0[np.unique(STRtree(F).query(P_, predicate='intersects')[0])] = 60; W0[np.isin(via, np.nonzero(s.r)[0])] = 60; W0[T.fuori(Z, XZ[:, 0], XZ[:, 1]) > T.BORDO - 5] = 60
+        m = np.concatenate([np.arange(i + 1, j - 1) for i, j in zip(ini, ini[1:]) if j - i > 2] or [np.zeros(0, int)]); R3 = [np.stack([m - 1, m, m + 1], 1)]   # tre stazioni di fila: la loro curvatura
+        capi = np.unique(np.r_[ini[:-1], ini[1:] - 1]); dentro = {}; [dentro.update({int(i): int(i) + 1, int(j) - 1: int(j) - 2}) for i, j in zip(ini, ini[1:])]; u, v = T_.query(P_[capi], predicate='dwithin', distance=.8); u = capi[u]; k = via[u] != via[v]; u, v = u[k], v[k]; best = {}; stesso = abs(Y[u] - Y[v]) < 1.2; u, v = u[stesso], v[stesso]
+        for a, b in zip(u, v):   # chi prosegue dritto oltre l'incrocio (o oltre il bordo del riquadro)
+            if int(b) not in dentro: continue
+            p, q = XZ[dentro[int(a)]] - XZ[a], XZ[dentro[int(b)]] - XZ[b]; c = -(p @ q) / ((math.hypot(*p) * math.hypot(*q)) or 1)
+            if c > .75 and (int(a) not in best or c > best[int(a)][0]): best[int(a)] = c, int(b)
+        G3 = [(dentro[a], a, dentro[b]) for a, (_, b) in best.items()]; R3.append(np.array(G3).reshape(-1, 3)); R3 = np.concatenate(R3).astype(int); n3 = len(R3)
+        C = sparse.csr_matrix((np.tile([1., -2., 1.], n3), (np.repeat(np.arange(n3), 3), R3.ravel())), shape=(n3, N)); nt = len(u); E = sparse.csr_matrix((np.tile([1., -1.], nt), (np.repeat(np.arange(nt), 2), np.stack([u, v], 1).ravel())), shape=(nt, N))
+        # vie affiancate sullo stesso asfalto (piazze, carreggiate doppie): quasi alla stessa quota, se gia' lo erano
+        x = np.concatenate([np.arange(i, j, 3) for i, j in zip(ini, ini[1:])]); a, b = T_.query(P_[x], predicate='dwithin', distance=9.); a = x[a]; w = np.array(s.w); d = np.hypot(*(XZ[a] - XZ[b]).T); k = (via[a] < via[b]) & (d < w[via[a]] + w[via[b]] + .5) & (d > .8) & (abs(Y[a] - Y[b]) < .5); a, b, d = a[k], b[k], d[k]; na = len(a); A = sparse.csr_matrix((np.tile([1., -1.], na), (np.repeat(np.arange(na), 2), np.stack([a, b], 1).ravel())), shape=(na, N))
+        K = lambda onda: C.T @ C * (onda / 2 / math.pi) ** 4 + E.T @ E * 200. + A.T @ sparse.diags(.25 / (1 + d)) @ A
+        if tonda: y = spsolve((K(tonda) + sparse.diags(W0)).tocsc(), W0 * Y); s.q = [(d_, y[i:j]) for (d_, _), i, j in zip(s.q, ini, ini[1:])]; return
+        K1 = K(ONDA); W = W0.copy(); y = Y
+        for giro in range(8): y = spsolve((K1 + sparse.diags(W)).tocsc(), W * Y); r = Y - y; W = np.where(W0 > 1, W0, 1 / (1 + (r / .3) ** 2))
+        t = spsolve((K(DOSSO) + sparse.diags(W0)).tocsc(), W0 * (Y - y)); y = y + t * (1 - 1 / (1 + (t / .28) ** 4))   # i dossi veri delle vie di collina: quello che resta fuori per piu' di DOSSO metri di fila, e di piu' di una spanna, non e' rumore, e torna
+        e = abs(y - Y)[W0 < 2]; print('profili lisciati: spostati', np.percentile(e, [50, 90, 99]).round(2), 'massimo', e.max().round(2), '| incroci', nt, 'affiancate', na); s.q = [(d_, y[i:j]) for (d_, _), i, j in zip(s.q, ini, ini[1:])]
     def spiana(s, prima):
         """Pendenze impossibili = misure prese dal livello sbagliato. Il limite vale su tutta la rete insieme, incroci compresi, se no due vie che si toccano finiscono a quote diverse (scalino).
         giu e su sono le due superfici piu' vicine che rispettano il limite, sotto e sopra; fra le due si sta dalla parte del terreno di prima. Dove la pendenza andava bene non cambia niente."""
@@ -82,13 +107,11 @@ def tratti(Z, V, quota, parla=print):
     """Tratti di muro da fare: {l: linea, y: cima ogni metro, su: 1 se di sopra c'e' una via, z: zona di sopra (poligono), t: tipo}. quota = terreno corretto sulle vie."""
     S = collections.Counter(); LA = lastre(Z); TL = STRtree(LA); g1 = lambda x, z: float(quota(np.array([x]), np.array([z]))[0]); NO = []; CASE = []; OUT = []
     for _, t in riquadri(Z):
-        for b in t.get('br', []):
-            p = b.get('p') or []
-            if len(p) >= 6: NO.append(LineString(list(zip(p[::3], p[1::3]))).buffer(b.get('w', 6) / 2 + 2.5))
         for b in t.get('b', []): CASE.append(Polygon(list(zip(b['r'][::2], b['r'][1::2]))).buffer(-.25))
     NO += [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI + T.VARCHI]; TN, TC = STRtree(NO), STRtree(CASE); SV = [l.buffer(w, cap_style='flat') for l, w in zip(V.L, V.w)]; TS = STRtree(SV)
     for q, tipo in T.muri(Z):
         l0 = LineString([a[:2] for a in q])
+        if T.fuori(Z, *np.array(l0.interpolate(.5, normalized=True).coords[0])) > 0: S['fuori zona'] += round(l0.length); continue
         if l0.length < 2 or not len(V.T.query(l0, predicate='dwithin', distance=VIA)): S['lontani'] += round(l0.length); continue
         s0 = np.r_[0, np.cumsum([math.dist(a[:2], b[:2]) for a, b in zip(q, q[1:])])]; y0 = [a[2] for a in q]; n = max(3, round(l0.length) + 1); D = np.linspace(0, l0.length, n); C = np.interp(D, s0, y0); X = shapely.get_coordinates(shapely.line_interpolate_point(l0, D)); ok = []
         ferma = unary_union([NO[k] for k in TN.query(l0, predicate='intersects')] + [CASE[k] for k in TC.query(l0, predicate='intersects')])
@@ -138,13 +161,10 @@ class Tratto:
         c = s.cima(x, z); p = V.piano(x, z, 5. if s.su else .3, sopra=c - (1.2 if s.su else MIN), sotto=c + (1.5 if s.su else 2.5))   # una via piu' in basso e' quella ai piedi del muro
         return p[0] if p else c
     def fronte(s): o = s.l.buffer(FASCIA, cap_style='flat').boundary; return s.z.boundary.difference(o.buffer(.35))   # il lato verso il basso: non il retro, non le testate
+SPIA = None   # per le prove: riceve tutto quello che nodi() ha in mano
 def nodi(Z, X0, Z0, H1, H0, visto, parla=print):
     """Quote finali dei nodi: H1 terreno con le misure della carta, H0 quello di partenza. Prima le vie (profilo dell'asse, poca pendenza di traverso), poi le fasce sopra i muri (quota della cima) e i piedi."""
     q = lambda A: (lambda x, z: ndimage.map_coordinates(A, [(np.asarray(z, float) - Z0) / T.G, (np.asarray(x, float) - X0) / T.G], order=1, mode='nearest')); V = Vie(Z, visto, q(H0)); json.dump({k: [round(float(v), 2) for v in q[1]] for k, q in zip(V.k, V.q)}, open(PROFILI, 'w'), separators=(',', ':')); NZ, NX = H1.shape; H = H1.copy(); FE = [p.buffer(4) for p in T.autostrada(Z)] + [Point(a, b).buffer(r) for a, b, r, _ in T.FERMI + T.VARCHI]
-    for _, t in riquadri(Z):
-        for b in t.get('br', []):
-            p = b.get('p') or []
-            if len(p) >= 6: FE += [LineString(list(zip(p[::3], p[1::3]))).buffer(b.get('w', 6) / 2 + 4)]
     TF = STRtree(FE); fermo = lambda x, z: len(TF.query(Point(x, z), predicate='intersects')) > 0
     fascia = unary_union([l.buffer(w + 8.5) for l, w in zip(V.L, V.w)]); shapely.prepare(fascia); jj, ii = np.mgrid[:NZ, :NX]; k = shapely.contains_xy(fascia, X0 + ii * T.G, Z0 + jj * T.G) & np.isfinite(H1); via = np.zeros(H.shape); n = 0
     def limita(j, i, v, e, d):
@@ -208,6 +228,18 @@ def nodi(Z, X0, Z0, H1, H0, visto, parla=print):
             if (j, i) in su_ or via[j, i] == 2 or any((j + a, i + b) in su_ for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0))) and P[j, i] < basso[j, i] or fermo(X0 + i * T.G, Z0 + j * T.G): continue
             H[j, i] = v[2, j, i] if P[j, i] > alto[j, i] else v[1, j, i]; punte += 1
     parla('punte isolate tolte', punte)
+    # (gt94) piazze, rotonde, marciapiedi, isole: fra una via e l'altra il suolo lastricato e' una superficie sola, liscia, che passa per le vie (i nodi sull'asfalto restano al profilo della via, a pochi centimetri). Si arriva 6 m oltre il bordo, se no l'ultima fila di mattonelle si piega. Un muro la interrompe
+    LA0 = lastre(Z); LA = [g.buffer(6.) for g in LA0]; TL = STRtree(LA); q = shapely.points(X0 + ii.ravel() * T.G, Z0 + jj.ravel() * T.G); las = np.zeros(NZ * NX, bool); las[np.unique(TL.query(q, predicate='intersects')[0])] = 1; a, b = TL.query(q, predicate='intersects'); posa = np.zeros(NZ * NX, bool); k = shapely.distance(q[a], np.array(LA0, object)[b]) < 1.; posa[a[k]] = 1; posa = posa.reshape(NZ, NX); las = (las.reshape(NZ, NX) | (via == 2)) & np.isfinite(H) & np.isfinite(H1)
+    for (j, i) in best: las[j, i] = 0
+    for j, i in zip(*np.nonzero(las)):
+        if fermo(X0 + i * T.G, Z0 + j * T.G): las[j, i] = 0
+    ix = -np.ones((NZ, NX), int); ix[las] = np.arange(las.sum()); U = T.Muri(Z); R = []
+    for dj, di in ((0, 1), (1, 0)):
+        c = np.zeros_like(las); c[dj:NZ - dj, di:NX - di] = las[dj:NZ - dj, di:NX - di] & las[:NZ - 2 * dj, :NX - 2 * di] & las[2 * dj:, 2 * di:]; j, i = np.nonzero(c); A, B = np.stack([X0 + (i - di) * T.G, Z0 + (j - dj) * T.G], 1), np.stack([X0 + (i + di) * T.G, Z0 + (j + dj) * T.G], 1); k = ~U.coperti(A, B); j, i = j[k], i[k]; R.append(np.stack([ix[j - dj, i - di], ix[j, i], ix[j + dj, i + di]], 1))
+    R = np.concatenate(R); nr = len(R); C = sparse.csr_matrix((np.tile([1., -2., 1.], nr), (np.repeat(np.arange(nr), 3), R.ravel())), shape=(nr, las.sum())); o = H[las]; su = via[las] == 2; W = np.where(su, 40., np.where(posa[las], 1., 8.)); K_ = C.T @ C * (PIAZZA / 2 / math.pi / T.G) ** 4
+    y = spsolve((K_ + sparse.diags(W)).tocsc(), W * o); y = o + .45 * np.tanh((y - o) / .45)   # mai piu' di mezzo metro: sui versanti la forma e' quella vera
+    parla('suolo lastricato lisciato: nodi', len(o), 'spostati', np.percentile(abs(y - o), [50, 90, 99]).round(2), 'massimo', abs(y - o).max().round(2)); H[las] = y
+    if SPIA: SPIA(locals())
     f = np.isfinite(H) & np.isfinite(H1); parla('nodi sulle vie', n, 'accanto ai muri', len(best), '| spostati dalle vie', np.percentile(abs(H - H1)[via > 0], [50, 90, 99]).round(2)); H[~f] = H1[~f]; return H, M
 def storte(Z, N=30):   # il suolo del gioco sulle vie contro il profilo dell'asse, a mezzo metro
     G = np.vectorize(lambda x, z: I.alt(x, z) if I.alt(x, z) is not None else np.nan, otypes=[float]); V = Vie(Z, G); P = []; tot = 0

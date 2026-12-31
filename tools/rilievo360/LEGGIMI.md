@@ -223,3 +223,11 @@ Problemi di questo giro:
 - **Percorrere a piedi ogni scala e rampa, nei due versi, a ogni versione**, anche quelle che andavano già: la prima scala dei bagni era chiusa già nella gt87.
 - Indici di `pv.no.wl` posizionali: chi aggiunge pezzi di muro li mette in fondo. Palazzi sospesi: confrontare base e terreno dei riquadri attuali con quelli della versione pubblicata, non con le quote salvate prima.
 - **Guardare da vicino il piede di ogni scala e rampa:** sotto l'ultimo gradino e all'imbocco serve sempre la faccia verticale fino al suolo più basso (`soglia` in `tools/salti.py`), se no si vede il cielo. Un marciapiede vecchio a cavallo di un muro diventa una lastra in salita: lo toglie `libera` in `js/pianta.js`, che guarda se a metà lato è staccato dal suolo.
+
+### Strade di nuovo lisce (gt94, 31-12-2026)
+
+- **Errore della gt88:** le quote della carta regionale sono giuste in media, ma ballano di 20-40 cm da un vertice all'altro. Il terreno le seguiva una per una e la rotonda di piazza Dante, piana nella realtà, aveva preso conche e gobbe (segnalato dall'utente). In tutta Albisola i metri di strada con cunette erano passati da circa 1.500 a 7.100.
+- **Rimedio (`Vie.liscia` in `tools/vie_quote.py`):** il profilo di tutte le vie si calcola insieme, con la rete più liscia che passa in mezzo alle misure: sotto 55 m di lunghezza niente su e giù, stessa quota agli incroci, le vie affiancate su una piazza quasi alla stessa quota. Fermi solo ponti, rampe e bordi della zona.
+- **I dossi veri delle vie di collina tornano:** quello che resta fuori per più di 32 m di fila e di più di una spanna non è rumore. Senza questo passo le strade ripide venivano spianate fino a un metro.
+- **Piazze, marciapiedi e isole sono una superficie sola:** si liscia anche il suolo fra una via e l'altra, fino a 6 m oltre il bordo, senza passare i muri e senza mai spostare più di mezzo metro.
+- **Prima di pubblicare un cambio di quote:** `python3 tools/rilievo/cunette.py b18c3b3c ORA` (la gt87 è il metro di paragone) e una vista ad altezza d'uomo delle piazze. I controlli della gt88 guardavano se le quote erano giuste e non se la strada era liscia.

@@ -8,7 +8,7 @@
 import { quota } from './lavori.js?v=gt93';
 import { STATO } from './aria.js?v=gt93';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const QUOTA = { traffico: 150, pedoni: 70, corsa: 62, piccoli: 130, ombre: 160, costruiti: 1.5 };   // metri sul suolo; corsa: m/s oltre cui niente traffico; costruiti: riquadri al secondo che si riescono a fare
+export const QUOTA = { traffico: 150, pedoni: 70, corsa: 62, piccoli: 130, ombre: 160, costruiti: [1.5, 9] };   // metri sul suolo; corsa: m/s oltre cui niente traffico; costruiti: riquadri al secondo che si riescono a fare, da quanti a quanti (gt94: lo si impara volando)
 export class Quota {
   // Q: { near, far } di main (QUAL); sun: la luce con l'ombra
   constructor(world, scene, camera, sun, Q) { this.w = world; this.scene = scene; this.cam = camera; this.sun = sun; this.Q = Q; this.k = 0; this.near0 = camera.near; this.on = false; this.alto = false; this.muti = false; this.small = false; this.h = 0; this.v = 0; this.vy = 0; this.edi = null; }
@@ -28,7 +28,9 @@ export class Quota {
   riquadri(x, z, vx, vz) {
     const W = this.w, R0 = this.Q.near, T = W.TILE, v = this.v, h = Math.max(0, this.h + Math.min(0, this.vy + 12) * 5), sfera = Math.sqrt(Math.max(0, R0 * R0 - (h * 0.85) ** 2));
     // quanti riquadri al secondo entrerebbero nel cerchio: se sono più di quelli che si costruiscono, il cerchio si stringe
-    const cap = v > 25 ? QUOTA.costruiti * T * T / (2 * v) + 60 : R0; let R = Math.min(sfera, Math.max(cap, h < 90 ? 230 : 0)); if (R < 150) R = 0;
+    // (gt94) quanti se ne riescono a fare dipende dal dispositivo: finché la fila resta corta il conto sale, se si allunga scende. Prima erano 1,5 per tutti, e col caccia la città compariva a 150 metri
+    const t = performance.now(), dt = Math.min(0.1, (t - (this.tq || t)) / 1000), F = W.pending() + W.buildQueue.length, [c0, c1] = QUOTA.costruiti; this.tq = t; if (!this.fa) this.fa = 3; if (v > 25) this.fa = clamp(this.fa * (1 + dt * (F > 7 ? -0.6 : F < 4 ? 0.35 : 0)), c0, c1);
+    const cap = v > 25 ? this.fa * T * T / (2 * v) + 60 : R0; let R = Math.min(sfera, Math.max(cap, h < 90 ? 230 : 0)); if (R < 150) R = 0;
     const lead = R ? Math.min(v * 1.7, R * 0.62) : 0, l = v || 1; W.nearR = R || 1; W.keepR = Math.max(R0 * (h > R0 ? 0.9 : 1) + 160, R + 160); W.update(x + vx / l * lead, z + vz / l * lead, quota(v > 40 ? 0.24 : 0.2, 1.8, 6));
   }
   terra() { const W = this.w; W.nearR = this.Q.near; W.keepR = 0; }

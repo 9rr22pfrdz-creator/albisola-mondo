@@ -6,7 +6,7 @@ tools/rilievo/incongruenze.py): si cerca la correzione piu' liscia che passa per
     python3 tools/terreno.py --rete     dopo corsie.py: le quote del traffico (data/net.json) seguono il terreno corretto
     python3 tools/terreno.py --prova DIR   non scrive niente: salva la correzione in DIR/quote.npy
 Va prima di salti.py; per annullare: ponti, muri, salti e poi questo."""
-import json, math, os, re, sys
+import functools, json, math, os, re, sys
 import numpy as np, shapely
 from scipy import sparse, ndimage
 from scipy.sparse.linalg import cg
@@ -51,6 +51,7 @@ def unisci(L, D=2.6):
                 if best is None or d < best[0]: best = d, b
             if best: b = best[1]; q = L[b][0]; L[a] = (p + (q if best[0] > .05 else q[1:]), L[a][1]); L.pop(b); mosso = True; break
     return L
+@functools.lru_cache(None)
 def muri(Z, terra=True):
     """Muri di sostegno della carta: linee (x, z, cima) col terreno di sopra a sinistra nel senso di shapely (in pianta, col nord in alto, a destra). Sopra il terreno sta alla quota della cima:
     provato sulle misure accanto ai muri, scarto tipico 3 cm; dall'altra parte sta ai piedi, 2,7 m piu' giu'."""
@@ -74,8 +75,11 @@ def pesi(P, X0, Z0, NX, NZ, ok, U):
     u, v = (P[:, 0] - X0) / G, (P[:, 1] - Z0) / G; i, j = np.clip(u.astype(int), 1, NX - 3), np.clip(v.astype(int), 1, NZ - 3); di, dj = (a.ravel() for a in np.meshgrid(np.arange(-1, 3), np.arange(-1, 3))); ii, jj = i[:, None] + di, j[:, None] + dj
     A = np.repeat(P[:, :2], 16, 0); B = np.stack([X0 + ii.ravel() * G, Z0 + jj.ravel() * G], 1); vis = ~U.coperti(A, B).reshape(-1, 16) & ok[jj, ii]; e = np.hypot(u[:, None] - ii, v[:, None] - jj)
     bil = np.clip(1 - abs(u[:, None] - ii), 0, 1) * np.clip(1 - abs(v[:, None] - jj), 0, 1); w = np.where(vis, bil, 0); s = w.sum(1); w2 = np.where(vis & (e < 1.7), 1 / (e + .1) ** 2, 0); w = np.where((s > .12)[:, None], w, w2); s = w.sum(1); return jj * NX + ii, w / np.maximum(s, 1e-9)[:, None], s > 0
+BORDO = 90.   # (gt94) oltre il confine della zona la correzione cala fino a niente in questi metri: prima finiva di colpo, e le vie a cavallo restavano inchiodate alle misure
+def fuori(Z, x, z): return np.maximum.reduce([Z[0] - x, x - Z[2], Z[1] - z, z - Z[3], 0. * x + 0. * z])
+def sfuma(Z, x, z): t = np.clip(1 - fuori(Z, x, z) / BORDO, 0, 1); return t * t * (3 - 2 * t)
 def campo(Z, parla=print):
-    X0, Z0, X1, Z1 = Z[0] - 100, Z[1] - 100, Z[2] + 100, Z[3] + 100; NX, NZ = int((X1 - X0) / G) + 1, int((Z1 - Z0) / G) + 1; H = np.full((NZ, NX), np.nan)
+    X0, Z0, X1, Z1 = Z[0] - 120, Z[1] - 120, Z[2] + 220, Z[3] + 220; NX, NZ = int((X1 - X0) / G) + 1, int((Z1 - Z0) / G) + 1; H = np.full((NZ, NX), np.nan)
     for i in range(int((X0 + 6800) // 200), int((X1 + 6800) // 200) + 1):
         for j in range(int((Z0 + 2800) // 200), int((Z1 + 2800) // 200) + 1):
             t = I.riq(-6799 + i * 200, -2799 + j * 200)
@@ -124,7 +128,7 @@ def campo(Z, parla=print):
     ix, c, s = pesi(P, X0, Z0, NX, NZ, ok, U); ix, c, y, W0 = ix[s], c[s], P[s, 2], P[s, 3]; J = sparse.csr_matrix((c.ravel(), (np.repeat(np.arange(len(y)), 16), ix.ravel())), shape=(len(y), N)); W = W0.copy(); r = None
     for giro in range(4):   # le misure che contraddicono le vicine perdono peso
         M = K + J.T @ sparse.diags(W) @ J; r, _ = cg(M, J.T @ (W * y), x0=r, rtol=1e-5, maxiter=3000, M=sparse.diags(1 / M.diagonal())); e = J @ r - y; W = W0 / (1 + (e / 1.2) ** 2)
-    r = r.reshape(NZ, NX); r[~ok] = 0; r[abs(r) < .06] = 0; e = J @ r.ravel() - y; parla('scarto dalle misure: prima', np.percentile(abs(y), [50, 90, 99]).round(2), 'dopo', np.percentile(abs(e), [50, 90, 99]).round(2), '| oltre 80 cm', int((abs(y) > .8).sum()), '->', int((abs(e) > .8).sum()))
+    r = r.reshape(NZ, NX); r[~ok] = 0; r[abs(r) < .06] = 0; J_ = J @ r.ravel(); r *= sfuma(Z, X0 + np.arange(NX)[None] * G, Z0 + np.arange(NZ)[:, None] * G); e = J_ - y; parla('scarto dalle misure: prima', np.percentile(abs(y), [50, 90, 99]).round(2), 'dopo', np.percentile(abs(e), [50, 90, 99]).round(2), '| oltre 80 cm', int((abs(y) > .8).sum()), '->', int((abs(e) > .8).sum()))
     parla('nodi cambiati di oltre 10 cm', int((abs(r) > .1).sum()), 'oltre 1 m', int((abs(r) > 1).sum()), 'estremi', r.min().round(1), r.max().round(1))
     def visto(x, z):   # terreno corretto in punti qualunque, senza guardare oltre i muri
         P = np.column_stack([np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float))]); ix, c, s = pesi(P, X0, Z0, NX, NZ, ok, U); m = (P[:, 0] > X0 + 2 * G) & (P[:, 0] < X0 + (NX - 4) * G) & (P[:, 1] > Z0 + 2 * G) & (P[:, 1] < Z0 + (NZ - 4) * G); return np.where(m & s & np.isfinite(H.ravel()[ix[:, 5]]), base(P) + (c * r.ravel()[ix]).sum(1), np.nan)
