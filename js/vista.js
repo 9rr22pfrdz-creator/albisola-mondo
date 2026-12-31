@@ -20,6 +20,10 @@ export class Vista {
   // al posto di renderer.render(scene, camera); si: false per disegnare tutto (foto)
   disegna(si = true) {
     const o = this.sun.shadow; if (!si) return this.r.render(this.s, this.c);
+    // (gt90) fra il sole sotto e la luna non ancora su la luce diretta è zero: nessuna ombra da rifare
+    if (this.sun.castShadow && o.autoUpdate && this.primaO && this.sun.intensity < 0.01) {
+      this.ombre = false; this.on = true; o.autoUpdate = false; try { this.prepara(); this.r.render(this.s, this.c); } finally { o.autoUpdate = true; this.on = false; if (this.traffico) this.traffico.semafori(null); this.w.fac.tutti(); } return;
+    }
     // in quota la mappa delle ombre resta com'è (js/quota.js): l'ultima si fa intera, che poi la camera gira
     this.ombre = this.sun.castShadow && o.autoUpdate; if (!this.ombre && this.primaO) o.needsUpdate = true; this.primaO = this.ombre;
     this.on = true; try { this.prepara(); this.r.render(this.s, this.c); } finally { this.on = false; if (this.traffico) this.traffico.semafori(null); this.w.fac.tutti(); }

@@ -2,8 +2,8 @@
 // pilastrini di pietra sopra le pile; accanto, più alto, il ponte celeste della passeggiata (la vecchia ferrovia) e il suo tratto di lungomare. Misure dalla carta regionale e
 // dalle foto; quota, larghezza e cordoli stanno nei riquadri (tools/ponti.py: br.mano dice al disegno generico di stare fermo, br.mr dove si alza il marciapiede).
 // Assi: s metri lungo il ponte, t verso il mare, y quota assoluta. La ringhiera pesa una sessantina di triangoli al metro: è disegnata solo coi ferri che si vedono.
-import { asse } from './luoghi_centro.js?v=gt89';
-import { TR } from './trame.js?v=gt89';
+import { asse } from './luoghi_centro.js?v=gt90';
+import { TR } from './trame.js?v=gt90';
 
 const sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k], impalcato = (S, id) => S.d.br.find((b) => b.id === id);
 // quota lungo l'impalcato (stessi punti del piano di guida)
