@@ -16,7 +16,7 @@ def a_mano(m, alto):   # dietro il muro (lato alto) fino a 1,5 m, davanti solo a
         o = l.interpolate(l.project(m)); e = m.distance(o)
         if e < (1.5 if m.y < o.y else .15) and alto > 1: return True
     return False
- FASCIA, MIN = Q.FASCIA, Q.MIN
+FASCIA, MIN = Q.FASCIA, Q.MIN
 def main():
     pr = json.load(open(PRIMA)) if os.path.exists(PRIMA) else {}; D = {}
     for k, v in pr.items():
