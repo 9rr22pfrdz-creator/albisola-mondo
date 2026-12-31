@@ -5,14 +5,14 @@
 // Bacino, busto e testa si decidono nello spazio della moto con l'inclinazione che devono avere davvero, poi mani e piedi tornano su manopole e pedane.
 // Il peso avanti e indietro resta: si siede indietro per impennare, si butta avanti e si puntella per gli stoppie.
 //   come HeroMoto di js/sella.js: ride(dt, car, gas, posa, forma, z), off(). È solo da vedere: la strada della moto non cambia
-import { Quaternion, Vector3, Euler } from 'three';
+import { Quaternion, Vector3, Euler, Matrix4 } from 'three';
 import { HeroMoto } from 'palestra:sella';
 import { manopole } from 'palestra:bikes';
-export const PILOTA = {
-  dritto: 0.75,     // andando piano, quanta della piega della moto il busto non segue (1: resta del tutto verticale)
-  piano: 70,        // km/h oltre cui non resta più dritto (lo è del tutto sotto metà)
-  sporge: 1,        // quanto tira fuori il bacino e si butta giù andando forte
-  forte: 100 };     // km/h da cui comincia a sporgersi (del tutto 55 km/h più su)
+export const PILOTA = {   // valori scelti dall'utente il 31-12-2026
+  dritto: 0.85,     // andando piano, quanta della piega della moto il busto non segue (1: resta del tutto verticale)
+  piano: 75,        // km/h oltre cui non resta più dritto (lo è del tutto sotto metà)
+  sporge: 0.55,     // quanto tira fuori il bacino e si butta giù andando forte
+  forte: 125 };     // km/h da cui comincia a sporgersi (del tutto 55 km/h più su)
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sst = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, A = 0.29, B = 0.3, C = 0.44, D = 0.4;   // braccio, avambraccio, coscia, gamba (js/foot.js)
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), q1 = new Quaternion(), q2 = new Quaternion(), qB = new Quaternion(), qC = new Quaternion(), qT = new Quaternion(), qi = new Quaternion(), O = new Vector3(), P = new Vector3(), G = new Vector3(), U = new Vector3(), E = new Euler();
 // rotazione nello spazio della moto: chino in avanti di p, girato di y (verso +x), poi inclinato di r verso +x
@@ -22,6 +22,14 @@ function ossa(ox, oy, a, b, sg, giro) {
   U.set(P.x - ox, P.y - oy, P.z); const l = U.length() || 1e-3, d = clamp(l, 0.12, a + b - 0.003); U.multiplyScalar(1 / l); const x = U.x * d, y = U.y * d, z = U.z * d;
   const be = sg * (Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))), qy = -a - b * Math.cos(be), ph = Math.asin(clamp(-x / qy, -1, 1)); let r = Math.atan2(z, y) - Math.atan2(-b * Math.sin(be), qy * Math.cos(ph)); while (r > 1.7) r -= 2 * Math.PI; while (r < 1.7 - 2 * Math.PI) r += 2 * Math.PI;
   E.set(r, 0, ph); if (giro) { E.setFromQuaternion(q2.setFromEuler(E).premultiply(q1.setFromAxisAngle(U, giro))); if (E.x - r > Math.PI) E.x -= 2 * Math.PI; else if (r - E.x > Math.PI) E.x += 2 * Math.PI; } return be;
+}
+// il braccio dalla spalla (ox, oy, 0) alla mano in P, col gomito dalla parte (px, py, pz): una formula sola e senza salti anche con la mano vicina alla spalla
+const V1 = new Vector3(), V2 = new Vector3(), V3 = new Vector3(), M4 = new Matrix4();
+function braccio(ox, oy, px, py, pz, x0) {
+  U.set(P.x - ox, P.y - oy, P.z); const d = clamp(U.length(), 0.12, A + B - 0.003); U.normalize(); const c = clamp((A * A + d * d - B * B) / (2 * A * d), -1, 1);
+  V1.set(px, py, pz); V1.addScaledVector(U, -V1.dot(U)).normalize(); V2.copy(U).multiplyScalar(c).addScaledVector(V1, Math.sqrt(1 - c * c)).normalize();   // V2: dalla spalla al gomito
+  V3.copy(U).addScaledVector(V2, -U.dot(V2)); if (V3.lengthSq() < 1e-8) V3.copy(V1).negate(); V3.normalize(); V2.negate(); V1.crossVectors(V2, V3); E.setFromRotationMatrix(M4.makeBasis(V1, V2, V3)); if (E.x - x0 > Math.PI) E.x -= 2 * Math.PI; else if (x0 - E.x > Math.PI) E.x += 2 * Math.PI;
+  return -(Math.PI - Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1)));
 }
 export class Pilota extends HeroMoto {
   ride(dt, car, thr, Q, F, z) {
@@ -49,7 +57,7 @@ export class Pilota extends HeroMoto {
     J.hips.position.x = hx; J.hips.position.z = hz;
     for (let i = -1; i < 2; i += 2) {
       const d = clamp(i * k, 0, 1), f = clamp(-i * k, 0, 1), hi = clamp(i * h, 0, 1.4), est = clamp(-i * Lp / 0.8, 0, 1);   // d: lato interno, f: esterno
-      mano(i); let be = ossa(i * 0.255, 0.43, A, B, -1, i * (0.12 + 0.3 * this.chino + 0.75 * est + 0.35 * hi)); if (i < 0) { T.la = E.x; T.lz = E.z; T.lf = be; dir(J.la, 'ly', 'y', E.y); } else { T.ra = E.x; T.rz = E.z; T.rf = be; dir(J.ra, 'ry', 'y', E.y); }
+      mano(i); let be = braccio(i * 0.255, 0.43, i * (0.4 + 0.4 * this.chino + 0.9 * est + 0.4 * hi), -1 + 0.6 * est, -0.35, (i < 0 ? T.la : T.ra) || 0); if (i < 0) { T.la = E.x; T.lz = E.z; T.lf = be; dir(J.la, 'ly', 'y', E.y); } else { T.ra = E.x; T.rz = E.z; T.rf = be; dir(J.ra, 'ry', 'y', E.y); }
       const w = i === s ? g : 0, p = pt.p; P.set(i * (p[0] + (0.34 - p[0]) * w + 0.03 * d), p[1] + (0.1 - p[1]) * w + 0.12 * Math.sin(Math.PI * w) * w, p[2] + (0.14 - p[2]) * w); P.x -= hx; P.y -= T.hy; P.z -= hz; P.applyQuaternion(qi.copy(qB).invert());
       let gi = (1 - w) * (0.2 * d * (1 - pia) + 0.35 * clamp(i * Lp / 0.8, 0, 1) + 0.85 * Math.min(1, hi) - 0.12 * f);
       for (let n = 0; n < 12; n++) {   // il ginocchio si apre fino a sfiorare l'asfalto, non oltre
