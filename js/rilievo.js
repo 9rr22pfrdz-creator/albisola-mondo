@@ -199,7 +199,7 @@ export class Rilievo {
   async accendi() {
     if (!this.puo()) return false; this.on = true; if (this.pronto) { this.passo(9); return true; }
     try {
-      this.carico = this.carico || this.carica(); await this.carico; this.pronto = true; this.passo(9); if (this.G.VERS) this.G.VERS.rifai(); return true;
+      this.carico = this.carico || this.carica(); await this.carico; this.pronto = true; this.passo(9); return true;
     } catch (e) { console.warn('materiali', e); this.carico = null; this.on = false; return false; }
   }
   async carica() {

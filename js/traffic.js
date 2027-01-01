@@ -2,22 +2,22 @@
 // precedenze, stop, semafori e rotonde, tiene la distanza da chi ha davanti e reagisce al giocatore
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
-import { manda } from './risparmi.js?v=gt98';
+import { manda } from './risparmi.js?v=gt99';
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, vehLo, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt98';
-import { ombraDi } from './uniti.js?v=gt98';
-import { carMaterial, freeCarMat } from './models.js?v=gt98';
-import { tintaIstanza } from './tinte.js?v=gt98';
-import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt98';
-import { MANOVRE } from './manovre.js?v=gt98';
-import { GUIDATORE } from './guidatore.js?v=gt98';
-import { CORSIE } from './corsie.js?v=gt98';
-import { COLONNA } from './colonna.js?v=gt98';
-import { pendenza } from './ombre.js?v=gt98';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt98';
-import { ballo } from './urti.js?v=gt98';
-import { passo as rovescia, causa, togli, scoppio } from './ribalta.js?v=gt98';
-import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt98';
+import { VEHICLES, vehTraffic, vehLo, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt99';
+import { ombraDi } from './uniti.js?v=gt99';
+import { carMaterial, freeCarMat } from './models.js?v=gt99';
+import { tintaIstanza } from './tinte.js?v=gt99';
+import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt99';
+import { MANOVRE } from './manovre.js?v=gt99';
+import { GUIDATORE } from './guidatore.js?v=gt99';
+import { CORSIE } from './corsie.js?v=gt99';
+import { COLONNA } from './colonna.js?v=gt99';
+import { pendenza } from './ombre.js?v=gt99';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt99';
+import { ballo } from './urti.js?v=gt99';
+import { passo as rovescia, causa, togli, scoppio } from './ribalta.js?v=gt99';
+import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt99';
 
 // le ruote di una geometria del traffico: di chi è ogni vertice, e il colore che le fa vedere girare. Restituisce il passo più lungo (js/ruote.js)
 const girevole = (g, geo) => { const Q = perTraffico(geo); g.setAttribute('ruota', Q.ruota); g.setAttribute('color', Q.color); return Q.passo; };

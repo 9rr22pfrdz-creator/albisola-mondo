@@ -69,7 +69,8 @@ export class Provini {
     for (const p of this.fuori) { this.scene.remove(p); if (p.userData.aspetta) { this.piano.push(p); continue; } if (p.isInstancedMesh || p.isBatchedMesh) p.dispose(); } this.fuori.length = 0;
     const metti = (p) => { this.scene.add(p); this.fuori.push(p); this.n++; }, k = n; while (n-- > 0 && this.attesa.length) metti(this.attesa.shift());
     // quelli per un'altra ora del giorno: tutti in fila sulla schermata d'inizio, in partita uno ogni tanto (o subito, se quell'ora è arrivata)
-    if (this.piano.length && !this.fuori.length && (k > 1 || ++this.conto >= (this.fretta ? 2 : 12))) { this.conto = 0; for (let i = 0; i < k && this.piano.length; i++) metti(this.piano.shift()); }
+    // a tempo e non a fotogrammi: a un gioco lento la notte arriverebbe tardi
+    const ora = performance.now(), q = k > 1 ? k : Math.min(this.fretta ? 8 : 3, Math.floor((ora - this.conto) / (this.fretta ? 33 : 200))); if (!this.piano.length) this.conto = ora; else if (q > 0 && (this.fretta || !this.fuori.length)) { this.conto = ora; for (let i = 0; i < q && this.piano.length; i++) metti(this.piano.shift()); }
   }
   // (gt99) la combinazione c col materiale m vestito per un'altra ora: un doppione con le stesse proprietà e altri `defines`. fatto: dopo che è stato disegnato
   doppione(c, m, defines, fatto) {

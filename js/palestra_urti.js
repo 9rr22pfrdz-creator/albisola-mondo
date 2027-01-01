@@ -1,8 +1,8 @@
 // Palestra, parte degli incidenti: le scene (palestra.html). Moto e auto sono i modelli veri del gioco; l'auto è la Car vera (js/car.js) con gli
 // urti nuovi di js/impatto.js, il ribaltamento è quello del gioco (js/ribalta.js); corpi e moto che cadono sono js/schianto.js.
 import * as T from 'three';
-import { Fisica, SCHIANTO, veicolo, motoLibera, disarciona, travolto, Investe } from './schianto.js?v=gt98';
-import { IMPATTO, monta, accartoccia } from './impatto.js?v=gt98';
+import { Fisica, SCHIANTO, veicolo, motoLibera, disarciona, travolto, Investe } from './schianto.js?v=gt99';
+import { IMPATTO, monta, accartoccia } from './impatto.js?v=gt99';
 import { PERSONA } from 'palestra:persona';
 import { Car } from 'palestra:car';
 import { VEHICLES, VEH, specOf, driveModel } from 'palestra:vehicles';
@@ -11,8 +11,8 @@ import { caricaAuto, haGuidata, chiediGuidata } from 'palestra:auto';
 import { playerCar } from 'palestra:models';
 import { contact, impulse, separate, carBody, carWrite } from 'palestra:bodies';
 import { RIB } from 'palestra:ribalta';
-import { montaDue, DUE } from './duerote.js?v=gt98';
-import { montaAuto, AUTO } from './quattroruote.js?v=gt98';
+import { montaDue, DUE } from './duerote.js?v=gt99';
+import { montaAuto, AUTO } from './quattroruote.js?v=gt99';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), X0 = 60;   // la strada delle prove: lunga 200 m, al centro x = 60
 const SELLA = { naked: { seat: 0.93, lean: 0.3, arm: 0.9, el: 0.4, thigh: 1.0, knee: 1.75 }, sportm: { seat: 0.93, lean: 0.75, arm: 1.25, el: 0.2, thigh: 1.05, knee: 2.0 } };   // le pose in sella di js/main.js (RIDE)
 export { SCHIANTO, IMPATTO, DUE, AUTO, SELLA, X0 };

@@ -1,8 +1,8 @@
 // Luceto disegnata a mano dal vero (gt87): il ponte grande sul Sansobbia con la doppia ringhiera e il passaggio pedonale verso il mare, il ponte strallato per Grana col pilone
 // ad A, la chiesa moderna col sagrato e la scalinata, il casale dalle lunette, la villa con la loggia, il capannone mai finito, gli oggetti lungo la via.
 // Misure dalla carta regionale e dalle foto. Assi: s metri lungo il pezzo, t di traverso, y quota assoluta. Impalcati, prati e scalinata percorribile stanno nei riquadri (tools/ponti.py).
-import { asse } from './luoghi_centro.js?v=gt98';
-import { TR } from './trame.js?v=gt98';
+import { asse } from './luoghi_centro.js?v=gt99';
+import { TR } from './trame.js?v=gt99';
 
 const PI = Math.PI, sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k], impalcato = (S, id) => (S.d.br || []).find((b) => b.id === id);
 function quota(br) { const p = br.p, s = [0]; for (let k = 3; k < p.length; k += 3) s.push(s[s.length - 1] + Math.hypot(p[k] - p[k - 3], p[k + 2] - p[k - 1])); return (q) => { let i = 0; while (i < s.length - 2 && s[i + 1] < q) i++; const f = Math.max(0, Math.min(1, (q - s[i]) / (s[i + 1] - s[i] || 1))); return p[i * 3 + 1] * (1 - f) + p[i * 3 + 4] * f; }; }

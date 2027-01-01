@@ -5,7 +5,7 @@
 // (gt99) Ogni versione si prepara per TUTTE le combinazioni di materiale e forma incontrate (js/provini.js, `visti`), non una per nome: i materiali semplici si
 // chiamano tutti uguale, e quelli saltati nascevano in partita al cambio di luce (sul Mac fino a due secondi). Si provano con un doppione del materiale: quelli
 // veri si cambiano, pochi per fotogramma, solo quando sono pronti tutti.
-import { tipoDi } from './provini.js?v=gt98';
+import { tipoDi } from './provini.js?v=gt99';
 const NOMI = [['SENZA_LUCI', 1], ['SENZA_OMBRA', 2]];
 const TUTTE = [0, 1, 2], veste = (D, v) => { for (const [n, b] of NOMI) if (v & b) D[n] = ''; else delete D[n]; return D; };
 export class Versioni {
@@ -26,8 +26,9 @@ export class Versioni {
     if (!this.on) return; let v = (luci ? 0 : 1) | (ombra ? 0 : 2); if (v === 3) v = 1;   // mai tutt'e due: crepuscolo senza sole né lampioni
     // togliere una luce si può fare con calma (chi passa davanti a un'officina non fa cambiare tutto due volte); metterla no
     if (v & ~this.v) { this.calma += dt; if (this.calma < 4) v = this.v & v; } else this.calma = 0;
-    const vuole = v !== this.v; if (this.P) this.P.fretta = vuole;
-    if (vuole && this.pronta(v)) { this.v = v; this.fila = [...this.S]; } else if (this.prova === null && (vuole || (quieto && ++this.giri % 20 === 0))) { if (!vuole) this.nS = -1; const q = vuole ? v : TUTTE.find((u) => !this.pronta(u)); if (q !== undefined) this.prepara(q); }
+    const vuole = v !== this.v; this.serve = v; if (this.P) this.P.fretta = vuole;
+    this.tardi = vuole ? (this.tardi || performance.now()) : 0;   // dopo otto secondi si cambia comunque: meglio uno scatto che le strade al buio
+    if (vuole && (this.pronta(v) || performance.now() - this.tardi > 8000)) { this.tardi = 0; this.v = v; this.fila = [...this.S]; } else if (vuole ? this.prova !== v : this.prova === null && quieto && ++this.giri % 20 === 0) { if (!vuole) this.nS = -1; const q = vuole ? v : TUTTE.find((u) => !this.pronta(u)); if (q !== undefined) this.prepara(q); }
     if (this.fila.length) for (let n = 0; n < 3 && this.fila.length;) { const m = this.fila.pop(); if (this.S.has(m) && this.di(m) !== this.v) { this.veste(m, this.v); n++; } }   // tre per fotogramma
   }
   // all'inizio, prima di ogni disegno: si parte dalla versione giusta per l'ora
@@ -37,7 +38,7 @@ export class Versioni {
     const F = this.manca(v), P = this.P, b = 1 << v, ok = (c) => { c.v |= b; }; this.prova = v; let n = F.length; if (!n) { this.prova = null; return; }
     const G = this.gen = (this.gen || 0) + 1, fine = () => { if (--n === 0 && this.gen === G) this.prova = null; }, passo = () => {
       if (this.gen !== G) return; const Q = F.splice(0, 2).map((c) => { const m = this.T.get(c.tipo); if (!m) { fine(); return null; } return P.doppione(c, m, veste({ ...m.defines }, v), () => { ok(c); fine(); }); }).filter(Boolean);
-      if (Q.length) P.compila(this.R, this.camera, Q, () => { if (this.gen === G) P.piano.push(...Q); }); if (F.length) setTimeout(passo, 30);
+      if (Q.length) P.compila(this.R, this.camera, Q, () => { if (this.gen === G) { if (v === this.serve) P.piano.unshift(...Q); else P.piano.push(...Q); } }); if (F.length) setTimeout(passo, 30);
     }; setTimeout(passo, 0);
   }
   // scheda grafica ripartita da capo: niente è più pronto

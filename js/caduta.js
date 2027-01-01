@@ -8,9 +8,9 @@
 //   CADE.r                                 il corpo che cade: finché c'è, CADE.posa(dt) al posto della camminata
 //   CADE.disegna(gruppo, dt)               il mezzo mentre cade, e quando si posa la giuntura con la posa «a terra» del gioco
 import { Quaternion, Vector3 } from 'three';
-import { Fisica, SCHIANTO, veicolo, motoLibera, disarciona, travolto, Investe, forma, dintorni } from './schianto.js?v=gt98';
-import { PERSONA } from './persona.js?v=gt98';
-import { FOOT } from './foot.js?v=gt98';
+import { Fisica, SCHIANTO, veicolo, motoLibera, disarciona, travolto, Investe, forma, dintorni } from './schianto.js?v=gt99';
+import { PERSONA } from './persona.js?v=gt99';
+import { FOOT } from './foot.js?v=gt99';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), hyp = Math.hypot, q1 = new Quaternion(), v1 = new Vector3(), v2 = new Vector3(), CORPO = new Set(['hips', 'sp3', 'head']);
 const danno = (v) => (v < 4.17 ? 0 : 0.11 * v * v);   // come rotolando (js/rotola.js)
 export class Caduta {

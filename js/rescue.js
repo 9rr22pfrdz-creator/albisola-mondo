@@ -7,9 +7,9 @@
 // Se l'ambulanza resta bloccata, viene rubata o esplode, se il giocatore si teletrasporta o se ne va, o se i soccorritori vengono
 // colpiti (diventano pedoni qualunque), la missione si chiude senza errori.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt98';
-import { polyPush } from './car.js?v=gt98';
-import { layoutOf } from './damage.js?v=gt98';
+import { VEHICLES } from './vehicles.js?v=gt99';
+import { polyPush } from './car.js?v=gt99';
+import { layoutOf } from './damage.js?v=gt99';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
