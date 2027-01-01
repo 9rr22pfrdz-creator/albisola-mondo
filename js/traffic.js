@@ -98,6 +98,7 @@ export class Net {
       A.ctl = A.ctl.filter((q) => q[1] !== 0);
     }
     for (const n of N) if ((n.f & 1) && n.inn.length) { let b = n.inn[0]; for (const A of n.inn) if (A.rank > b.rank) b = A; n.sig = { ax: b.ex, az: b.ez, off: (n.i * 7.3) % 39 }; }
+    this.cartelli();
     // rango di precedenza di ogni ramo al suo incrocio: rotonda > strada più importante > chi prosegue dritto > chi ha il segnale
     for (const A of arcs) {
       const n = N[A.b]; let thru = false;
@@ -108,6 +109,27 @@ export class Net {
     // griglia per trovare i tratti vicini
     this.grid = new Map();
     for (const A of arcs) { const seen = new Set(); for (let s = 0; s <= A.L; s += 60) { this.pos(A, s, 0, o); const k = this.cell(o.x, o.z); if (seen.has(k)) continue; seen.add(k); let g = this.grid.get(k); if (!g) this.grid.set(k, g = []); g.push(A); } }
+  }
+  // (gt101) dove la carta non dice chi aspetta lo si decide come sulla strada: a ogni incrocio senza semaforo né rotonda due rami sono la strada principale
+  // (i più importanti, larghi e dritti), e chi ci arriva dagli altri ha lo stop se entra di petto, il dare precedenza se entra di sbieco. I cartelli della
+  // carta vincono. A.finto: cartello deciso qui, da disegnare per terra (js/segnaterra.js)
+  cartelli() {
+    const N = this.nodes, peso = (A) => A.rank * 10 + A.hw * 2 + (A.lanes > 1 ? 2 : 0) - (A.f & (8 | 64) ? 40 : 0), corto = (A) => A.L - A.c0 - A.c1 < 4.5 && N[A.a].junc && N[A.b].junc;
+    for (const n of N) {
+      if (!n.junc || n.rb || n.f & 1) continue; let P = null, Q = null, bp = -1e9, dx = 0, dz = 0;
+      for (const A of n.inn) for (const B of n.out) {
+        if (B.e === A.e) continue; const d = A.ex * B.sx + A.ez * B.sz; if (d < 0.35) continue;   // una strada che piega resta la stessa strada fino a una settantina di gradi
+        const p = Math.min(peso(A), peso(B)) + 14 * d + (A.name && A.name === B.name ? 8 : 0) - (A.yt || B.rev && B.rev.yt ? 60 : 0); if (p > bp) { bp = p; P = A; Q = B; const l = Math.hypot(A.ex + B.sx, A.ez + B.sz) || 1; dx = (A.ex + B.sx) / l; dz = (A.ez + B.sz) / l; }
+      }
+      if (!P) continue; const pm = Math.min(P.rank, Q.rank);
+      for (const A of n.inn) {
+        if (A.e === P.e || A.e === Q.e || A.yt || A.rank > pm || A.rank >= 9 || corto(A) || !n.out.some((B) => B !== A.rev)) continue;   // gli innesti in autostrada e gli spartitraffico restano come sono
+        const petto = Math.abs(A.ex * dx + A.ez * dz) < 0.62, piccola = pm <= 5 && (A.hw < 1.9 || P.hw < 1.9);
+        A.yt = petto && !piccola && A.rank >= 5 && !(A.f & LINK) ? 2 : 1; A.finto = true;
+      }
+      // la strada importante piega di colpo e dritto davanti ne arriva una minore: aspetta la minore
+      let su = 0, ha = false; for (const A of n.inn) { su = Math.max(su, A.rank); ha = ha || A.yt > 0; } if (!ha && su < 9) for (const A of n.inn) if (A.rank < su && !corto(A) && n.out.some((B) => B !== A.rev)) { A.yt = 1; A.finto = true; }
+    }
   }
   // la linea d'arresto di chi arriva quasi di fianco a un'altra corsia (rotonde, innesti di sbieco) sta più indietro (gt60): chi aspetta
   // non deve avere il muso sulla strada di chi passa
@@ -780,7 +802,7 @@ export class Traffic {
       return true;
     }
     // quanto mi serve per passare: partenza vera, più un margine (con l'attesa ci si accontenta di meno). ta: quando ci arrivo (gt72)
-    const ta = D / Math.max(c.v, 2.5), tme = this.tempo(c, T, Math.max(0, D)) + (pan ? 0.1 : (c.v < 0.5 ? 0.6 : 0.7) - 0.35 * c.ind - 0.55 * pz);
+    const ta = D / Math.max(c.v, 2.5), tme = this.tempo(c, T, Math.max(0, D)) + (pan ? 0.1 : (c.v < 0.5 ? 0.6 : 0.7) - 0.35 * c.ind - 0.55 * pz + (A.yt ? 0.7 - 0.4 * pz : 0));   // (gt101) col cartello ci s'infila con più calma
     for (const q of n.inside) if (q !== c && q.turn.A !== A && net.conflict(T, q.turn) && !(q.v > 1 && this.tempo(q, q.turn, -q.u) < ta - (q.turn.B === B ? -0.5 : 0.5)) && !this.aspettaMe(q, c) && !this.pianta(c, q)) return false;   // chi è già dentro passa, se non sarà già fuori quando arrivo (se va dove vado io, gli sto dietro)
     for (let k = 0; k < n.book.length; k += 2) {   // e chi ha già deciso di entrare pure, uno per volta: a meno che sia ancora lontano, o che faccia in tempo a togliersi
       const q = n.book[k], T2 = n.book[k + 1]; if (q === c || T2.A === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue;
@@ -992,7 +1014,7 @@ export class Traffic {
         const Q = this.curvaDa(R, i), dt0 = Dl - Q.p0, vt = (dt0 > 0 ? Q.C.V[0] : net.tcap(Q, -Dl)) * cfk, vb = net.capAt(Q.B, Q.B.c0 + Q.p1) * cfk; if (Q !== T) fatta = Q.T2;
         v0 = Math.min(v0, Math.sqrt(vt * vt + fr2 * Math.max(0, dt0)), Math.sqrt(vb * vb + fr2 * Math.max(0, Dl + Q.len + Q.p1)));   // si rallenta prima della curva, non dentro
       }
-      if (!c.call && !pan && T.n.junc) { const ce = this.cede(T); if (ce) { const vg = ce === 2 ? 6.2 + 1.6 * c.ind : 8 + 2 * c.ind; v0 = Math.min(v0, Math.sqrt(vg * vg + fr2 * Math.max(0, Dl - c.L / 2 - 4))); } }   // chi deve cedere rallenta un poco e guarda (gt72)
+      if (!c.call && !pan && T.n.junc) { const ce = this.cede(T); if (ce) { const vg = A.yt ? 3.4 + 1.2 * c.ind : ce === 2 ? (B.f & RB ? 5.6 : 4.4) + 1.5 * c.ind : 6.8 + 1.8 * c.ind; v0 = Math.min(v0, Math.sqrt(vg * vg + fr2 * Math.max(0, Dl - c.L / 2 - 4))); } }   // chi deve cedere rallenta un poco e guarda (gt72)
       if (T.n.junc && c.commit !== A.id && c.cm2 !== A.id && Dl < H) {
         const ln = net.linea(A); if (!this.go(c, i, Dl)) { const q = Dl - c.L / 2 - 0.4, d = q > ln ? q - ln : c.v < 0.6 && q > -0.3 ? 0 : q; if (d < stopD) { stopD = d; red = this._red; } break; }
         if (R[i + 1] !== B) { R.length = Math.min(R.length, i + 1); break; }
@@ -1128,7 +1150,8 @@ export class Traffic {
     } else if (c.ovLat !== 0 && !T0) c.ovLat = 0;
 
     // --- acceleratore e freno (modello a distanza di sicurezza). Dietro a qualcosa che non si muoverà ci si ferma più indietro: per girarci attorno serve spazio
-    const Am = c.acc * (pan ? 1.5 : 1); let a = c.v < v0 ? Am * (1 - (c.v / Math.max(v0, 0.5)) ** 4) : Math.max(-4.5, (v0 - c.v) / 0.5);
+    const entra = !pan && !c.call && T0 !== null && T0.n.junc && !T0.n.sig && T0.A.yt > 0, Am = c.acc * (pan ? 1.5 : entra ? 0.72 : 1);   // (gt101) entrando da un cartello si dà gas piano, finché non si è in corsia
+    let a = c.v < v0 ? Am * (1 - (c.v / Math.max(v0, 0.5)) ** 4) : Math.max(-4.5, (v0 - c.v) / 0.5);
     if (who) { const ss = (who === c.ovB ? 0.6 : fisso ? this.stacco(c, who) : c.s0) + Math.max(0, c.v * (pan ? 0.7 : c.th) + c.v * (c.v - vl) / (2 * Math.sqrt(Am * 2.4))); let ai = a - Am * (ss / Math.max(gap, 0.05)) ** 2;
       // (gt72) si frena quanto serve per non arrivargli addosso, non di più: chi s'infila davanti o rallenta non fa inchiodare tutta la fila
       const al = who.npc ? clamp(who.ap || 0, -6, 1) : 0, dv = c.v - vl, g = Math.max(gap - 0.4, 0.25), ac = al < 0 && vl * dv <= -2 * g * al ? c.v * c.v * al / (vl * vl - 2 * g * al) : al - (dv > 0 ? dv * dv / (2 * g) : 0); if (ai < ac) ai = ac + 1.2 * Math.tanh((ai - ac) / 1.2); a = Math.min(a, ai); }

@@ -41,10 +41,10 @@ export class Strada {
     const p = c.createStereoPanner ? c.createStereoPanner() : null; if (p) { g.connect(p); p.connect(this.muro); } else g.connect(this.muro); o.start(); am.start(); n.start(0, Math.random() * 1.5);
     return { o, bf, bg, am, ag, nf, ng, tg, g, p, c: null, via: 0, giri: 800, v0: 0, acc: 0, w: 0 };
   }
-  // q: { x, y, z, vx, vz chi ascolta · rx, rz la sua destra · cars, VEH · gente · dentro 0..1 (1 all'aperto) · guida: si è in un veicolo · chiuso: con gli occhi dentro l'abitacolo · mare 0..1 · ora · folla 0..1 }
+  // q: { x, y, z, vx, vz chi ascolta · rx, rz la sua destra · cars, VEH · gente · dentro 0..1 (1 all'aperto) · guida: si è in un veicolo · abitacolo: coi vetri attorno (gt101: la strada arriva attutita, sempre meno che a piedi) · chiuso: e con gli occhi lì dentro · mare 0..1 · ora · folla 0..1 }
   passo(dt, q) {
     const c = this.c, t = c.currentTime, L = this.L; this.t += dt; L.length = 0;
-    this.muro.frequency.setTargetAtTime(q.dentro < 1 ? 650 : q.chiuso ? 2200 : 18000, t, 0.12); this.bus.gain.setTargetAtTime((q.guida ? 2.3 : 1.7) * (q.dentro < 1 ? 0.6 : 1), t, 0.3);
+    this.muro.frequency.setTargetAtTime(q.dentro < 1 ? 650 : q.abitacolo ? q.chiuso ? 700 : 950 : 18000, t, 0.12); this.bus.gain.setTargetAtTime((q.abitacolo ? q.chiuso ? 0.5 : 0.62 : q.guida ? 1.35 : 1.7) * (q.dentro < 1 ? 0.6 : 1), t, 0.3);
     for (const k of q.cars) {
       k._su = 0; if (k.dead || k.fly || k.wreck || k.burn || (k.fled && k.v < 1)) continue; const dx = k.x - q.x, dz = k.z - q.z; if (Math.abs(dx) > LONTANO || Math.abs(dz) > LONTANO) continue;
       const d = Math.hypot(dx, dz, (k.y || 0) - q.y); if (d > LONTANO) continue; const T = TIPI[tipoDi(q.VEH[k.k])], v = Math.abs(k.v || 0); k._sd = d; k._su = (T.vol * (0.5 + Math.min(1, v / 12)) + T.gomme * 0.05 * v / 12) / (1 + Math.pow(d / 7, 1.5)) * (k._voce ? 1.3 : 1); L.push(k);

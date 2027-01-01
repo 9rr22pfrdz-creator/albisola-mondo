@@ -1916,9 +1916,9 @@ function updateCity(dt) {
   }
   CITY.sea += ((CITY.seaW || 0) - CITY.sea) * Math.min(1, dt * 0.6);
   const inside = INT.shown ? 0.3 : SV.st ? 0.45 : 1;   // dentro un negozio o un'officina la strada si sente attutita
-  L.foot = foot; L.hum = CITY.hum * inside; L.sea = CITY.sea * inside; L.roar = roar * inside; audio.city(dt, L);
+  L.foot = foot; L.hum = CITY.hum * inside; L.sea = CITY.sea * inside; L.roar = roar * inside; L.vetri = !foot && !NOW.two && !car.S.boat; audio.city(dt, L);
   const q = CITY.Q, e = camera.matrixWorld.elements, io = foot ? hero : car; q.x = lx; q.z = lz; q.y = INT.shown ? world.groundAt(lx, lz) : io.y; q.vx = foot ? 0 : Math.sin(car.yaw) * car.u; q.vz = foot ? 0 : Math.cos(car.yaw) * car.u; { const l = Math.hypot(e[0], e[2]) || 1; q.rx = e[0] / l; q.rz = e[2] / l; }
-  q.cars = OPT.traffic !== 'off' ? traffic.cars : NESSUNO; q.gente = OPT.peds !== 'off' ? crowd.peds : NESSUNO; q.dentro = inside; q.guida = !foot; q.ferma = !foot && Math.abs(car.u) < 1; q.chiuso = !foot && ST.cam === 2 && !NOW.two && !car.S.boat; q.mare = CITY.sea; q.ora = DN.hour; q.folla = CITY.hum; q.quota = INT.shown ? 0 : Math.max(0, io.y - world.groundAt(lx, lz) - 3);
+  q.cars = OPT.traffic !== 'off' ? traffic.cars : NESSUNO; q.gente = OPT.peds !== 'off' ? crowd.peds : NESSUNO; q.dentro = inside; q.guida = !foot; q.ferma = !foot && Math.abs(car.u) < 1; q.abitacolo = !foot && !NOW.two && !car.S.boat && !car.S.bici; q.chiuso = q.abitacolo && ST.cam === 2; q.mare = CITY.sea; q.ora = DN.hour; q.folla = CITY.hum; q.quota = INT.shown ? 0 : Math.max(0, io.y - world.groundAt(lx, lz) - 3);
   audio.strada.passo(dt, q);
 }
 function updateNav(dt) {

@@ -168,20 +168,26 @@ function foglie() {
   const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
 }
 // (x, y, z del vertice vanno presi dalla texture: position.x è solo il suo numero; instanceColor = specie, chiaro/scuro, caldo/freddo)
-const leggi = ({ v, l }) => `uniform sampler2D tForma; vec4 foTx(int k) { int i = (int(instanceColor.x + 0.5) * ${(v + l) * 4} + int(position.x + 0.5)) * 3 + k; return texelFetch(tForma, ivec2(i % ${RIGA}, i / ${RIGA}), 0); }\n`;
+// (gt101) gli abbattuti svaniscono: nella parte con la virgola della specie c'è quanto (0..0.49). Da vicino a grana, punto per punto; la forma leggera e
+// l'ombra perdono un ciuffo per volta, così non serve scartare punti (sulle schede dei telefoni costa anche quando non scarta niente)
+const leggi = ({ v, l }) => `uniform sampler2D tForma; vec4 foTx(int k) { int i = (int(instanceColor.x + 0.5) * ${(v + l) * 4} + int(position.x + 0.5)) * 3 + k; return texelFetch(tForma, ivec2(i % ${RIGA}, i / ${RIGA}), 0); }\nfloat svanito() { return max(0.0, (instanceColor.x - floor(instanceColor.x + 0.5)) / 0.49); }\nbool caduto() { return svanito() > fract(sin(floor(position.x / 4.0) * 12.9898) * 43758.5453) * 0.98 + 0.01; }\n`;
 export function materialiAlberi(M) {
   const LEGGI = leggi(dati()), u = { tForma: { value: dati().t }, tFoglie: { value: foglie() }, uLevel: DN.u.uLevel }, cy = SPECIE.map((s, i) => (chiomaDi(i).cy).toFixed(2));
   const fai = (vicino) => {
     const m = new THREE.MeshLambertMaterial(vicino ? { side: THREE.DoubleSide } : {}); if (vicino) m.defines = { SFRANGIA: 1 };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + LEGGI + `varying vec3 vFo; varying float vSb; const float FCY[${NS}] = float[${NS}](${cy.join(', ')});`)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + LEGGI + `varying vec3 vFo; varying float vSb;\n#ifdef SFRANGIA\nvarying vec4 vSv;\n#endif\nconst float FCY[${NS}] = float[${NS}](${cy.join(', ')});`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = fA.w > 0.5 && fA.w != 2.0 ? normalize(fN + 0.55 * normalize(fA.xyz - vec3(0.0, FCY[int(instanceColor.x + 0.5)], 0.0) + 1e-4)) : fN;')
         .replace('#include <color_vertex>', 'vec4 fA = foTx(0), fB = foTx(1), fC = foTx(2); vec3 fN = fB.xyz; vColor = fC.rgb * instanceColor.y; if (fA.w > 0.5) vColor *= mix(vec3(0.92, 1.0, 1.06), vec3(1.1, 1.0, 0.86), instanceColor.z); vFo = vec3(fB.w, fC.w, fA.w);')
-        .replace('#include <begin_vertex>', 'vec3 transformed = fA.xyz;')
+        .replace('#include <begin_vertex>', 'vec3 transformed = fA.xyz;\n#ifdef SFRANGIA\nvSv = vec4(fA.xyz, svanito());\n#else\nif (caduto()) transformed = vec3(0.0);\n#endif')
         .replace('#include <project_vertex>', '#include <project_vertex>\n { vec3 sN = normalMatrix * mat3(instanceMatrix) * fN; vSb = dot(normalize(sN), normalize(-mvPosition.xyz)); }');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tFoglie; uniform float uLevel; varying vec3 vFo; varying float vSb;')
-        .replace('#include <color_fragment>', `diffuseColor.rgb *= vColor; { bool ra = vFo.z > 4.95; vec4 fo = texture2D(tFoglie, ra ? vFo.xy * (vFo.z > 5.95 ? 0.55 : 0.3) + fract(vFo.z) * vec2(3.7, 7.3) : vFo.xy);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tFoglie; uniform float uLevel; varying vec3 vFo; varying float vSb;\n#ifdef SFRANGIA\nvarying vec4 vSv;\n#endif')
+        .replace('#include <color_fragment>', `diffuseColor.rgb *= vColor;
+          #ifdef SFRANGIA
+          if (vSv.w > 0.0) { vec3 gr = floor(vSv.xyz * 26.0); float n = mix(fract(sin(dot(gr, vec3(12.9898, 78.233, 37.719))) * 43758.5453), fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), 0.35); if (n < vSv.w * 1.04 - 0.02) discard; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75), 0.45 * vSv.w); }
+          #endif
+          { bool ra = vFo.z > 4.95; vec4 fo = texture2D(tFoglie, ra ? vFo.xy * (vFo.z > 5.95 ? 0.55 : 0.3) + fract(vFo.z) * vec2(3.7, 7.3) : vFo.xy);
           if (vFo.z < 0.5) {   // corteccia: scaglie e solchi in verticale; sui tronchi chiari (platani) le chiazze che si staccano
             vec4 co = texture2D(tFoglie, vec2(vFo.x * 0.62, vFo.y * 0.42)), cm = texture2D(tFoglie, vec2(vFo.x * 0.27, vFo.y * 0.55) + 0.31); float pl = smoothstep(0.26, 0.36, vColor.g);
             vec3 sc = vec3((0.42 + 0.62 * fo.b) * (0.62 + 0.72 * co.r)), pt = mix(mix(vec3(0.66, 0.68, 0.5), vec3(0.8, 0.74, 0.6), step(0.36, cm.g)), vec3(1.16, 1.13, 1.02), smoothstep(0.52, 0.56, cm.g)) * (0.84 + 0.3 * fo.b);
@@ -202,11 +208,11 @@ export function materialiAlberi(M) {
         // la luce che passa fra le foglie: segue quella che c'è in giro, così in ombra non diventano nere e di notte non brillano
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vFo.z > 0.5 ? 0.5 : 0.18) * uLevel;');
     };
-    m.customProgramCacheKey = () => 'alberi5' + (vicino ? 'v' : ''); return m;
+    m.customProgramCacheKey = () => 'alberi6' + (vicino ? 'v' : ''); return m;
   };
   M.tree = fai(false); M.treeV = fai(true);
   M.treeO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });   // l'ombra: la forma leggera
-  M.treeO.onBeforeCompile = (sh) => { sh.uniforms.tForma = u.tForma; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + LEGGI).replace('#include <begin_vertex>', 'vec3 transformed = foTx(0).xyz;'); }; M.treeO.customProgramCacheKey = () => 'alberiO';
+  M.treeO.onBeforeCompile = (sh) => { sh.uniforms.tForma = u.tForma; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + LEGGI).replace('#include <begin_vertex>', 'vec3 transformed = caduto() ? vec3(0.0) : foTx(0).xyz;'); }; M.treeO.customProgramCacheKey = () => 'alberiO2';
 }
 let _g = null;
 function geometria() {

@@ -26,7 +26,7 @@ Math.random = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ (sd >>>
 const mod = (f) => import(pathToFileURL(path.join(JS, f)).href + versione); const versione = (readFileSync(path.join(JS, 'traffic.js'), 'utf8').match(/bodies\.js(\?v=\w+)/) || [])[1] || '';
 const { Traffic, Net } = await mod('traffic.js'), { contact, inertia } = await mod('bodies.js'), { VEHICLES } = await mod('vehicles.js'), { DN } = await mod('daynight.js'), { RIB, strappo } = existsSync(path.join(JS, 'ribalta.js')) ? await mod('ribalta.js') : { RIB: {} };   // (--js di una versione di prima della gt72: niente ribaltamenti)
 { const { specOf } = await mod('vehicles.js'); RIB.spec = specOf; RIB.veicoli = VEHICLES; }
-const { Movimento } = await import('./movimento.mjs'), MOTO = process.argv.includes('--moto'), VERO = process.argv.includes('--vero'), TOP = +arg('top', 0), { Decisioni } = await import('./decisioni.mjs'), DEC = process.argv.includes('--dec'), VM = VERO ? await mondoVero() : null;   // (gt72) come si muovono: tools/movimento.mjs
+const { Movimento } = await import('./movimento.mjs'), MOTO = process.argv.includes('--moto'), VERO = process.argv.includes('--vero'), TOP = +arg('top', 0), { Decisioni } = await import('./decisioni.mjs'), DEC = process.argv.includes('--dec'), IMM = process.argv.includes('--imm') ? (await import('./immissioni.mjs')).Immissioni : null, IM = [], VM = VERO ? await mondoVero() : null;   // (gt72) come si muovono: tools/movimento.mjs
 const RETE = readFileSync(path.join(ROOT, 'data/net.json'), 'utf8');
 
 // i posti: nome, punto vicino al quale si comincia (si prende il tratto più vicino)
@@ -59,7 +59,7 @@ function stato(T) {
 function prova(posto, modo, k) {
   semina(k); const M = { posto, modo, n80: [], n150: [], n225: [], want: [], ferme: 0, tot: 0, stalli: {}, lunghi: {}, punti: {}, nate: 0, sparite: 0, contatti: 0, inch: 0, vq: 0, vn: 0, ms: 0, fot: 0, clacson: 0, coda: 0, piedi: 0, tmax: 0, durate: [], ingh: 0, via: [], causa: {} };
   const W = VERO ? VM.world : mondo(), T = new Traffic(scena, W); if (VERO) { VM.attorno(POSTI[posto][0], POSTI[posto][1], +arg('raggio', 2)); for (const t of W.tiles.values()) for (const q of t.coll) if (q.b && q.b.car) q.kk = 1; } T.net = new Net(JSON.parse(RETE)); T.lights(); DN.hour = ORA; if (KT !== 1) T.K = KT;
-  const mv = MOTO ? new Movimento(T, VEHICLES, VERO ? W : null, JSON.parse(RETE).names) : null; if (mv && arg('scie')) mv.tr = new Map(); M.mv = mv; const RJ = DEC ? JSON.parse(RETE) : null; let ost = null; const dc = DEC ? new Decisioni(T, RJ, () => ost) : null; M.dc = dc;
+  const mv = MOTO ? new Movimento(T, VEHICLES, VERO ? W : null, JSON.parse(RETE).names) : null; if (mv && arg('scie')) mv.tr = new Map(); M.mv = mv; const RJ = DEC ? JSON.parse(RETE) : null; let ost = null; const dc = DEC ? new Decisioni(T, RJ, () => ost) : null; M.dc = dc; const im = IMM ? new IMM(T) : null; if (im) IM.push(im);
   const net = T.net, o = {}, [px, pz] = POSTI[posto]; let A = null, s = 0, bd = 1e9;
   for (const X of net.arcs) { if (X.f & 1 || X.L < 12 || X.rank < (posto === 'autostrada' ? 10 : 6)) continue; for (let q = X.c0 + 3; q < X.L - X.c1 - 3; q += 4) { net.pos(X, q, 0, o); const d = Math.hypot(o.x - px, o.z - pz); if (d < bd) { bd = d; A = X; s = q; } } }
   net.pos(A, s, A.lane, o);
@@ -103,7 +103,7 @@ function prova(posto, modo, k) {
     if (C.n === 1) { C.n = 2; for (const c of T.cars) if (Math.hypot(c.x - car.x, c.z - car.z) < c.L / 2 + 3.5) c.dead = true; }   // dove si lascia l'auto non c'era nessuno
     X.view.dx = Math.sin(va); X.view.dz = Math.cos(va); car.prev.x = car.x; car.prev.z = car.z; car.prev.yaw = car.yaw;
     const t0 = performance.now(); T.update(DT, car, true, foot ? hero : null, X); const dt = performance.now() - t0; if (f > 60) { M.ms += dt; M.fot++; if (dt > M.tmax) M.tmax = dt; }
-    if (mv) mv.passo(DT); if (dc) dc.passo(DT);
+    if (mv) mv.passo(DT); if (im) im.passo(DT); if (dc) dc.passo(DT);
     const P = T.P; for (const e of T.events) if (e.t === 'honk') M.clacson++; else if (e.t === 'fuori') M.piedi++;
     // chi è nato, chi è sparito, chi frena, chi è fermo
     const ora = new Set(); let n80 = 0, n150 = 0, n225 = 0, fermi = 0;
@@ -137,6 +137,7 @@ if (S((M) => M.rovd ? 1 : 0)) console.log('rovesciate: ' + out.filter((M) => M.r
 if (S((M) => M.pasv ? 1 : 0)) { const pv = [], pd = []; for (const M of out) if (M.pasv) { for (const q of M.pasv) pv.push(q); for (const q of M.pasd) pd.push(q); } pv.sort((a, b) => a - b); pd.sort((a, b) => a - b); console.log(`accanto a chi ciondola in strada: sfiorato ${S((M) => M.pedoni || 0)} volte (al più a ${(3.6 * Math.max(...out.map((M) => M.pedv || 0))).toFixed(0)} km/h), velocità nel passargli accanto metà ${(3.6 * pv[pv.length >> 1]).toFixed(0)} 90% ${(3.6 * pv[Math.floor(pv.length * 0.9)]).toFixed(0)} km/h, distanza metà ${pd[pd.length >> 1].toFixed(2)} 10% ${pd[Math.floor(pd.length * 0.1)].toFixed(2)} m`); }
 console.log('fermate oltre 30 s: ' + tutti('stalli')); console.log('fermate oltre 60 s: ' + tutti('lunghi')); console.log('sparite bloccate: ' + tutti('causa')); if (S((M) => M.piedi)) console.log('scappati a piedi: ' + S((M) => M.piedi));
 if (MOTO) { const T0 = out.map((M) => M.mv).reduce((a, b) => a.unisci(b)); console.log('MOVIMENTO'); for (const r of T0.righe(TOP)) console.log('  ' + r); for (const M of out) delete M.mv; }
+if (IMM) { const a = IM[0]; for (const b of IM.slice(1)) { a.S.push(...b.S); a.dritta.push(...b.dritta); } console.log('IMMISSIONI\n' + a.scrivi()); }
 if (DEC) { const T0 = out.map((M) => M.dc).reduce((a, b) => a.unisci(b)); console.log('DECISIONI'); for (const r of T0.righe()) console.log('  ' + r); if (arg('decjson')) writeFileSync(arg('decjson'), JSON.stringify(T0.dati())); for (const M of out) delete M.dc; }
 if (arg('json')) writeFileSync(arg('json'), JSON.stringify(out));
 process.exit(0);

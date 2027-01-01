@@ -86,7 +86,7 @@ export class CarAudio {
   // fondo della città attorno a chi ascolta: L = { foot, hum 0..1, sea 0..1, roar }
   city(dt, L) {
     const c = this.ctx; if (!c || !this.cityBus) return; const t = c.currentTime;
-    this.cityBus.gain.setTargetAtTime(L.foot ? 1 : 0.6, t, 0.4);   // alla guida il proprio motore copre quasi tutto
+    this.cityBus.gain.setTargetAtTime(L.foot ? 1 : L.vetri ? 0.3 : 0.6, t, 0.4);   // alla guida il proprio motore copre quasi tutto
     this.humG.gain.setTargetAtTime(0.06 + 0.26 * L.hum, t, 0.8);
     this.roarG.gain.setTargetAtTime(Math.min(0.5, L.roar * 0.3), t, 0.25);
     this.roarF.frequency.setTargetAtTime(420 + Math.min(500, L.roar * 300), t, 0.3);

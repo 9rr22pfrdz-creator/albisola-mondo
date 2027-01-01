@@ -125,8 +125,8 @@ export const CORSIE = {
     const e = A.L - A.c1, C = A.dopo === B ? this.dritto(A, B) : this.curva(A, B), n = 9;
     const X = new Float32Array(n), Z = new Float32Array(n), S = new Float32Array(n), TX = new Float32Array(n), TZ = new Float32Array(n), len = C.W - C.p0 - C.p1;
     this.corsia(A, e, 0, _a); this.corsia(B, B.c0, 0, _b); const ax = _a.tx, az = _a.tz, bx = _b.tx, bz = _b.tz, cr = bz * ax - bx * az;   // cr > 0: B piega a destra
-    let km = 0; for (let i = 0; i < C.n; i++) km = Math.max(km, Math.abs(C.K[i])); andature(C, C.h, 2.9);
-    T = { id: this.nT++, A, B, n: this.nodes[A.b], C, p0: C.p0, p1: C.p1, X, Z, S, TX, TZ, len, ya: 0, y0: _a.y, y1: _b.y, yb: 0, v: clamp(Math.sqrt(2.9 / Math.max(km, 0.003)), 2.4, 99), dir: cr > 0.35 ? 1 : cr < -0.35 ? -1 : 0, vm: 11 };
+    let km = 0; for (let i = 0; i < C.n; i++) km = Math.max(km, Math.abs(C.K[i])); andature(C, C.h, LATO);
+    T = { id: this.nT++, A, B, n: this.nodes[A.b], C, p0: C.p0, p1: C.p1, X, Z, S, TX, TZ, len, ya: 0, y0: _a.y, y1: _b.y, yb: 0, v: clamp(Math.sqrt(LATO / Math.max(km, 0.003)), 2.4, 99), dir: cr > 0.35 ? 1 : cr < -0.35 ? -1 : 0, vm: 11 };
     let t = 0; for (let u = -1; u <= 9; u++) t += 0.1 / Math.min(11, this.tcap(T, len * u / 10)); T.vm = Math.min(11, 1.1 / t);   // velocità media con cui la si fa
     T.ya = C.p0 ? this.corsia(A, e - C.p0, 0, _p).y : T.y0; T.yb = C.p1 ? this.corsia(B, B.c0 + C.p1, 0, _p).y : T.y1;
     for (let i = 0; i < n; i++) { this.tpos(T, len * i / 8, 0, _p); X[i] = _p.x; Z[i] = _p.z; TX[i] = _p.tx; TZ[i] = _p.tz; S[i] = len * i / 8; }   // nove punti, per chi vuole sapere solo dove passa
@@ -140,8 +140,8 @@ export const CORSIE = {
     let k = 0; for (const q of C.K) k = Math.max(k, Math.abs(q)); C.costo = 9 * Math.max(0, k - 0.12) + 18 * Math.max(0, Math.min(k, 1.2) - 0.31) + 0.6 * k; return C;
   },
   curva(A, B, Q = null) {
-    const e = A.L - A.c1, fa = Math.max(0, A.L - A.c0 - A.c1) * (A.f & RB ? 0.3 : 0.45), fb = Math.max(0, B.L - B.c0 - B.c1) * (B.f & RB ? 0.68 : 0.45), M = 20, anello = (A.f | B.f) & RB, volta = Q ? svolta(A, Q.M) + svolta(Q.M, B) : svolta(A, B); let best = null, bc = 1e9;
-    const costo = (km, p0, p1, H, m) => { const gi = _a.tx * _b.tx + _a.tz * _b.tz; return 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 18 * Math.max(0, Math.min(km, 1.2) - 0.31) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M, Q) + 3 * Math.max(0, girata(M) - Math.max(Math.acos(clamp(gi, -1, 1)), Math.abs(volta)) - 0.35) + (B.f & RB && !(A.f & RB) && gi > -0.1 && _a.tx * _b.tz - _a.tz * _b.tx > -0.45 ? 2.5 * sbanda(M) : 0); };
+    const e = A.L - A.c1, fa = Math.max(0, A.L - A.c0 - A.c1) * (A.f & RB ? 0.3 : 0.45), fb = Math.max(0, B.L - B.c0 - B.c1) * (B.f & RB ? 0.68 : 0.45), M = 20, anello = (A.f | B.f) & RB, volta = Q ? svolta(A, Q.M) + svolta(Q.M, B) : svolta(A, B), destra = volta > 0.35 && !anello && !B.ow && B.hw >= 2.2; let best = null, bc = 1e9;
+    const costo = (km, p0, p1, H, m) => { const gi = _a.tx * _b.tx + _a.tz * _b.tz; return 9 * Math.max(0, km - (anello ? 0.115 : destra ? STRETTA : 0.135)) + 18 * Math.max(0, Math.min(km, 1.2) - 0.31) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M, Q) + (destra ? MUSO * this.muso(B, M) : 0) + 3 * Math.max(0, girata(M) - Math.max(Math.acos(clamp(gi, -1, 1)), Math.abs(volta)) - 0.35) + (B.f & RB && !(A.f & RB) && gi > -0.1 && _a.tx * _b.tz - _a.tz * _b.tx > -0.45 ? 2.5 * sbanda(M) : 0); };
     for (const q0 of PEZZI) { const p0 = Math.min(q0, fa); if (q0 > p0 + 1.5) break; this.corsia(A, e - p0, 0, _a);
       for (const q1 of PEZZI) { const p1 = Math.min(q1, fb); if (q1 > p1 + 1.5) break; this.corsia(B, B.c0 + p1, 0, _b);
         const ch = Math.hypot(_b.x - _a.x, _b.z - _a.z), gi = _a.tx * _b.tx + _a.tz * _b.tz, c0 = gi < -0.3 ? Math.max(ch, 9) : ch; for (const m of MANICI) {   // tornanti: maniglie lunghe anche se i capi sono vicini
@@ -173,6 +173,13 @@ export const CORSIE = {
     for (let i = 0; i <= M; i++) { const u = i * n / M, j = Math.min(n - 1, u | 0), f = u - j, q = morbido(i / M * 1.6 - 0.6); PX[i] = VX[j] + (VX[j + 1] - VX[j]) * f + ex * q; PZ[i] = VZ[j] + (VZ[j + 1] - VZ[j]) * f + ez * q; }
     return clamp(s - B.c0, 0, fb);
   },
+  // (gt101) girando a destra, di quanto lo spigolo sinistro (davanti e dietro) finisce oltre la mezzeria della strada che si prende: la corsia di chi viene di fronte
+  muso(B, M) {
+    const n = this.nodes[B.a], sx = B.sx, sz = B.sz; let m = 0;
+    for (let i = 1; i < M; i++) { let tx = PX[i + 1] - PX[i - 1], tz = PZ[i + 1] - PZ[i - 1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; if (tx * sx + tz * sz < 0.2) continue;
+      for (let f = -2; f < 3; f += 4) { const x = PX[i] + tx * f + tz * 0.9 - n.x, z = PZ[i] + tz * f - tx * 0.9 - n.z; if (x * sx + z * sz > 0) m = Math.max(m, x * sz - z * sx); } }
+    return m;
+  },
   // quanto la curva in PX, PZ sale sullo spigolo del marciapiede (a destra di tutte e due le strade) o taglia nell'altra corsia prima e dopo l'incrocio
   fuori(A, B, M, Q = null) {
     if (Q) return this.fuoriTre(A, B, M, Q.M); const n = this.nodes[A.b], ex = A.ex, ez = A.ez, sx = B.sx, sz = B.sz, ea = A.hw - 0.95, eb = B.hw - 0.95, la = A.ow ? ea : -0.8, lb = B.ow ? eb : -0.8, za = 1 - A.c1, zb = B.c0 - 1, chiuso = ex * sx + ez * sz > 0.6; let d = 0, s = 0;
@@ -200,7 +207,7 @@ export const CORSIE = {
     if (!(A.dopo === M && M.dopo === B) && A.toll === null && M.toll === null && B.toll === null) {
       const T1 = this.turn(A, M), T2 = this.turn(M, B), lib = M.L - M.c0 - M.c1, Q = { M, len: T1.len + lib + T2.len }, C = this.curva(A, B, Q);
       if (C.erba < 0.45 && C.costo < T1.C.costo + T2.C.costo + 0.2) {   // mai tagliando sul prato fra le due strade
-        andature(C, C.h, 2.9); this.corsia(A, A.L - A.c1, 0, _a); this.corsia(B, B.c0, 0, _b);
+        andature(C, C.h, LATO); this.corsia(A, A.L - A.c1, 0, _a); this.corsia(B, B.c0, 0, _b);
         K = { A, M, B, T1, T2, C, p0: C.p0, p1: C.p1, len: Q.len, km: T1.len, ku: T1.len + lib, y0: _a.y, y1: _b.y, ya: this.corsia(A, A.L - A.c1 - C.p0, 0, _p).y, yb: this.corsia(B, B.c0 + C.p1, 0, _p).y, orma: null };
       }
     }
@@ -231,5 +238,5 @@ export const CORSIE = {
   },
   tcap(T, u) { const C = T.C, w = clamp((u + T.p0) / C.h, 0, C.n - 1.0001), i = w | 0; return C.V[i] + (C.V[i + 1] - C.V[i]) * (w - i); },
 };
-const GIRO = 0.31, VX = new Float64Array(170), VZ = new Float64Array(170), _v = { err: 0, erba: 0 };
+const LATO = 2.4, MUSO = 6, STRETTA = 0.2, GIRO = 0.31, VX = new Float64Array(170), VZ = new Float64Array(170), _v = { err: 0, erba: 0 };
 const PEZZI = [0, 2, 4, 6, 8.5, 11], MANICI = [0.45, 0.62, 0.8, 0.95, 1.15, 1.35, 1.6, 1.9], PX = new Float64Array(80), PZ = new Float64Array(80), PS = new Float64Array(80);

@@ -353,6 +353,7 @@ const BREAKABLE = {
 };
 for (let k = 32; k <= 42; k++) BREAKABLE[k] = ['topple', 0.15, 0.02, 0, 2.5];
 fontiUrti(BREAKABLE); arredoUrti(BREAKABLE);
+const SVANE = [6, 3.5], VIA = new THREE.Matrix4().makeScale(0, 0, 0);   // alberi a terra: secondi prima di svanire, secondi per svanire
 const brk = (tile, mode, mass, hc, len) => ({ tile, mode, mass, hc, len, parts: [], dead: false });
 
 const NOROOM = [], NODOOR = [], clampW = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -566,7 +567,7 @@ export class World {
     this.tolls = [];   // caselli nei riquadri presenti (js/caselli.js)
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
-    this.tiles = new Map(); this.sosta = new Sosta(scene, this.tiles); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.vetrine = opts.vetrine || []; this.dyn = []; this.dynT = [];
+    this.tiles = new Map(); this.sosta = new Sosta(scene, this.tiles); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.svanenti = []; this.taken = new Set(); this.vetrine = opts.vetrine || []; this.dyn = []; this.dynT = [];
     this.spC = new Map(); this.spR = new Map(); this._q = 0;   // ingombri e stanze sconfinati nei riquadri vicini (spillOut)
     this.nearR = opts.nearR || 420;
     // porte dei negozi in cui si entra (data/negozi.json, js/interior.js), per riquadro del file e palazzo: la facciata le lascia libere
@@ -2145,7 +2146,7 @@ export class World {
       D.axis = new THREE.Vector3(dz, 0, -dx);   // asse orizzontale: cade nel verso dell'urto
       D.th = 0; D.om = Math.min(5, 0.6 + sp / Math.max(1.5, b.len) * 1.2); D.vb = new THREE.Vector3(vx * 0.25, 0, vz * 0.25);
     }
-    this.debris.push(D); if (this.debris.length > 48) this.debris.shift();
+    this.debris.push(D); if (this.debris.length > 48) this.posato(this.debris.shift());
   }
   // muretti, recinzioni e siepi: il pezzo urtato sparisce e al suo posto volano frammenti (pietre o foglie)
   smashWall(c, vx, vz) {
@@ -2190,8 +2191,17 @@ export class World {
     });
     C.m.visible = C.live.length > 0; C.m.instanceMatrix.needsUpdate = true;   // finiti i pezzi restavano trecento cubi grandi zero, ombra compresa (gt74)
   }
+  // (gt101) un albero a terra resta lì qualche secondo, poi si schiarisce e si sgrana fino a sparire (js/alberi.js)
+  posato(D) { const b = D.b; if (b.mode === 'topple' && !b.tile.dead && b.parts.length && b.parts[0][0].name === 'alberi') this.svanenti.push({ b, t: 0 }); }
+  svanisci(dt) {
+    this.svanenti = this.svanenti.filter((S) => {
+      const b = S.b; if (b.tile.dead) return false; S.t += dt; const f = (S.t - SVANE[0]) / SVANE[1]; if (f <= 0) return true;
+      for (const [m, i] of b.parts) { const C = m.instanceColor, k = Math.floor(C.array[i * 3] + 0.5); C.array[i * 3] = k + 0.49 * Math.min(0.999, f); C.needsUpdate = true; if (f >= 1) { m.setMatrixAt(i, VIA); m.instanceMatrix.needsUpdate = true; } }
+      return f < 1;
+    });
+  }
   updateDebris(dt) {
-    this.updateChunks(dt);
+    this.updateChunks(dt); if (this.svanenti.length) this.svanisci(dt);
     if (!this.debris.length) return;
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), dQ = new THREE.Quaternion(), off = new THREE.Matrix4();
     const touched = new Set(), AX = new THREE.Vector3();
@@ -2212,7 +2222,7 @@ export class World {
         Q.setFromAxisAngle(D.axis, D.th).multiply(b.q0); M.compose(D.pos, Q, b.s0);
       }
       for (const [m, i] of b.parts) { m.setMatrixAt(i, M); touched.add(m); }
-      return D.rest < 0.6 && D.t < 8;
+      if (D.rest < 0.6 && D.t < 8) return true; this.posato(D); return false;
     });
     for (const m of touched) m.instanceMatrix.needsUpdate = true;
   }

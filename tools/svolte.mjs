@@ -32,4 +32,5 @@ const toc = []; if (net.linea) for (const A of net.arcs) {
 }
 toc.sort((a, b) => b.p - a.p); const t30 = toc.filter((q) => q.p > 0.3).length; console.log(`svolte che toccano chi aspetta alla linea: ${toc.length}, oltre 30 cm ${t30}, oltre 80 cm ${toc.filter((q) => q.p > 0.8).length}`);
 for (const r of toc.slice(0, TOP)) console.log(`   ${r.k} ${r.x},${r.z} ${r.n}, larga ${(r.hw * 2).toFixed(1)}: ${r.p.toFixed(2)} m, linea arretrata di ${r.ln}`);
+{ const { destre } = await import('./immissioni.mjs'), D = destre(net).sort((a, b) => a.m - b.m), q = (k) => D[Math.min(D.length - 1, Math.floor(k * D.length))].m.toFixed(2); console.log(`svolte a destra in una strada a doppio senso: ${D.length}; lo spigolo passa la mezzeria di (m) mediana ${q(0.5)}, 90 su 100 ${q(0.9)}, peggiore ${q(1)}; oltre 30 cm ${D.filter((x) => x.m > 0.3).length}, oltre 80 cm ${D.filter((x) => x.m > 0.8).length}`); }
 const ko = ricci > 0 || t30 > 29; console.log(ko ? 'NON VA' : 'a posto'); process.exit(ko ? 1 : 0);
