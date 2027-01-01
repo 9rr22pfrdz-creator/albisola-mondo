@@ -1,11 +1,11 @@
 // Prove della fisica nuova (js/telaio.js) contro i numeri dei veicoli veri. node tools/prova_telaio.mjs [veicolo...] [--breve: solo la tabella]
-// Per le auto: ribaltamenti (lanciata di lato, uncino, sterzate alterne), volante, sovrasterzo, freno in curva. Esce con errore se qualcosa è fuori.
+// Ribaltamenti (lanciata di lato, uncino, sterzate alterne), volante, sovrasterzo, freno in curva; degli scooter solo variatore e frizione (le moto sono in tools/prova_due.mjs). Esce con errore se qualcosa è fuori.
 import { Telaio, G, clamp } from '../js/telaio.js';
 import { DATI } from '../js/telaio_dati.js';
-import { GuidaAuto } from '../js/telaio_auto.js';
-import { GuidaMoto } from '../js/telaio_moto.js';
+import { GuidaAuto, TIPI_AUTO } from '../js/telaio_auto.js';
+import { Due, GuidaDue, DATI_DUE } from '../js/telaio_due.js';
 const DT = 1 / 60, piano = (su = () => 0, coll = []) => ({ suolo: su, vicini: (x, z, r, o) => { for (const c of coll) o.push(c); } });
-export const nuovo = (k, reg = {}, w = piano(), v = 0, yaw = 0) => new Telaio(w, DATI[k], DATI[k].due ? new GuidaMoto(reg) : new GuidaAuto(reg)).metti(0, 0, yaw, null, v);
+export const nuovo = (k, reg = {}, w = piano(), v = 0, yaw = 0) => new Telaio(w, DATI[k], new GuidaAuto(reg)).metti(0, 0, yaw, null, v);
 const fai = (t, s, inp, f) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) { const I = typeof inp === 'function' ? inp(i * DT, t) : inp; t.passo(DT, I); if (!Number.isFinite(t.p[0] + t.q[3] + t.v[1])) throw new Error('NaN ' + t.D.k + ' a ' + (i * DT).toFixed(2)); if (f && f(i * DT, t) === false) return i * DT; } return s; };
 const T0 = { gas: 0, freno: 0, sterzo: 0, peso: 0 };
 export function misure(k, reg = {}) {
@@ -17,15 +17,10 @@ export function misure(k, reg = {}) {
   return o;
 }
 const gr = (x) => +(x * 57.3).toFixed(1), due = (x) => +x.toFixed(2);
-// moto: quanto ci mette a curvare e a piegarsi, se passa la piega giusta, se resta in piedi in ogni manovra
-export function misureMoto(k, reg = {}) {
-  const o = { k }; let t = nuovo(k, reg); const M = DATI[k]; { let c = 0, m = 0, im = 0; fai(t, 45, { ...T0, gas: 1 }, (s) => { if (!c && t.u > 27.78) c = s; im = Math.max(im, t.becco); }); m = t.u * 3.6; o['0-100'] = due(c); o.max = Math.round(m); o.alzaDaSola = gr(im); o.cadGas = t.guida.caduto; }
-  { const v = Math.min(27.78, o.max / 3.6 * 0.9); t = nuovo(k, reg, piano(), v); let st = 0; const z = t.p[2]; fai(t, 8, { ...T0, freno: 1 }, () => { st = Math.min(st, t.becco); return t.u > 0.3; }); o['frena da ' + 'v'] = due(t.p[2] - z) + 'm da ' + Math.round(v * 3.6); o.stoppieDaSola = gr(st); }
-  for (const km of [25, 50, 90, 150]) { if (km > o.max) continue; const tieni = (s) => clamp((km / 3.6 - t.u) * 0.5 + 0.12, 0, 1); t = nuovo(k, reg, piano(), km / 3.6); fai(t, 0.5, () => ({ ...T0, gas: tieni() })); let t1 = 0, tL = 0, mx = 0, fin = 0, g = 0, n = 0; const ph = []; fai(t, 3, () => ({ ...T0, gas: tieni(), sterzo: 1 }), (s) => { const a = Math.abs(t.FyT / t.m / G); if (!t1 && a > 0.15) t1 = s; ph.push(Math.abs(t.lean)); if (s > 2) { g += Math.abs(t.om[1]) * t.u / G; n++; } }); fin = ph[ph.length - 1]; tL = ph.findIndex((x) => x > fin * 0.9) * DT; mx = Math.max(...ph); const p0 = [...t.p]; void p0;
-    o[km] = gr(fin) + '° ' + due(g / n) + 'g R' + Math.round(t.u / Math.abs(t.om[1])) + ' gira ' + due(t1) + 's piega ' + due(tL) + 's oltre ' + gr(mx - fin) + (t.guida.caduto ? ' CADE' : ''); }
-  const prova = (nome, v, s, inp) => { if (v * 3.6 > o.max) return; t = nuovo(k, reg, piano(), v); let mx = 0, mn = 9, be = 0, ro = 0; fai(t, s, inp, () => { be = Math.max(be, Math.abs(Math.atan2(t.vl, Math.max(2, t.u)))); ro = Math.max(ro, t.ruote[0].ro, t.ruote[1].ro); mx = Math.max(mx, Math.abs(t.lean)); mn = Math.min(mn, t.u); }); o[nome] = (t.guida.caduto || 'ok') + ' v' + Math.round(t.u * 3.6) + ' piega' + gr(mx) + ' trav' + gr(be) + ' ro' + due(ro); };
-  prova('slalom', 14, 6, (s) => ({ ...T0, gas: 0.25, sterzo: Math.sign(Math.sin(s * 4.5)) })); prova('esse veloce', 33, 6, (s) => ({ ...T0, gas: 0.4, sterzo: Math.sign(Math.sin(s * 3)) })); prova('freno in curva', 20, 2.5, (s) => ({ ...T0, gas: s < 1.3 ? 0.2 : 0, sterzo: 1, freno: s > 1.3 ? 1 : 0 })); prova('gas in curva', 14, 4, (s) => ({ ...T0, gas: s < 1.2 ? 0.2 : 1, sterzo: 1 })); prova('gas da fermo sterzato', 0, 5, () => ({ ...T0, gas: 1, sterzo: 0.6 }));
-  prova('impennata', 8, 6, () => ({ ...T0, gas: 1, peso: -1 })); prova('stoppie', 22, 4, () => ({ ...T0, freno: 1, peso: 1 })); return o;
+// gli scooter: gas chiuso per tre decimi e riaperto, i giri non devono saltare; e da fermi, a ogni punto del gas, si va sempre più forte, senza il motore che resta giù di giri e si siede
+export function scooter(k) {
+  const t = new Due(piano(), DATI_DUE[k], new GuidaDue()).metti(0, 0, 0, null, 0); let g = 0, r0 = 0; fai(t, 8, (s) => ({ ...T0, gas: s > 5 && s < 5.3 ? 0 : 1 }), (s) => { if (s > 4) g = Math.max(g, Math.abs(t.rpm - r0) / DT); r0 = t.rpm; });
+  let cala = 9; for (const gas of [0.5, 0.7, 1]) { const m = new Due(piano(), DATI_DUE[k], new GuidaDue()).metti(0, 0, 0, null, 0), V = []; fai(m, 8, { ...T0, gas }, (s) => { V.push(m.u * 3.6); }); for (let i = 60; i + 60 < 300; i += 30) cala = Math.min(cala, (V[i + 60] - V[i]) / Math.max(1e-3, V[i + 60]) * (i + 60) / 60); } return { giri: g, cala };
 }
 // ---- auto: sicurezza e carattere. Ogni riga è una domanda con la sua risposta giusta (ricerca/fisica/*.md); fuori = la prova non passa
 const gira = (t) => t.ruote[0].aria && t.ruote[2].aria || t.ruote[1].aria && t.ruote[3].aria, tieniV = (v) => (t) => clamp((v - t.u) * 0.6 + 0.12, 0, 1), lib = { azzera() {}, passo(t) { (t.com || (t.com = {})).gas = 0; t.marcia = 0; t.presaK = this.presa || 1; for (const r of t.ruote) r.Tb = this.freno || 0; } };
@@ -49,6 +44,20 @@ export function prove(k) {
   // scappa il dietro (tirando il freno a mano) senza aiuti elettronici: chi controsterza la riprende
   { const t = nuovo(k, { aiuti: 0 }, piano(), 70 / 3.6); let b = 0, f = 0; fai(t, 7, (s) => { const e = Math.atan2(t.vl, Math.max(1, t.u)) * 57.3; if (!f && Math.abs(e) > 9) f = s; return f && s > f + 0.15 ? { ...T0, gas: 0.15, sterzo: Math.abs(e) > 3 ? clamp(-e / 20, -1, 1) : 0 } : { ...T0, gas: 0.1, sterzo: 0.7, mano: s > 0.5 ? 1 : 0 }; }, () => { if (t.vel > 3) b = Math.max(b, Math.abs(Math.atan2(t.vl, t.u)) * 57.3); }); si('sovrasterzo ripreso col controsterzo: deriva massima', b, 9, 60, '°'); }
   { const t = nuovo(k, {}, piano(), 25); fai(t, 1.2, { ...T0, gas: 0.2, sterzo: 0.6 }); const r0 = Math.abs(t.om[1]) * t.vel; let b = 0, g = 0, n = 0; fai(t, 1.5, { ...T0, freno: 1, sterzo: 0.6 }, (s) => { b = Math.max(b, Math.abs(Math.atan2(t.vl, t.u)) * 57.3); if (s > 0.3 && t.vel > 8) { g += Math.abs(t.om[1]) * t.vel / r0; n++; } }); si('freno a fondo in curva da 90: deriva', b, 0, 12, '°'); si('  curva che resta', g / n, 0.35, 1.1); }
+  // la levetta tenuta a fondo, come coi tasti: l'auto deve girare tonda, non a strappi. Il punto in cui gira meno dopo il primo picco, rispetto a quanto gira alla fine
+  for (const [nome, reg, a90, a130] of [[TIPI_AUTO[0][0], TIPI_AUTO[0][1], 0.82, 0.7], [TIPI_AUTO[2][0], TIPI_AUTO[2][1], 0.72, 0.6]]) for (const [km, lim] of [[90, a90], [130, a130]]) {
+    const t = nuovo(k, reg, piano(), km / 3.6), q = tieniV(km / 3.6), g = []; let b = 0; fai(t, 6, (s) => ({ ...T0, gas: q(t), sterzo: Math.min(1, s * 3.2) }), () => { g.push(Math.abs(t.om[1]) * t.vel); b = Math.max(b, Math.abs(Math.atan2(t.vl, t.u)) * 57.3); }); const fin = g.slice(240).reduce((x, y) => x + y) / (g.length - 240);
+    si(`levetta a fondo a ${km}, ${nome}: gira meno, dopo il picco`, Math.min(...g.slice(45, 210)) / fin, lim, 1.02); si('  deriva', b, 0, 9, '°');
+  }
+  // la Generosa non deve essere più nervosa: un tocco di tasto (tre decimi) e la levetta a metà chiedono quanto nella Realistica; è a fondo che si tiene di più
+  { const g = (reg, su, giu, st) => { const t = nuovo(k, reg, piano(), 50 / 3.6), q = tieniV(50 / 3.6); let m = 0, s = 0; fai(t, 3, (x) => { s = x < giu ? Math.min(st, s + DT * su) : Math.max(0, s - DT * 6); return { ...T0, gas: q(t), sterzo: s }; }, () => { m = Math.max(m, Math.abs(t.om[1]) * t.vel); }); return m; }, [R0, , G0] = TIPI_AUTO.map((x) => x[1]);
+    si('tocco di tasto da 0,3 s a 50: Generosa / Realistica', g(G0, 3.2, 0.3, 1) / g(R0, 3.2, 0.3, 1), 0.8, 1.15); si('  levetta a metà', g(G0, 5, 9, 0.5) / g(R0, 5, 9, 0.5), 0.9, 1.15); si('  a fondo', g(G0, 5, 9, 1) / g(R0, 5, 9, 1), 1.2, 1.5); }
+  // tutto sterzo e tutto gas da 30 all'ora, come coi tasti: le auto potenti non devono tirare dritto. Strada che serve per un quarto di giro, rispetto a un filo di gas
+  { const q = (gas) => { const t = nuovo(k, {}, piano(), 30 / 3.6); fai(t, 5, (s) => ({ ...T0, gas, sterzo: -Math.min(1, s * 3) }), () => Math.abs(t.yaw) < 1.5); return Math.max(Math.abs(t.p[0]), t.p[2]); }; si('tutto sterzo e tutto gas da 30: si allarga', q(1) / q(0.3), 0.9, 1.8, ' volte'); }
+  // in salita. L'antipattinamento non deve togliere più gas di quanto serve; col piede leggero si parte senza scivolare indietro; gas lasciato e ripreso
+  { const va = (p, gas, reg, s = 5) => { const t = new Telaio(piano((x, z) => z * p), D, new GuidaAuto(reg)).metti(0, 0, 0, null, 0); let ind = 0; fai(t, 0.5, T0); const z = t.p[2]; fai(t, s, (q) => ({ ...T0, gas: Math.min(gas, q * 5) }), () => { ind = Math.max(ind, z - t.p[2]); }); return { v: t.u, ind }; };
+    for (const p of [0, 0.15, 0.2]) { const a = va(p, 1, {}), b = va(p, 1, { aiuti: 0 }); si(`gas a fondo in salita al ${p * 100}%: con gli aiuti / senza`, a.v / b.v, 0.9, 2.2); }
+    const q = [0.1, 0.2, 0.25].map((p) => va(p, 0.6, {})); si('partenza a mezzo gas, 10-25%: torna indietro', mis(q.map((x) => x.ind)), 0, 0.05, 'm'); si('  e parte', Math.min(...q.map((x) => x.v)) * 3.6, 4, 99, ' km/h'); }
   { const t = nuovo(k); t.p[1] += 1; let giu = 0, su = 0; fai(t, 2.5, T0, () => { const y = t.p[1] - t.h; if (y < 0) giu = 1; if (giu) su = Math.max(su, y); }); si('caduta da un metro: rimbalza di', su, 0, 0.32, 'm'); }
   { const t = new Telaio(piano((x, z) => z * 0.18), D, new GuidaAuto()).metti(0, 0, 0, null, 0); fai(t, 1, T0); const z = t.p[2]; fai(t, 15, T0); si('ferma in salita al 18%: scivola', Math.abs(t.p[2] - z), 0, 0.02, 'm'); }
   { const t = libero(k, {}, 0), v = t.v[2]; if (t.prepara(DT, T0)) { t.eF[2] = t.m * 480; t.avanza(1 / 480); t.avanza(1 / 480); } si('spinta da fuori (eF): contata una volta sola', t.v[2] - v, 0.97, 1.01, 'm/s'); }
@@ -60,6 +69,6 @@ if (process.argv[1].endsWith('prova_telaio.mjs')) {
   const A = process.argv.slice(2), K = A.filter((a) => !a.startsWith('-')), breve = A.includes('--breve'), T = K.length ? K : Object.keys(DATI), a = T.filter((k) => !DATI[k].due), m = T.filter((k) => DATI[k].due); let no = 0;
   if (a.length) { const M = a.map((k) => misure(k)); console.table(M); for (const o of M) { const q = VERE[o.k], c = (n, v, [x, y]) => { if (!(v >= x && v <= y)) { no++; console.log('FUORI', o.k, n, v, 'vere', x, '-', y); } }; c('100-0', +o['100-0'], q.f); c('0-100', +o['0-100'], q.a); c('g a 60', +o.g60, q.g); c('g a 100', +o.g100, q.g); c('rollio', +o.rollio, q.r); } }
   if (!breve) for (const k of a) { console.log('\n' + k); for (const [n, v, x, y, u, ok] of prove(k)) { if (!ok) no++; console.log((ok ? '  ok    ' : '  FUORI ') + n.padEnd(58), v.toFixed(2) + u, ok ? '' : `(${x} - ${y})`); } }
-  for (const k of m) { const o = misureMoto(k); for (const q in o) console.log(q.padEnd(22), o[q]); console.log(''); }
+  for (const k of m) if (DATI_DUE[k].cvt) { const o = scooter(k); console.log('\n' + k); for (const [n, v, x, y, u] of [['variatore, gas chiuso e riaperto: salto dei giri', o.giri, 0, 9000, ' giri/s'], ['da fermo a mezzo gas, 0,7 e tutto: la ripresa non si siede', o.cala, 0.5, 9, '']]) { const ok = v >= x && v <= y; if (!ok) no++; console.log((ok ? '  ok    ' : '  FUORI ') + n.padEnd(58), v.toFixed(2) + u, ok ? '' : `(${x} - ${y})`); } }
   console.log(no ? no + ' prove fuori' : 'tutto a posto'); process.exitCode = no ? 1 : 0;
 }

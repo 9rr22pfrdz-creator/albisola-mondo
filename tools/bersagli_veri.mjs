@@ -141,6 +141,7 @@ B('urti', 'moto-auto', 'quantità di moto persa o creata', [0, 1], '%', 'calcola
 B('moto', 'scheda', 'massa con chi guida', { falco: [254, 275], saetta: [270, 288], stambecco: [272, 292], zanzara: [160, 178], gabbiano: [240, 262] }, 'kg', 'letteratura', 'schede');
 B('moto', 'scheda', 'interasse', { falco: [1.38, 1.42], saetta: [1.39, 1.44], stambecco: [1.56, 1.61], zanzara: [1.19, 1.24], gabbiano: [1.42, 1.46] }, 'm', 'letteratura', 'schede');
 B('moto', 'dritto', '0-100', { falco: [3.6, 4.6], saetta: [3, 3.9], stambecco: [4, 5.2], gabbiano: [9, 12] }, 's', 'misurato', 'insella', { nota: 'stambecco come Ténéré 700 (54 kW): se resta a 40 kW il conto dà 5,8-7' });
+B('moto', 'dritto', '0-30 km/h', { zanzara: [4, 7] }, 's', 'stima', 'schede', { nota: 'a gas pieno. A potenza massima dal primo metro (2,8 kW) ci vorrebbero 2,4 s; fra la frizione e i giri da prendere, fra 4 e 7' });
 B('moto', 'dritto', 'velocità massima', { falco: [188, 210], saetta: [275, 302], stambecco: [140, 190], gabbiano: [128, 145], zanzara: [45, 68, 'norma', 'schede'] }, 'km/h', 'misurato', 'insella');
 B('moto', 'dritto', '100-0', { falco: [37.5, 42.5], saetta: [37, 43], stambecco: [39, 44.5], gabbiano: [39, 44] }, 'm', 'misurato', 'insella');
 B('moto', 'dritto', 'frena a 0,6 g: la forca affonda', { falco: [50, 83], saetta: [44, 74], stambecco: [88, 148], gabbiano: [47, 79] }, 'mm', 'calcolato', 'moto', { nota: 'rispetto a quando va dritta' });

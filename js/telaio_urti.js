@@ -5,7 +5,7 @@
 //   · chi si tocca riceve una forza sola, nello stesso punto e nello stesso istante, uguale e contraria
 //   · la lamiera rende pochissimo di quello che ha preso, e mai di più (C.W, C.R): nessun urto può dare velocità
 //   · quello che si è schiacciato resta: la sagoma si accorcia (t.am, gli angoli) e si vede (t.perm, t.schiaccio)
-import { PASSI, G, clamp } from './telaio.js';
+import { PASSI, G, clamp, sst } from './telaio.js';
 // rimbalzo: quanto rende la lamiera a velocità alta (misurato 0,14) · molle: quanto rende di più da piano (i paraurti veri fino a 0,9: qui poco, non si rimbalza)
 // muro, lamiere: attrito contro un muro e fra due carrozzerie · terra: la scocca che striscia sull'asfalto · inciampo: quanto tiene un cordolo preso di
 // traverso (1 come uno vero; con 0 non ci si ribalta mai sui cordoli) · raddrizza: quanto aiuta a non capovolgersi (0 niente, 1 molto)
@@ -72,7 +72,7 @@ function spinta(a, b, C, S, w, B, pe, mu, nx, ny, nz, X, Y, Z, h) {
   const m = b ? a.m * b.m / (a.m + b.m) : a.m, tx = rx - vn * nx, ty = ry - vn * ny, tz = rz - vn * nz, vt = Math.sqrt(tx * tx + ty * ty + tz * tz), f = Math.min(mu * F, vt * m * 90) / (vt || 1), Gx = nx * F - tx * f, Gy = ny * F - ty * f, Gz = nz * F - tz * f;
   if (b) { dai(a, Gx, Gy, Gz, X, Y, Z); dai(b, -Gx, -Gy, -Gz, X, Y, Z); segna(b, F * h, X, Y, Z, -nx, -nz, vt); } else a.forza(Gx, Gy, Gz, X, Y, Z); segna(a, F * h, X, Y, Z, nx, nz, vt); return F;
 }
-function segna(t, J, X, Y, Z, nx, nz, vt) { t.bF = (t.bF || 0) + J; if (J > (t.bM || 0)) { const b = t.bP || (t.bP = new Float64Array(6)); t.bM = J; b[0] = X; b[1] = Y; b[2] = Z; b[3] = nx; b[4] = nz; b[5] = vt; } if (vt > (t.strV || 0)) t.strV = vt; t.toc[0] = 1; }
+function segna(t, J, X, Y, Z, nx, nz, vt) { t.bF = (t.bF || 0) + J; t.fiancoA = (t.fiancoA || 0) + J * (nx * t.R[0] + nz * t.R[2]); if (J > (t.bM || 0)) { const b = t.bP || (t.bP = new Float64Array(6)); t.bM = J; b[0] = X; b[1] = Y; b[2] = Z; b[3] = nx; b[4] = nz; b[5] = vt; } if (vt > (t.strV || 0)) t.strV = vt; t.toc[0] = 1; }
 // quello che si è schiacciato resta. (nx, nz) da che parte è stato spinto, x di quanto (m), w su che larghezza; ia: com'era quando il contatto è cominciato
 function ammacca(t, ia, nx, nz, X, Z, x, w) {
   if (x < 0.004) return; const g = t.sg, am = t.am || (t.am = new Float64Array(8)), nf = nx * g[0] + nz * g[1], nl = nx * g[1] - nz * g[0], a = X - t.p[0], b = Z - t.p[2], cf = a * g[0] + b * g[1], cl = a * g[1] - b * g[0], s = -cf * nl + cl * nf; let mx = -1e9, k = 0; for (let i = 0; i < 4; i++) { const d = -((i < 2 ? g[3] : g[2]) * nf + (i === 0 || i === 3 ? g[5] : g[4]) * nl); if (d > mx) mx = d; }
@@ -83,7 +83,7 @@ function ammacca(t, ia, nx, nz, X, Z, x, w) {
 }
 const ammaccato = (t) => t.am || ZERO;
 // rimesso a nuovo (Telaio.azzera rifà perm): via ammaccature e contatti di prima
-export function pulito(t) { t.pm0 = t.perm; if (t.am) t.am.fill(0); t.schiaccio = { a: 0, d: 0, s: 0, dx: 0 }; if (t.cn) { for (const C of t.cn) lasciaC(C); t.cn.length = 0; } for (const r of t.ruote) { r.cor = null; r.ar = false; r.hP = 1e9; } for (const o of t.P) { o.g = undefined; o.mur = false; } t.bF = t.bS = t.bM = 0; }
+export function pulito(t) { t.pm0 = t.perm; if (t.am) t.am.fill(0); t.schiaccio = { a: 0, d: 0, s: 0, dx: 0 }; if (t.cn) { for (const C of t.cn) lasciaC(C); t.cn.length = 0; } for (const r of t.ruote) { r.cor = null; r.salta = 0; r.ar = false; r.hP = 1e9; } for (const o of t.P) { o.g = undefined; o.mur = false; } t.bF = t.bS = t.bM = 0; }
 
 // ---------------------------------------------------------------- due veicoli. C: il contatto fra i due, che Mondo tiene finché dura (js/telaio_mondo.js). Restituisce la forza
 export function scontro(a, b, C, h) {
@@ -95,7 +95,7 @@ export function scontro(a, b, C, h) {
   if (C.x > x0) { const q = Bb / (Ba + Bb); ammacca(a, C.ia, nx, nz, X, Z, C.x * q, w); ammacca(b, C.ib, -nx, -nz, X, Z, C.x * (1 - q), w); } return F;
 }
 
-const DIR = [0, 0, 0, 0];
+const SALTO = 0.26, DIR = [0, 0, 0, 0];
 // quota del terreno attorno a una ruota: a metri avanti e b a sinistra. Chi chiama ha messo in OC dove guardare (niente funzioni create a ogni sguardo)
 const OC = { w: null, x: 0, z: 0, fx: 0, fz: 0, lim: 0, alto: 0 };
 const H = (a, b) => OC.w.suolo(OC.x + OC.fx * a + OC.fz * b, OC.z + OC.fz * a - OC.fx * b, OC.lim), Hb = (a, b, se) => { const v = H(a, b); return v > OC.alto ? se : v; };
@@ -104,14 +104,15 @@ const piano = (t, x, z) => t.p[1] - t.h / t.R[4] - ((x - t.p[0]) * t.R[3] + (z -
 const spigolo = (t, ax, az, bx, bz) => { let a = 0, b = 1; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (salto(t, ax + (bx - ax) * m, az + (bz - az) * m) > 0.3) b = m; else a = m; } return (a + b) / 2; };
 export const URTI = {
   // ---------------------------------------------------------------- sotto ogni ruota: quota e pendenza, guardando dove la gomma rotonda tocca davvero
+  // su0: con l'auto inclinata il fondo della gomma sta più in alto di un raggio sotto il mozzo
   terreno() {
-    const R = this.R, p = this.p, d = this.d, piatte = Math.abs(R[1]) > 0.8; for (const r of this.ruote) {
+    const R = this.R, p = this.p, d = this.d, piatte = this.coricato(), sb = this.due ? 0 : 1 - Math.sqrt(1 - Math.min(1, R[1] * R[1])); for (const r of this.ruote) {
       if (piatte && r.N > 0) r.om *= 0.85;   // coricati: la gomma appoggia di fianco e striscia, non rotola
       const lx = r.x - d[0], ly = r.y0 - d[1], lz = r.z - d[2], hx = p[0] + R[0] * lx + R[3] * ly + R[6] * lz, hy = p[1] + R[1] * lx + R[4] * ly + R[7] * lz, hz = p[2] + R[2] * lx + R[5] * ly + R[8] * lz, cd = Math.cos(r.del), sd = Math.sin(r.del); let fx = R[6] * cd + R[0] * sd, fz = R[8] * cd + R[2] * sd; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l;
-      const q = r.r, lim = hy - q + 0.42, alto = hy - q + Math.min(0.32, q * 0.95); OC.w = this.w; OC.x = hx; OC.z = hz; OC.fx = fx; OC.fz = fz; OC.lim = lim; OC.alto = alto; let h0 = H(0, 0); if (h0 > alto) h0 = this.n < 2 ? hy - q : Math.min(h0, r.g0);   // più alto di così non ci si sale: è un muro (gradini, qui sotto)
+      const q = r.r, su0 = (q - r.D.tondo) * sb, lim = hy + su0 - q + 0.42, alto = hy + su0 - q + Math.min(0.32, q * 0.95); OC.w = this.w; OC.x = hx; OC.z = hz; OC.fx = fx; OC.fz = fz; OC.lim = lim; OC.alto = alto; let h0 = H(0, 0); if (h0 > alto) h0 = this.n < 2 ? hy - q : Math.min(h0, r.g0);   // più alto di così non ci si sale: è un muro (gradini, qui sotto)
       const a1 = Hb(0.45 * q, 0, h0), a2 = Hb(0.8 * q, 0, a1), b1 = Hb(-0.45 * q, 0, h0), b2 = Hb(-0.8 * q, 0, b1), L = this.due ? 0.05 : 0.09, c1 = Hb(0, L, h0), c2 = Hb(0, -L, h0);
-      if (!this.due) { if (r.cor) { if (hy + R[4] * r.s - q > r.cor.y - 0.015 || hx * r.cor.nx + hz * r.cor.nz - r.cor.c > 0.16) r.cor = null; } else this.cercaCordolo(r, hx, hz, fz, -fx, hy + R[4] * r.s - q, h0); if (r.cor) { r.gX = hx; r.gZ = hz; r.gx = r.gz = 0; r.g0 = r.cor.g; r.presa = this.w.presa ? this.w.presa(hx, hz, h0) : 1; continue; } }
-      const e1 = q * 0.107, e2 = q * 0.4, moz = hy + R[4] * r.s, pz = 2 / PASSI, vf = Math.abs(this.v[0] * fx + this.v[2] * fz) * pz, vt = Math.abs(this.v[0] * fz - this.v[2] * fx) * pz; let pmax = PICCO; let su = Math.max(h0, a1 - e1, a2 - e2, b1 - e1, b2 - e2, (c1 + c2) / 2), gx, gy = clamp((c1 - c2) / (2 * L), -0.6, 0.6);
+      if (!this.due) { if (r.cor) { if (hy + R[4] * r.s - q > r.cor.y - 0.015 || hx * r.cor.nx + hz * r.cor.nz - r.cor.c > 0.16) r.cor = null; } else { const da = a2 - h0 > 0.06 ? 1 : b2 - h0 > 0.06 ? -1 : 0; if (!da || !this.scalinata(r, hx, hz, fx, fz, da, h0)) this.cercaCordolo(r, hx, hz, fz, -fx, hy + R[4] * r.s - q, h0); } if (r.cor) { r.gX = hx; r.gZ = hz; r.gx = r.gz = 0; r.g0 = r.cor.g; this.fondo(r, hx, hz, h0, 1); continue; } }
+      const e1 = q * 0.107, e2 = q * 0.4, moz = hy + R[4] * r.s + su0, pz = 2 / PASSI, vf = Math.abs(this.v[0] * fx + this.v[2] * fz) * pz, vt = Math.abs(this.v[0] * fz - this.v[2] * fx) * pz; let pmax = PICCO; let su = Math.max(h0, a1 - e1, a2 - e2, b1 - e1, b2 - e2, (c1 + c2) / 2), gx, gy = clamp((c1 - c2) / (2 * L), -0.6, 0.6);
       // uno spigolo davanti o dietro (più di 4 cm fra due sguardi): si cerca dov'è, e la ruota ci rotola sopra. La gomma si schiaccia sullo spigolo fino a un certo punto (PICCO, meno quanto entrerà prima del prossimo sguardo), poi è la ruota che sale
       const sp = a2 - h0 > 0.04 && (a1 - h0 > 0.04 || a2 - a1 > 0.04) ? 1 : b2 - h0 > 0.04 && (b1 - h0 > 0.04 || b2 - b1 > 0.04) ? -1 : 0; let sale = su > h0 + 0.01; if (sale && Math.abs(a1 + b1 - 2 * h0) < 0.015 && Math.abs(a2 + b2 - 2 * h0) < 0.03 && Math.abs(c1 + c2 - 2 * h0) < 0.01) { su = h0; sale = false; }   // una salita, non un gradino
       if (h0 > r.hP + 0.04 && h0 - moz + q > pmax) r.ar = true; r.hP = h0; if (r.ar) { if (h0 - moz + q < pmax) r.ar = false; else sale = true; }   // ar: lo spigolo è passato sotto il mozzo ma la ruota non è ancora su
@@ -120,21 +121,38 @@ export const URTI = {
         const g = (a + b) / 2, dy = Math.max(0.05, moz - T), pe = Math.min(Math.max(0.015, PICCO - vf * Math.min(0.9, g / dy) * 1.3), q - Math.sqrt(dy * dy + g * g)), pi = h0 - moz + q; gy *= 0.3; if (pe > 0 && pe > pi) { gx = Math.min(0.9, g / dy); su = moz - (q - pe) * Math.sqrt(1 + gx * gx); gx *= sp; sale = false; } else { su = h0; gx = 0; } }
       else { const da = Math.max(a1, a2 - (e2 - e1)) - Math.max(b1, b2 - (e2 - e1)); gx = clamp(da / (0.9 * q), -0.9, 0.9); if (Math.abs(a1 + b1 - 2 * h0) > 0.05) gy *= 0.3; }
       if (this.n > 1 && sale) { pmax = Math.max(0.015, PICCO - (vf * Math.abs(gx) + vt * Math.abs(gy)) * 1.3); su = Math.min(su, moz - (q - pmax) * Math.sqrt(1 + gx * gx + gy * gy)); }
-      r.g0 = su; r.gX = hx; r.gZ = hz; r.gx = gx * fx + gy * fz; r.gz = gx * fz - gy * fx; r.presa = (this.w.presa ? this.w.presa(hx, hz, h0) : 1) * (piatte ? 0.5 : 1);
+      r.g0 = su; r.gX = hx; r.gZ = hz; r.gx = gx * fx + gy * fz; r.gz = gx * fz - gy * fx; this.fondo(r, hx, hz, h0, piatte ? 0.5 : 1);
     }
   },
+  // su che cosa appoggia: quanto tiene, quanto frena chi ci rotola sopra, e che cos'è (js/telaio_mondo.js, FONDI: serve a chi fa polvere e rumore)
+  fondo(r, x, z, y, k) { const W = this.w; r.presa = (W.presa ? W.presa(x, z, y) : 1) * k; r.rol = W.rotola || 0; r.fondo = W.fondo || 0; },
+  // coricato su un fianco: le gomme appoggiano di taglio
+  coricato() { return Math.abs(this.R[1]) > 0.8; },
   // ---------------------------------------------------------------- CORDOLO PRESO DI TRAVERSO. La ruota che ci striscia contro di fianco non ci sale: è un muretto basso che spinge all'altezza dello
   // spigolo, ed è così che le auto si ribaltano davvero (7 volte su 10). Guidando, e di striscio, resta una rampa. (lx, lz) la sinistra della ruota
   cercaCordolo(r, hx, hz, lx, lz, fondo, h0) {
-    const v = this.v, om = this.om, vx = v[0] + om[1] * (hz - this.p[2]), vz = v[2] - om[1] * (hx - this.p[0]), Vl = vx * lx + vz * lz, Va = Math.abs(vx * lz - vz * lx); if (REG_URTI.inciampo <= 0.01 || Math.abs(Vl) < 1 || Math.abs(Vl) < 0.6 * Va) return; const s = Vl > 0 ? 1 : -1, D0 = 0.11, pas = Math.abs(Vl) * 4 / PASSI + 0.02, T = H(0, s * (D0 + pas));
+    const v = this.v, om = this.om, vx = v[0] + om[1] * (hz - this.p[2]), vz = v[2] - om[1] * (hx - this.p[0]), Vl = vx * lx + vz * lz, Va = Math.abs(vx * lz - vz * lx); if (REG_URTI.inciampo <= 0.01 || this.n < r.salta || Math.abs(Vl) < 1 || Math.abs(Vl) < 0.6 * Va) return; const s = Vl > 0 ? 1 : -1, D0 = 0.11, pas = Math.abs(Vl) * 4 / PASSI + 0.02, T = H(0, s * (D0 + pas));
     if (T - h0 < 0.06 || fondo > T - 0.03 || T > fondo + 0.45) return; let a = 0, b = D0 + pas; for (let i = 0; i < 4; i++) { const m = (a + b) / 2; if (H(0, s * m) - h0 > 0.05) b = m; else a = m; } const c = r.cor_ || (r.cor_ = {});
-    c.nx = -s * lx; c.nz = -s * lz; c.c = (hx + lx * s * b) * c.nx + (hz + lz * s * b) * c.nz; c.y = T; c.g = h0; c.x = 0; c.w = D0; c.W = c.R = 0; r.cor = c;
+    c.nx = -s * lx; c.nz = -s * lz; c.c = (hx + lx * s * b) * c.nx + (hz + lz * s * b) * c.nz; c.y = T; c.g = h0; c.x = 0; c.w = D0; c.W = c.R = 0; c.F = 0; c.sp = 0; c.ba = sst(0.04, 0.15, T - h0); r.cor = c;
   },
-  // F = K x finché cerchio e bracci reggono (Fm), poi lo spigolo li sposta; non rende quasi niente
+  // UNA SCALINATA: gradini bassi, ma uno dietro l'altro (in un metro si sale di quasi quaranta centimetri). La ruota ne salirebbe uno alla volta come cordoli; un'auto vera lì si ferma. Il primo
+  // gradino diventa un muretto davanti alla ruota. da: 1 davanti, -1 dietro
+  scalinata(r, hx, hz, fx, fz, da, h0) {
+    const q = r.r, D = 0.8 * q + 0.75; if ((this.v[0] * fx + this.v[2] * fz) * da < -0.1) return false;
+    for (let k = 0; k < 3; k++) {   // dritto davanti, e di sbieco da una parte e dall'altra
+      const u = da * (k ? 0.643 : 1), w = k ? (k > 1 ? -0.766 : 0.766) : 0; if (H(u * D, w * D) - h0 < 0.38 || this.parete(hx, hz, fx * u + fz * w, fz * u - fx * w, D, h0)) continue; let a = 0, b = 0.8 * q; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (H(u * m, w * m) - h0 > 0.05) b = m; else a = m; }
+      const T = H(u * (b + 0.02), w * (b + 0.02)); if (T - h0 < 0.08 || T - H(u * (b - 0.06), w * (b - 0.06)) < 0.07) continue;   // sale liscio: una rampa
+      const c = r.cor_ || (r.cor_ = {}), y = Math.min(T - h0, q), nx = -(fx * u + fz * w), nz = -(fz * u - fx * w); c.nx = nx; c.nz = nz; c.c = hx * nx + hz * nz - b; c.y = T; c.g = h0; c.x = 0; c.w = Math.min(b, Math.sqrt(y * (2 * q - y))); c.W = c.R = 0; c.F = 6; r.cor = c; return true;
+    } return false;
+  },
+  // da (x, z) verso (ux, uz), entro D metri, c'è un salto solo più alto di un gradino? È un muro dietro al marciapiede, non una scala: ci si sale sul marciapiede, e poi ci pensa la carrozzeria
+  parete(x, z, ux, uz, D, h0) { const n = Math.ceil(D * 10); for (let i = 1, y = h0; i <= n; i++) { const s = D * i / n, Y = this.w.suolo(x + ux * s, z + uz * s, h0 + 3); if (Y - y > SALTO) return true; y = Y; } return false; },
+  // F = K x finché cerchio e bracci reggono (Fm), poi lo spigolo li sposta; non rende quasi niente.
+  // ba: uno spigolo di dieci centimetri la gomma lo schiaccia e ci monta sopra, non ci inciampa come contro uno di quindici
   cordoli(h) {
     for (const r of this.ruote) {
       const c = r.cor; if (!c) continue; const R = this.R, lx = r.x - this.d[0], ly = r.y0 - this.d[1] + r.s, lz = r.z - this.d[2], X = this.p[0] + R[0] * lx + R[3] * ly + R[6] * lz, Y = this.p[1] + R[1] * lx + R[4] * ly + R[7] * lz, Z = this.p[2] + R[2] * lx + R[5] * ly + R[8] * lz; if (Y - r.r > c.y - 0.01) continue;
-      const K = 300 * this.m, Fm = 3 * REG_URTI.inciampo * this.m * G; let x = c.w - (X * c.nx + Z * c.nz - c.c); if (x <= 0) continue; if (K * x > Fm) { c.c -= x - Fm / K; x = Fm / K; } if (x > c.x) c.x = x; let F = K * Math.max(0, c.x - (c.x - x) / 0.04); if (F <= 0) continue; const y = c.y - 0.03; vel(this, X, y, Z); const L = F * (V_[0] * c.nx + V_[2] * c.nz) * h; if (L < 0) c.W -= L; else if (c.R + L > 0.05 * c.W) continue; else c.R += L;
+      const K = 300 * this.m, Fm = (c.F || 3 * REG_URTI.inciampo * c.ba) * this.m * G; let x = c.w - (X * c.nx + Z * c.nz - c.c); if (x <= 0) continue; if (K * x > Fm) { const d = x - Fm / K; c.c -= d; x -= d; if (!c.F && (c.sp += d) > 0.08 && c.ba < 0.9) { r.cor = null; r.salta = this.n + 240; continue; } } if (x > c.x) c.x = x; let F = K * Math.max(0, c.x - (c.x - x) / 0.04); if (F <= 0) continue; const y = c.y - 0.03; vel(this, X, y, Z); const L = F * (V_[0] * c.nx + V_[2] * c.nz) * h; if (L < 0) c.W -= L; else if (c.R + L > 0.05 * c.W) continue; else c.R += L;
       this.forza(c.nx * F, 0, c.nz * F, X, y, Z); segna(this, F * h * 0.5, X, y, Z, c.nx, c.nz, 0);
     }
   },
@@ -199,9 +217,10 @@ export const URTI = {
     const P = this.P, p = this.p, R = this.R, T = this.gr; if (T) for (let i = 0; i < 12; i++) if (T[i]) T[i].on = false; if (R[4] < 0.5) return; const d = this.d;
     for (let i = 0; i < 12; i++) {
       const o = P[i]; if (!o || !o.f || o.f > 3 || o.g === undefined || o.g - piano(this, o.X, o.Z) < 0.31) continue; const zs = (o.z - d[2]) * 0.5, ix = p[0] + R[6] * zs, iz = p[2] + R[8] * zs; if (salto(this, ix, iz) > 0.25) continue;
-      let dx = o.X - ix, dz = o.Z - iz; const L = Math.hypot(dx, dz) || 1, t = spigolo(this, ix, iz, o.X, o.Z), ex = ix + dx * t, ez = iz + dz * t; dx /= L; dz /= L; const sale = salto(this, ex + dx * 0.06, ez + dz * 0.06), giu = salto(this, ex - dx * 0.08, ez - dz * 0.08); if (sale - giu < 0.22) continue;   // ripido ma non un gradino: ci pensano le ruote
+      let dx = o.X - ix, dz = o.Z - iz; const L = Math.hypot(dx, dz) || 1, t = spigolo(this, ix, iz, o.X, o.Z), ex = ix + dx * t, ez = iz + dz * t; dx /= L; dz /= L; const sale = salto(this, ex + dx * 0.06, ez + dz * 0.06), giu = salto(this, ex - dx * 0.08, ez - dz * 0.08); let alto = sale - giu;
+      if (alto < 0.22) { if (alto < 0.09) continue; alto = salto(this, ex + dx * 0.5, ez + dz * 0.5) - giu; if (alto < 0.27 || salto(this, ex - dx * 0.5, ez - dz * 0.5) > giu - 0.09) continue; }   // ripido ma non un gradino: ci pensano le ruote. Una scalinata (gradini bassi uno dietro l'altro) invece ferma come un muretto
       let ux = -dz, uz = dx; for (let s = 1; s > -2; s -= 2) { const qx = -dz * 0.35 * s, qz = dx * 0.35 * s, bx = ex + dx * 0.5 + qx, bz = ez + dz * 0.5 + qz, ax = ex - dx * 0.5 + qx, az = ez - dz * 0.5 + qz; if (salto(this, bx, bz) < 0.3 || salto(this, ax, az) > 0.3) continue; const k = spigolo(this, ax, az, bx, bz), vx = (ax + (bx - ax) * k - ex) * s, vz = (az + (bz - az) * k - ez) * s, l = Math.hypot(vx, vz); if (l > 0.1) { ux = vx / l; uz = vz / l; break; } }
-      const G_ = this.gr || (this.gr = new Array(12).fill(null)), q = G_[i] || (G_[i] = { seg: [0, 0, 0, 0], y: 0, h: 0, hw: 0, gra: true, on: false }), yb = piano(this, ex, ez); q.seg[0] = ex - ux * 0.45; q.seg[1] = ez - uz * 0.45; q.seg[2] = ex + ux * 0.45; q.seg[3] = ez + uz * 0.45; q.y = yb + giu; q.h = sale - giu; q.on = true;
+      const G_ = this.gr || (this.gr = new Array(12).fill(null)), q = G_[i] || (G_[i] = { seg: [0, 0, 0, 0], y: 0, h: 0, hw: 0, gra: true, on: false }), yb = piano(this, ex, ez); q.seg[0] = ex - ux * 0.45; q.seg[1] = ez - uz * 0.45; q.seg[2] = ex + ux * 0.45; q.seg[3] = ez + uz * 0.45; q.y = yb + giu; q.h = alto; q.on = true;
     }
   },
   // ---------------------------------------------------------------- la scocca per terra: i suoi punti contro il suolo. Rende poco e striscia
@@ -223,6 +242,7 @@ export const URTI = {
   // quanto è stata forte la botta, detta una volta sola: la velocità persa in un colpo
   botta(h) {
     if (this.bF > this.m * h * 5) { this.bT = 0; this.bS = (this.bS || 0) + this.bF / this.m; } else if (this.bS) { this.bT = (this.bT || 0) + h; if (this.bT > 0.03) { const q = this.bP; if (this.bS > 0.5 && q) this.eventi.push({ t: 'urto', v: this.bS, x: q[0], y: q[1], z: q[2], nx: q[3], nz: q[4], str: q[5] }); this.bS = 0; this.bM = 0; } }   // sotto mezzo g è già finita: ci si sta solo appoggiando
+    this.fianco = (this.fiancoA || 0) / h; this.fiancoA = 0;   // quanto spinge di lato quello a cui si è appoggiati (N, verso sinistra +): js/telaio_auto.js
     this.bF = 0; this.colpo = Math.max(this.colpo, this.bS || 0);
   }
 };

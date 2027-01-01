@@ -44,12 +44,12 @@ class Ruota {
   constructor(t, x, z, ant, D) {
     D = completa(D);
     this.ant = ant; this.x = x; this.z = z; this.D = D; this.r = D.r; this.lato = Math.sign(x); this.s = 0; this.sv = 0; this.om = 0; this.gi = 0; this.ux = 0; this.uy = 0; this.N = 0; this.Fx = 0; this.Fy = 0; this.Tt = 0; this.kap = 0; this.alf = 0; this.ro = 0; this.abs = 1; this.Tm = 0; this.Tb = 0; this.Te = 0;
-    this.del = 0; this.g0 = 0; this.gx = this.gz = this.gX = this.gZ = 0; this.presa = 1; this.aria = false; this.vx = this.vy = 0; this.cx = this.cy = this.cz = 0; this.gam = this.mz = this.ce = this.es = this.cam = this.S = 0; this.mu = D.mu; this.ap = D.mu * D.ry / D.ka; this.kp = D.mu * D.lun * D.rx / D.kk;
+    this.del = 0; this.g0 = 0; this.gx = this.gz = this.gX = this.gZ = 0; this.presa = 1; this.rol = 0; this.fondo = 0; this.aria = false; this.vx = this.vy = 0; this.cx = this.cy = this.cz = 0; this.gam = this.mz = this.ce = this.es = this.cam = this.S = 0; this.mu = D.mu; this.ap = D.mu * D.ry / D.ka; this.kp = D.mu * D.lun * D.rx / D.kk;
   }
 }
 
 export class Telaio {
-  // mondo: { suolo(x, z, y), vicini(x, z, r, lista), presa?(x, z), abbatti?(c, t), vivi?: altri Telai }; D: js/telaio_dati.js; guida: chi comanda (js/telaio_auto.js, js/telaio_moto.js)
+  // mondo: { suolo(x, z, y), vicini(x, z, r, lista), presa?(x, z, y), abbatti?(c, t), vivi?: altri Telai }; D: js/telaio_dati.js; guida: chi comanda (js/telaio_auto.js, js/telaio_moto.js)
   constructor(mondo, D, guida) {
     this.w = mondo; this.D = D; this.guida = guida; this.p = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.v = [0, 0, 0]; this.om = [0, 0, 0]; this.R = new Float64Array(9); this.m = D.m; this.I = D.I; this.h = D.h; this.due = !!D.due;
     const a = D.a = D.wb * (1 - D.davanti), b = D.b = D.wb * D.davanti; this.a = a; this.b = b; this.d = [0, 0, 0]; this.dB = [0, 0, 0];   // d: di quanto chi guida ha spostato il baricentro
@@ -58,7 +58,7 @@ export class Telaio {
     this.traente = this.ruote.filter((r) => D.traz === 'int' || (D.traz === 'ant') === r.ant); this.corpo(); this.azzera();
   }
   azzera() {
-    Object.assign(this, { rpm: this.D.mot ? this.D.mot.min : 0, marcia: 1, cambio: 0, gas: 0, tc: 1, t: 0, colpo: 0, fermo: false, quieto: 0, Mx: 0, My: 0, Mz: 0, aMz: 0, aMy: 0, aMx: 0, bot: 0, tCam: 0, fm: 1 }); this.eventi = []; this.perm = new Float64Array(this.P.length); this.toc = new Uint8Array(this.P.length); this.vic = []; this.n = 0; this.acc = [0, 0, 0]; this.fs = [0, G, 0];
+    Object.assign(this, { rpm: this.D.mot ? this.D.mot.min : 0, marcia: 1, cambio: 0, gas: 0, gv: 0, tc: 1, t: 0, colpo: 0, fermo: false, quieto: 0, Mx: 0, My: 0, Mz: 0, aMz: 0, aMy: 0, aMx: 0, bot: 0, tCam: 0, fm: 1 }); this.eventi = []; this.perm = new Float64Array(this.P.length); this.toc = new Uint8Array(this.P.length); this.vic = []; this.n = 0; this.acc = [0, 0, 0]; this.fs = [0, G, 0];
     for (const r of this.ruote) Object.assign(r, { s: 0, sv: 0, om: 0, ux: 0, uy: 0, N: r.W, Fx: 0, Fy: 0, Tt: 0, abs: 1, Te: 0, Tm: 0, Tb: 0, mz: 0, ce: 0, es: 0, ro: 0, kap: 0 }); this.eF.fill(0);
   }
   metti(x, z, yaw, y = null, v = 0) {
@@ -120,7 +120,7 @@ export class Telaio {
       } else { const k = 1 - Math.min(1, 20 * h); r.ux *= k; r.uy *= k; r.ro = 0; r.mz = 0; }
       r.N = N; r.Fx = Fx; r.Fy = Fy; r.kap = (wr - Vx) / Math.max(Math.abs(Vx), 1.5); r.alf = Math.atan2(-Vy, Math.max(Math.abs(Vx), 1)); fl += Fy; fu += N;
       // la ruota gira: motore, freno, asfalto
-      const I = T.I + (r.Im || 0), rot = N * T.rol * r.r, om0 = r.om; r.Tt = -Fx * r.r; let w = r.om + h * (r.Tm + r.Tt) / I; const fre = h * (r.Tb + rot) / I; w = Math.abs(w) <= fre ? 0 : w - Math.sign(w) * fre; r.om = w; r.gi = (r.gi + w * h) % 62.83185; const dw = (w - om0) / h * T.I, H = T.I * w;
+      const I = T.I + (r.Im || 0), rot = N * (T.rol + r.rol) * r.r, om0 = r.om; r.Tt = -Fx * r.r; let w = r.om + h * (r.Tm + r.Tt) / I; const fre = h * (r.Tb + rot) / I; w = Math.abs(w) <= fre ? 0 : w - Math.sign(w) * fre; r.om = w; r.gi = (r.gi + w * h) % 62.83185; const dw = (w - om0) / h * T.I, H = T.I * w;
       this.Mx -= ax * dw + om[1] * H * az - om[2] * H * ay; this.My -= ay * dw + om[2] * H * ax - om[0] * H * az; this.Mz -= az * dw + om[0] * H * ay - om[1] * H * ax;   // il contraccolpo della ruota che accelera, e il giroscopio
       // la molla: la ruota sale e scende, la scocca riceve
       const Gx = nx * N + tx * Fx + sx * Fy, Gy = ny * N + ty * Fx + syy * Fy, Gz = nz * N + tz * Fx + sz * Fy, lungo = Gx * R[3] + Gy * R[4] + Gz * R[5], o = this.due ? null : V[i ^ 1]; let S = r.W + r.k * r.s + (r.sv > 0 ? r.cb / (1 + r.sv * T.calo) : r.cr / (1 - r.sv * T.calo * 0.3)) * r.sv + (o ? T.barra * (r.s - o.s) : 0);   // l'ammortizzatore si apre quando la ruota corre: un cordolo non sposta la scocca
@@ -129,7 +129,7 @@ export class Telaio {
       r.sv += h * (lungo - S) / T.m; r.sv = clamp(r.sv, -9, 9); r.s += h * r.sv; if (r.s > T.su + 0.09) { r.s = T.su + 0.09; if (r.sv > 0) { S += r.sv * T.m / h * 0.4; r.sv = 0; } } r.S = S;
       const ex = Gx - R[3] * lungo, ey = Gy - R[4] * lungo, ez = Gz - R[5] * lungo; this.forza(ex, ey, ez, cx, cy, cz); const bo = -rc * (nx * ax + ny * ay + nz * az); this.forza(R[3] * S, R[4] * S, R[5] * S, hx + ax * bo, hy + ay * bo, hz + az * bo);   // bo: una gomma tonda piegata tocca di fianco, non sotto il mozzo
       if (auto) {
-        const es = N > 0 ? clamp(T.cg * r.gam * r.W / Math.max(N, r.W * 0.1), -0.08, 0.08) + Fy / r.W * T.cl : 0, m = N * es; r.es = es;   // l'impronta: la spinta la porta verso l'interno, la piega verso lo spigolo
+        const es = N > 0 ? clamp(T.cg * r.gam * r.W / Math.max(N, r.W * 0.1), -0.08, 0.08) + Fy / r.W * T.cl + 0.07 * Math.sign(r.gam) * sst(0.07, 0.26, Math.abs(r.gam)) : 0, m = N * es; r.es = es;   // l'impronta: la spinta la porta verso l'interno, la piega verso lo spigolo; su due ruote si appoggia proprio sullo spigolo
         this.Mx += m * (syy * nz - sz * ny) + nx * r.mz; this.My += m * (sz * nx - sx * nz) + ny * r.mz; this.Mz += m * (sx * ny - syy * nx) + nz * r.mz;
         if (alza > 0 && N > 0) { const qx = Gx - nx * N, qy = Gy - ny * N, qz = Gz - nz * N; this.Mx += alza * (ny * qz - nz * qy); this.My += alza * (nz * qx - nx * qz); this.Mz += alza * (nx * qy - ny * qx); }
       } else if (r.mz) { this.Mx += nx * r.mz; this.My += ny * r.mz; this.Mz += nz * r.mz; }
@@ -150,10 +150,11 @@ export class Telaio {
   trasmetti(h) {
     const D = this.D, M = D.mot, T = this.traente; for (const r of this.ruote) r.Tm = 0; if (!M) return; this.cambio = Math.max(0, this.cambio - h); const c = this.com || (this.com = { gas: 0 }); this.gas += (c.gas - this.gas) * Math.min(1, h / M.ritardo); const gas = this.gas * this.tc; let wm = 0; for (const r of T) wm += r.om; wm /= T.length;
     if (M.ev) { const rp = Math.abs(wm * this.rapporto()) * 30 / Math.PI, t = gas > 0.02 ? Math.min(M.T, M.P * 1000 / Math.max(1, rp * Math.PI / 30)) * gas * (rp > M.max ? 0 : 1) : -Math.min(M.T, M.rec) * clamp(Math.abs(wm) / 8, 0, 1) * (1 - clamp(c.gas / 0.1, 0, 1)) * Math.sign(wm * this.rapporto()); this.rpm = rp; this.spingi(t * this.rapporto() * D.resa, h); return; }
-    if (D.cvt) { const k = Math.abs(wm) * D.fin * 30 / Math.PI, q = lerp(M.cvt * 0.72, M.cvt, gas); this.cvt = clamp(q / Math.max(1, k), D.cvt[1], D.cvt[0]); }
+    // variatore: i rulli ci mettono mezzo secondo a cambiare rapporto. Se scattasse col gas, l'inerzia del motore trascinerebbe indietro la ruota
+    if (D.cvt) { const k = Math.abs(wm) * D.fin * 30 / Math.PI, q = lerp(M.cvt * 0.72, M.cvt, this.gv += clamp(gas - this.gv, -2 * h, 2 * h)); this.cvt = clamp(q / Math.max(1, k), D.cvt[1], D.cvt[0]); }
     const g = this.cambio > 0 ? 0 : this.rapporto(), we = this.rpm * Math.PI / 30, min = M.min, lim = this.rpm > M.lim; const su = clamp((min * 1.02 - this.rpm) / 250, 0, 0.35), q = Math.max(lim ? 0 : gas, su), nod = this.rpm / M.max; const Te = this.coppia(this.rpm) * q * (this.motK || 1) - (1 - q) * M.fre * (0.35 + 0.65 * nod) * (this.rpm > min * 0.9 ? 1 : 0.2);
     let Tc = 0; if (g) {
-      let Iw = 0, Tt = 0; for (const r of T) { Iw += r.D.I; Tt += r.Tt; } const wg = wm * g, we1 = we + h * Te / M.I, wg1 = wg + h * g * Tt / Iw, kc = M.fk; const giu = Math.abs(wg) * 30 / Math.PI < min * 1.25, parte = min + 150 + c.gas * (M.parte - min - 150), cap = M.T * 2.2 * (giu ? clamp((this.rpm - min - 60) / Math.max(200, parte - min), 0, 1) ** 1.3 * 0.55 : 1);
+      let Iw = 0, Tt = 0; for (const r of T) { Iw += r.D.I; Tt += r.Tt; } const wg = wm * g, we1 = we + h * Te / M.I, wg1 = wg + h * g * Tt / Iw, kc = M.fk; const att = D.cvt ? M.parte * 0.6 : min + 60, giu = Math.abs(wg) * 30 / Math.PI < (D.cvt ? M.parte : min * 1.25), parte = D.cvt ? M.parte : min + 150 + c.gas * (M.parte - min - 150), cap = M.T * 2.2 * (giu ? clamp((this.rpm - att) / Math.max(200, parte - att), 0, 1) ** 1.3 * 0.55 : 1);
       Tc = clamp(kc * (we1 - wg1) / (1 + kc * h * (1 / M.I + g * g / Iw)), -cap, cap); if (giu && Tc < 0) Tc = Math.max(Tc, -cap * 0.5); this.spingi(Tc * g * D.resa ** Math.sign(Tc), h);
     }
     this.rpm = clamp((we + h * (Te - Tc) / M.I) * 30 / Math.PI, min * 0.5, M.lim * 1.06); this.Tc = Tc;

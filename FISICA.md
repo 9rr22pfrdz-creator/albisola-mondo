@@ -1,28 +1,113 @@
 # Fisica nuova dei veicoli (prova su strada)
 
-Auto, furgone, moto e scooter con una fisica scritta da capo, provata sulle vie attorno a piazza dei Mille. **Non è montata nel gioco**: i file del gioco non
-la usano e non sono stati toccati. Si monta solo quando lo dice l'utente, dopo che ha guidato e scelto i valori.
+Auto, furgone, moto e scooter con una fisica scritta da capo, provata sulle vie attorno a piazza dei Mille. **Non è montata nel gioco**: i file del gioco non la
+usano e non sono stati toccati. Si monta solo quando lo dice l'utente, dopo che ha guidato e scelto i valori.
 
-## I file
-- `js/telaio.js`: il corpo rigido (480 passi al secondo), sospensioni, gomme, motore, frizione e marce, ABS, antipattinamento, stabilità, urti. La lamiera
-  cede un po' per volta e resta piegata: l'urto si assorbe e non si rimbalza.
-- `js/telaio_dati.js`: pesi, misure, motori e gomme dei 12 veicoli. `datiDi` in `js/telaio_mondo.js` ricava gli altri dal catalogo.
-- `js/telaio_auto.js`, `js/telaio_moto.js`: chi guida. Traducono la levetta in volante, o in piega e manubrio. I valori di partenza sono `REG_AUTO` e `REG_MOTO`.
-- `js/telaio_mondo.js`: aggancio alla mappa (suolo, muri, pali, auto in sosta che si spostano se colpite).
-- `js/strada.js`, `js/strada_voci.js`, `js/strada_via.js`, `js/strada_giri.js`, `strada.html`: la pagina di prova. I numeri del confronto stanno in `strada_voci.js`.
+## Com'è fatta
+Tutto a 480 passi al secondo. Nessuna spinta nascosta: quello che non è fisica è un aiuto dichiarato, con la sua manopola (vedi «Gli aiuti»).
+
+**Auto e furgone**: un corpo rigido su quattro ruote.
+- `js/telaio.js`: il corpo, sospensioni, gomme, motore, frizione e marce.
+- `js/telaio_urti.js`: muri, pali, cordoli, veicoli fra loro. La lamiera cede e resta piegata, quindi l'urto si assorbe e non si rimbalza. Una strisciata non sterza.
+- `js/telaio_dati.js`: pesi, misure, motori e gomme. Gli altri veicoli del catalogo li ricava `datiDi` in `js/telaio_mondo.js`.
+- `js/telaio_auto.js`: chi guida (levetta, volante, cambio) e gli aiuti elettronici. `TIPI_AUTO` sono i caratteri.
+
+**Moto e scooter**: pezzi snodati, 13 movimenti (telaio, sterzo, forca, forcellone, ruote, busto di chi guida). Nessuna forza la fa girare: chi guida spinge sul
+manubrio, la moto piega e per questo curva. Di serie il corpo aiuta a buttarla giù; nel carattere Reale fa tutto il manubrio.
+- `js/telaio_due.js`: il calcolo. `js/telaio_due_dati.js`: i dati e le tabelle `MANI`. `js/telaio_due_guida.js`: chi guida, `TIPI_DUE` e le manopole.
+- `js/due_modello.js`: la moto disegnata. `js/due_pilota.js`: chi la guida. `js/due_camera.js`: la camera.
+- Se cambi pesi, misure, gomme o postura rifai le tabelle con `node tools/prova_due.mjs --tabelle`, altrimenti chi guida usa quelle vecchie.
+
+**Il mondo**: `js/telaio_mondo.js` aggancia la mappa (suolo, muri, pali) e fa nascere le auto in sosta, che sono corpi veri. `Mondo.passo(dt, t => comandi)` muove tutti insieme.
+
+`js/telaio_moto.js` è la moto di prima. La pagina non la usa più; la usano ancora `tools/prova_telaio.mjs` e
+`tools/prova_due.mjs`, che ci confronta quella nuova.
 
 ## Assi e comandi
 Veicolo: x a sinistra, y in alto, z avanti. Comandi: `{ gas, freno: 0…1, sterzo: -1…1 (destra +), mano, peso: -1 indietro … 1 avanti, dietro }`.
 Dentro il motore sterzo, piega e imbardata sono positivi a **sinistra**.
 
+La pagina toglie solo la zona morta della levetta (0,10, si regola). La curva la fa già chi guida nella fisica: aggiungerne un'altra renderebbe il centro molle. I tasti
+passano da una rampa morbida, 0,4 s da zero a tutto.
+
+## I caratteri
+In alto nella pagina ci sono tre scelte; nel pannello ci sono tutti, e i cursori.
+
+| | Auto | Moto |
+|---|---|---|
+| di serie | Realistica: gomme e pesi veri, aiuti di serie | Equilibrata: gomme vere, chi guida è bravo |
+| più facile | Generosa: un terzo di presa in più, si raddrizza da sola | Generosa: un quinto di presa in più, regge gli errori |
+| gli altri | Vivace, Senza aiuti | Reale, Senza aiuti |
+| Del gioco | `js/car.js` com'è adesso | `js/duerote.js` com'è adesso |
+
+## Gli aiuti
+- Auto: ABS, antipattinamento, stabilità (`aiuti`); raddrizzare da sé quando scappa il dietro (`controsterzo`).
+- Urti: `REG_URTI.raddrizza` spinge giù l'auto che si alza su un fianco, `REG_URTI.inciampo` toglie forza ai cordoli presi di traverso. Di serie 0 e 1, cioè niente aiuto.
+  Valgono per **tutti** i veicoli del mondo: chi cambia carattere deve riscriverli.
+- Moto: ABS e antipattinamento (`aiuti`), ginocchia e piedi da piano (`equilibrio`), il corpo che la butta giù (`corpo`), il corpo su una ruota sola e in volo. Le altre manopole sono in `DUE_R`,
+  ognuna con la sua spiegazione.
+  - `anticipo` («Anticipo del pollice», da 0 a 1, di serie 0,5): se la levetta si muove di scatto chi guida capisce prima dove si vuole andare, e quando la si lascia raddrizza prima. A 0 conta
+    solo dov'è la levetta.
+  - La Generosa, rispetto all'Equilibrata: presa 1,2 invece di 1; aiuti 1 invece di 0,75; corpo 0,7 invece di 0,25; anticipo 1 invece di 0,5; piega massima 1,1 invece di 1. È anche più svelta a
+    piegare (1,15) e a rialzarsi (1,3), ha braccia più forti (1,25) e si muove meno sotto di sé (0,3 invece di 0,5). `subito` è un po' più basso: 0,5 invece di 0,6.
+  - Se l'Equilibrata risulta lenta a buttarsi giù, la prima manopola da alzare è `corpo`. Poi va rilanciata `prova_vera`: alzandola qualche misura può uscire.
+
+## Da dove vengono i numeri
+Le ricerche sono in `ricerca/fisica/`: gomme, assetto, massa, urti, chrono, moto_teoria, moto_giochi, e i due audit. I bersagli delle prove stanno in `tools/bersagli_veri.mjs`; ogni
+numero ha fonte e tipo: misurato, letteratura, norma, calcolato, stima, utente. Le **stime** sono scelte nostre, non misure.
+
 ## Prove
-- `node tools/prova_telaio.mjs [veicolo…]`: accelerazione, frenata, presa, slalom, gas e freno in curva, impennata, stoppie.
-- `node tools/prova_giro.mjs [veicolo…] [--v]`: un pilota automatico fa il giro lungo e quello corto sulla mappa vera.
-- Costo misurato in Node: 0,10–0,46 millesimi di secondo a fotogramma. **Mai misurata su un telefono vero.**
+| comando | che cosa guarda |
+|---|---|
+| `node tools/prova_vera.mjs [auto\|urti\|moto] [veicolo…]` | la fisica contro i numeri dei mezzi veri |
+| `node tools/prova_urti.mjs` | muri, pali, cordoli, auto in sosta, casi a caso |
+| `node tools/prova_due.mjs [sezione…]` | moto: equazioni, città, salti, cadute, giro (tutto: quasi quattro minuti) |
+| `node tools/prova_telaio.mjs [veicolo…]` | auto: tabella delle prestazioni, ribaltamenti, sovrasterzo |
+| `node tools/prova_giro.mjs [veicolo…] [--v]` | un pilota automatico fa i due giri sulla mappa vera |
 
-## La pagina da pubblicare
-`ESBUILD=<cartella con esbuild> node tools/strada.mjs <cartella vuota> 300`: solo i riquadri attorno al giro, un file solo per il codice, due pacchi per i dati.
+`prova_due` ha anche una sezione per ogni difetto trovato guidando: `subito` (va dalla parte giusta appena si tocca la levetta), `tasti` (tastiera), `piega` (gas e freno in piega), `cursori`
+(ogni manopola ai due estremi), `ritardo` (un pilota che arriva tardi), `gas` (chiuso e riaperto), `stoppie` (in città), `scatti` (levetta da un capo all'altro, forte), `striscio` (cordoli
+presi di striscio in piega). Si possono lanciare una alla volta.
 
-## Prima di montarla nel gioco
-Misurare un telefono vero; decidere quanta presa dare (nel gioco di adesso auto e moto tengono da 1,1 a 2,1 g, molto più del vero); collegare traffico,
-passanti, danni, suoni e salvataggi; tenere i valori `DUE` e `AUTO` scelti dall'utente finché non sceglie i nuovi.
+Ultimo giro di prove, fatto sul computer:
+
+| prova | esito |
+|---|---|
+| auto contro i mezzi veri | 194 su 194 |
+| urti contro le prove vere | 107 su 108: moto contro auto, l'1,89% di quantità di moto non torna (massimo 1) |
+| urti, prove proprie | 2237 su 2237 |
+| moto contro i mezzi veri | 222 su 222 |
+| moto, prove proprie | 370 su 370. Quella del costo esce se intanto il computer fa altro: da sola passa |
+| giro di piazza, 12 mezzi, lungo e corto | tutti finiti senza cadere, al massimo 1,7 m fuori linea; una toccata, la Berlina sul lungo |
+
+Costo in Node, nei giri: 0,1–0,5 millesimi di secondo a fotogramma, con altri programmi accesi.
+
+## La pagina
+`strada.html`, `js/strada.js`, `js/strada_voci.js` (testi, cursori, tabella del confronto), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`. I numeri «Nuova» del confronto sono
+scritti a mano in `strada_voci.js`: **se cambiano i dati dei mezzi vanno rimisurati**. Le scelte si salvano in `localStorage`, chiave `strada.v2`; quelle vecchie non si leggono.
+
+**Chi cade** (`cade`, `passoCaduta`): usa i corpi di `js/schianto.js`, come il gioco. In più la pagina gli dà quattro cose: i muri di sostegno pieni (`sostegni`), un suolo che dentro un muro non
+sta sopra la testa, niente velocità all'indietro (`indietro`) e niente rimbalzo quando ricade. Senza, chi prendeva un muro di fronte ci restava appeso. Servono anche montandola nel gioco.
+
+**Le auto urtate** tornano al loro posto (`riparcheggia`): tutte con «Ricomincia», quelle vicine con «Rimetti in strada», quelle lontane appena nessuno le guarda. «Rimetti in strada» cerca un posto
+con qualche metro libero davanti (`inStrada`, `libero`): in certe vie strette la linea di mezzo passa fra le auto parcheggiate.
+
+**Il fondo**: `fondo` in `js/strada.js` legge `r.fondo` di ogni ruota (i numeri di `FONDI` in `js/telaio_mondo.js`). Su terra, erba e sabbia c'è polvere e niente segni neri; porfido e sterrato hanno
+il loro rumore.
+
+Da pubblicare: `ESBUILD=<cartella con esbuild> node tools/strada.mjs <cartella vuota> 300`. Fa un file solo per il codice e mette solo i riquadri attorno al giro.
+
+## Per montarla nel gioco
+1. Farla decidere all'utente, con il carattere e i valori scelti.
+2. Misurarla su un telefono vero.
+3. Il traffico: oggi nella pagina non c'è. Le auto che si muovono da sole devono diventare corpi di `Mondo`, o almeno ostacoli che si spostano.
+4. Passanti, danni, suoni, polizia, missioni e salvataggi leggono ancora i campi di `car.js` e `duerote.js` (`slipF`, `steer`, `lean`, `vel`). `Mezzo` in `js/strada.js` ne riempie una parte.
+5. Ordine a ogni fotogramma per le moto: fisica, `M.pone`, `M.aggiorna`, `M.lamps`, pilota, camera. Chi cade: `disarciona`, poi `inSella` in `js/strada.js`.
+6. Cambio di carattere: `Object.assign(REG_URTI, tipo[1].urti)`. Vale per tutto il mondo, anche per le auto in sosta.
+7. La presa. Nel gioco di adesso un'auto tiene 1,1–1,8 g e la frenata da 100 delle moto è di 23 m; qui 0,7–1,1 g e circa 40 m. Le missioni a tempo vanno ritarate.
+
+## Che cosa non è provato
+- **Un telefono vero.** I formati del telefono sono stati guardati solo in un browser sul computer, con grafica via software: niente fotogrammi al secondo, niente prova del pollice.
+- Un controller vero. I suoni: si è visto che partono, nessuno li ha ascoltati.
+- Come si sente alla guida: nessuna prova automatica lo dice.
+- Il traffico, la pioggia, lo sterrato lungo, le vie fuori dai riquadri attorno alla piazza.

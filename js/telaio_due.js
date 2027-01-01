@@ -9,6 +9,7 @@
 // È un Telaio a tutti gli effetti (js/telaio.js): stesso motore e cambio, stesso terreno e stessi urti, che gli arrivano da forza(), eF e urto(). Quando cade diventa
 // un corpo rigido solo e prosegue come gli altri. I numeri sono in js/telaio_due_dati.js, chi guida in js/telaio_due_guida.js. Non usa three.js.
 import { Telaio, G, clamp } from './telaio.js';
+import { sagoma } from './telaio_urti.js';
 import { GuidaDue } from './telaio_due_guida.js';
 export { GuidaDue, REG_DUE, TIPI_DUE, DUE_R } from './telaio_due_guida.js';
 export { DATI_DUE } from './telaio_due_dati.js';
@@ -16,7 +17,7 @@ export { DATI_DUE } from './telaio_due_dati.js';
 export const TORS = 6, STER = 7, FORCA = 8, BRACCIO = 9, BUSTO = 10, GIRA = 11, GIRP = 12, N = 13;
 const PAR = [-1, 0, 1, 2, 0, 0];   // da chi pende ogni pezzo: telaio, torsione, sterzo, forcella, forcellone, busto. Il pezzo i ha il grado 5 + i
 const CAT = [[], [1], [1, 2], [1, 2, 3], [4], [5]];
-const at = Math.atan, seg = Math.sign;
+const at = Math.atan, seg = Math.sign, CUORE = 0.12, F_ = { f: 0, s: 1, d: 0, w: 0, duro: false };
 // la gomma. N carico, k scorrimento in avanti (+ spinge), b deriva (+ spinge a sinistra), g campanatura (+ piegata a sinistra), mu quanto tiene. Mette in o le forze
 export function gomma(T, Fz, k, b, g, mu, o) {
   if (Fz < 1) { o.Fx = o.Fy = o.Mz = 0; o.Ky = 500; return; }
@@ -53,7 +54,7 @@ export class Due extends Telaio {
   }
   // tutti i pezzi al loro posto, fermi fra loro
   riposa() {
-    this.qj.fill(0); this.gu.fill(0); this.ac0.fill(0); this.acG.fill(0); this.po.fill(0); this.pronto = false; this.caduta = false; this.Tst = 0; this.bRef = 0; this.cedK = 1; this.Mas = this.Mal = this.Mim = 0;
+    this.qj.fill(0); this.gu.fill(0); this.ac0.fill(0); this.acG.fill(0); this.po.fill(0); this.pronto = false; this.caduta = false; this.sfi = -999; this.Tm0 = 0; this.Tst = 0; this.bRef = 0; this.cedK = 1; this.Mas = this.Mal = this.Mim = 0;
     for (const r of this.ruote) { r.b = r.k = r.b0 = r.k0 = 0; r.del = 0; r.x = 0; r.Tb = 0; }
   }
   azzera() { super.azzera(); if (this.qj) { this.riposa(); this.eF.fill(0); } }
@@ -63,8 +64,22 @@ export class Due extends Telaio {
   get phid() { const R = this.R, l = Math.hypot(R[6], R[8]) || 1; return -(this.om[0] * R[6] + this.om[2] * R[8]) / l; }   // quanto in fretta si piega
   // sotto le ruote si guarda dove la gomma tocca, non sotto il mozzo: piegati sono una ventina di centimetri di differenza
   terreno() {
-    const R = this.R, si = clamp(-R[1], -0.9, 0.9), c = Math.max(0.35, R[4]); for (const r of this.ruote) r.x = this.caduta ? 0 : -(r.R - r.D.tondo) * si / c; const A = this.ruote[0], B = this.ruote[1], a = A.om, b = B.om; super.terreno(); A.x = B.x = 0;
-    if (!this.caduta && Math.abs(R[1]) > 0.8) { A.om = a; B.om = b; A.presa *= 2; B.presa *= 2; }   // oltre i 53 gradi il Telaio la crede coricata, con le gomme di taglio: una sportiva in piega ci arriva, e rotola ancora
+    const R = this.R, si = clamp(-R[1], -0.9, 0.9), c = Math.max(0.35, R[4]); for (const r of this.ruote) r.x = this.caduta ? 0 : -(r.R - r.D.tondo) * si / c; super.terreno(); this.ruote[0].x = this.ruote[1].x = 0;
+  }
+  coricato() { return this.caduta && Math.abs(this.R[1]) > 0.8; }   // le gomme di taglio, solo quando è a terra: una sportiva in piega passa i 53 gradi e rotola ancora
+  // ---- pali e oggetti presi con un fianco. In pianta la moto è un rettangolo largo come il manubrio, ma davanti di duro c'è solo la ruota (CUORE): il resto sono specchi, leve, gomiti
+  // e ginocchia, che si piegano. Un palo che passa lì frena un po' e spinge di lato, senza girarla: un rettangolo rigido in quel punto la farebbe ruotare su sé stessa
+  dilato(X, Z, r) { const g = this.sg, a = X - this.p[0], b = Z - this.p[2], l = a * g[1] - b * g[0], c = (g[4] + g[5]) / 2; F_.f = a * g[0] + b * g[1]; F_.s = l > c ? 1 : -1; F_.d = Math.abs(l - c); F_.w = (g[5] - g[4]) / 2; F_.duro = F_.d - r < CUORE; return F_; }   // f: quanto avanti, s: da che parte, d: quanto di lato, w: mezza larghezza
+  palo(c, h) {
+    const W = this.w, q = c.c; if (this.caduta || !c.b || c.b.car || !W.abbatti || !(this.vel > 2.5 || c.b.mass < 0.05)) return super.palo(c, h); const g = this.sg || sagoma(this), p = this.p, y = p[1]; if (y + g[7] < (c.y0 ?? -1e9) || y + g[6] + 0.05 > (c.y1 ?? 1e9)) return;
+    // si abbatte: porta via velocità secondo quanto è preso in pieno, e la botta passa dalla ruota o dalle braccia, quindi vicino al mezzo
+    const F = this.dilato(q[0], q[1], q[2]), e = F.w + q[2] - F.d; if (e <= 0 || F.f > g[3] + q[2] || F.f < g[2] - q[2]) return; const mo = clamp((c.b.mass || 0.02) * 900, 4, 260), k = mo / (mo + this.m), n = clamp(e / F.w, 0.1, 1), l = (g[4] + g[5]) / 2 + F.s * Math.min(F.d, F.w) * n * 0.3, J = -k * n * this.m, v = this.v, V = this.vel; W.abbatti(c, this);
+    this.urto(p[0] + g[0] * F.f + g[1] * l, y - this.h * 0.1, p[2] + g[1] * F.f - g[0] * l, v[0] * J, 0, v[2] * J); this.eventi.push({ t: 'oggetto', v: V * k * n, x: q[0], z: q[1] });
+  }
+  tondo(C, X, Z, r, h, y0, y1, c) {
+    if (this.caduta || C && C.S > 0) return super.tondo(C, X, Z, r, h, y0, y1, c); const g = this.sg, F = this.dilato(X, Z, r), e = F.w + r - F.d; if (F.duro && this.sfi < this.n - 40) return super.tondo(C, X, Z, r, h, y0, y1, c); if (e <= 0 || F.f > g[3] + r || F.f < g[2] - r) return 0;   // sfi: quando ha cominciato a passare di fianco resta di fianco, anche se la coda gli si avvicina
+    this.sfi = this.n; const v = this.v, m = this.m, q = Math.min(1, e / (F.w - CUORE + 0.02)), va = v[0] * g[0] + v[2] * g[1], vl = (v[0] * g[1] - v[2] * g[0]) * F.s, L = m * clamp((vl + Math.min(0.8, e * 6)) * 14, 0, 11) * Math.min(1, e * 30), A = -m * q * clamp(va * (1.2 + 0.05 * Math.abs(va)), -25, 25), l = -L * F.s, fx = g[0] * A + g[1] * l, fz = g[1] * A - g[0] * l;
+    this.forza(fx, 0, fz, this.p[0], this.p[1], this.p[2]); const J = Math.hypot(fx, fz) * h; this.bF = (this.bF || 0) + J; this.toc[0] = 1; this.strV = Math.max(this.strV || 0, Math.abs(va)); if (J > (this.bM || 0)) { const b = this.bP || (this.bP = new Float64Array(6)); this.bM = J; b[0] = X; b[1] = this.p[1]; b[2] = Z; b[3] = -F.s * g[1]; b[4] = F.s * g[0]; b[5] = Math.abs(va); } return Math.abs(L) + 1;
   }
   // posizioni, velocità e accelerazioni «di trascinamento» di ogni pezzo (quelle che ha anche quando i gradi non accelerano)
   cinematica() {
@@ -118,6 +133,9 @@ export class Due extends Telaio {
     const ux = dy * az - dz * ay, uy = dz * ax - dx * az, uz = dx * ay - dy * ax, t = r.Tm >= 0 ? 1 : -1, s = (ct.Rc - ct.Rp) / l, c = Math.sqrt(1 - s * s), ex = dx * c - ux * t * s, ey = dy * c - uy * t * s, ez = dz * c - uz * t * s, nx = ey * az - ez * ay, ny = ez * ax - ex * az, nz = ex * ay - ey * ax, T = Math.abs(r.Tm) / ct.Rc, a = t * ct.Rc, b = t * ct.Rp;
     this.su(4, ex * T, ey * T, ez * T, hx + nx * a, hy + ny * a, hz + nz * a, 0, 0, 0); this.su(0, -ex * T, -ey * T, -ez * T, x + nx * b, y + ny * b, z + nz * b, 0, 0, 0); Q[GIRP] += a * (ax * (ny * ez - nz * ey) + ay * (nz * ex - nx * ez) + az * (nx * ey - ny * ex)) * T;
   }
+  // la frizione di js/telaio.js calcola la coppia giusta per un passo di Eulero; qui il passo è 1,5 volte questa meno mezza volta quella di prima, e a gas parzializzato la spinta
+  // tremerebbe da un passo all'altro (fino a 1600 N, e mezza spinta persa). I parastrappi del mozzo la smorzano: 3 millesimi di secondo
+  trasmetti(h) { super.trasmetti(h); if (this.caduta) return; const r = this.ruote[1]; r.Tm = this.Tm0 += (r.Tm - this.Tm0) * 0.5; }
   // forze e accelerazioni di questo istante (in acG). Fx..Mz hanno già dentro quel che arriva da fuori sul telaio
   calcola(h) {
     const D = this.D, P = D.P, Q = this.Q, u = this.gu, q = this.qj, WF = this.WF, WM = this.WM; WF.fill(0); WM.fill(0); Q.fill(0); this.cinematica(); this.ruota(0, h); this.ruota(1, h);
@@ -182,7 +200,8 @@ export class Due extends Telaio {
   }
   aria() { const D = this.D, v = this.v, R = this.R, p = this.p, y = D.hAria, A = 0.61 * D.cda * (this.cdaK || 1) * Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); this.forza(-v[0] * A, -v[1] * A, -v[2] * A, p[0] + R[3] * y, p[1] + R[4] * y, p[2] + R[5] * y); }
   // a terra: da qui in poi è un corpo solo, con la velocità e il giro che aveva
-  cade() { this.caduta = true; this.Tst = 0; this.Mas = this.Mal = this.Mim = 0; this.aMx = this.aMy = this.aMz = 0; this.aFx = null; this.po.fill(0); for (const r of this.ruote) { r.ux = r.uy = 0; r.s = clamp(r.s, -r.D.giu, r.D.su); r.sv = 0; r.Te = r.Tb = 0; } }
+  // l'estrapolazione (Adams-Bashforth) ha sempre mezzo passo di accelerazione in più: chi prosegue con Eulero la deve rendere, o a ogni caduta nascerebbe un po' di quantità di moto
+  cade() { if (this.pronto) for (let i = 0; i < 3; i++) { this.v[i] -= this.ac0[i] / 960; this.om[i] -= this.ac0[3 + i] / 960; } this.caduta = true; this.Tst = 0; this.Mas = this.Mal = this.Mim = 0; this.aMx = this.aMy = this.aMz = 0; this.aFx = null; this.po.fill(0); for (const r of this.ruote) { r.ux = r.uy = 0; r.s = clamp(r.s, -r.D.giu, r.D.su); r.sv = 0; r.Te = r.Tb = 0; } }
   // una botta istantanea: ogni pezzo la prende secondo il suo peso e come è attaccato agli altri
   urto(X, Y, Z, jx, jy, jz) {
     if (this.caduta || !this.pronto) return super.urto(X, Y, Z, jx, jy, jz); this.prendi(); const b = this.Q, a = X - this.p[0], y = Y - this.p[1], c = Z - this.p[2], u = this.gu; b.fill(0); b[0] = jx; b[1] = jy; b[2] = jz; b[3] = y * jz - c * jy; b[4] = c * jx - a * jz; b[5] = a * jy - y * jx; this.sostituisci(b, this.acG); for (let i = 0; i < N; i++) u[i] += this.acG[i]; for (let i = 0; i < 3; i++) { this.v[i] = u[i]; this.om[i] = u[3 + i]; } this.ruote[0].om = u[GIRA]; this.ruote[1].om = u[GIRP]; this.fuB = (this.fuB || 0) + Math.hypot(jx, jy, jz) / this.m; this.sveglia();

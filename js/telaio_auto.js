@@ -6,30 +6,41 @@ import { clamp, lerp, sst, vai, G } from './telaio.js';
 // dolce: quanto è morbida la levetta vicino al centro · controsterzo: quanto chi guida raddrizza da sé quando scappa il dietro (il volante lasciato libero lo fa
 // un po' comunque, come nelle auto vere)
 export const REG_AUTO = { presa: 1, aiuti: 0.7, mani: 1, dolce: 1.35, controsterzo: 0.6, motore: 1, freni: 1 };
+// i quattro caratteri dell'auto: nome, valori, che cosa aspettarsi. urti: le manopole di REG_URTI (js/telaio_urti.js), che valgono per tutti i veicoli del mondo, anche quelli in sosta;
+// chi cambia carattere fa Object.assign(REG_URTI, tipo[1].urti) e dà il resto a GuidaAuto
+export const TIPI_AUTO = [
+  ['Realistica', { ...REG_AUTO, urti: { raddrizza: 0, inciampo: 1 } }, 'Gomme, motore e freni come le auto vere, con gli aiuti di serie. Ci si ribalta solo come nella realtà: di traverso su un cordolo, o in un brutto incidente.'],
+  ['Vivace', { ...REG_AUTO, presa: 1.2, aiuti: 0.8, mani: 1, freni: 1.1, urti: { raddrizza: 0.4, inciampo: 0.7 } }, 'Si comporta uguale, ma tiene un quinto di più e perdona qualche cordolo.'],
+  ['Generosa', { ...REG_AUTO, presa: 1.35, aiuti: 0.95, mani: 0.85, controsterzo: 0.9, freni: 1.2, motore: 1.1, urti: { raddrizza: 1, inciampo: 0.3 } }, 'Tiene un terzo di più, si raddrizza da sola e quasi non si ribalta mai. Il peso e le sospensioni restano quelli veri.'],
+  ['Senza aiuti', { ...REG_AUTO, aiuti: 0, controsterzo: 0, urti: { raddrizza: 0, inciampo: 1 } }, 'Niente ABS né controllo di stabilità: un’auto di trent’anni fa. Se il dietro scappa devi riprenderla tu.']];
 const GR = Math.PI / 180;
 export class GuidaAuto {
   constructor(reg = {}) { this.reg = { ...REG_AUTO, ...reg }; this.att = { abs: false, tc: false, esp: false }; this.azzera(); }
-  azzera() { this.st = 0; this.del = 0; this.fr = 0; this.hm = 0; this.tcg = 1; this.fermoT = 0; this.att.abs = this.att.tc = this.att.esp = false; this.cb = 0; this.retroM = false; this.sale = 0; this.rif = 0; this.rib = 0; this.alz = 0; this.be = 0; this.kS = 0; this.kG = 0; this.strada = 1; this.volante = 0; this.sforzo = 0; this.limite = 0; }
+  azzera() { this.st = 0; this.tutta = 0; this.larga = 1; this.del = 0; this.fr = 0; this.hm = 0; this.tcg = 1; this.fermoT = 0; this.att.abs = this.att.tc = this.att.esp = false; this.cb = 0; this.pf = 0; this.mw = 0; this.tieni = false; this.retroM = false; this.sale = 0; this.rif = 0; this.rib = 0; this.alz = 0; this.be = 0; this.kS = 0; this.kG = 0; this.strada = 1; this.volante = 0; this.sforzo = 0; this.limite = 0; }
   passo(t, h, inp) {
     const D = t.D, Q = this.reg, V = t.ruote, A0 = V[0], A1 = V[1], P0 = V[2], P1 = V[3], u = t.u, vl = t.vl, r = t.om[1], v = Math.abs(u), c = t.com || (t.com = { gas: 0 }), L = D.wb, aiu = Q.aiuti > 0.05 ? Q.aiuti : 0, blando = 1 - aiu, A = this.att; t.presaK = Q.presa; t.motK = Q.motore; let gas = 0, freno = 0, mano = 0, s = 0;
     if (inp) { gas = clamp(inp.gas || 0, 0, 1); freno = clamp(inp.freno || 0, 0, 1); mano = inp.mano ? 1 : 0; s = -clamp(inp.sterzo || 0, -1, 1); } else mano = 1;
     // avanti o indietro: da fermi il freno diventa retromarcia
     if (this.retroM ? gas > 0.05 && u > -0.6 : freno > 0.05 && u < 0.5 && gas < 0.05) { this.fermoT += h; if (this.fermoT > (this.retroM ? 0.02 : 0.12)) { this.retroM = !this.retroM; this.fermoT = 0; t.marcia = this.retroM ? -1 : 1; } } else this.fermoT = 0;
     if (this.retroM) { const g = freno; freno = gas; gas = g * clamp(1 - (v - 9) / 3, 0, 1); }
+    if (gas > 0.05 && v < 6) gas = Math.min(1, gas * (1 + 2.5 * Math.max(0, t.R[7] * (this.retroM ? -1 : 1)) * (1 - v / 6)));   // in salita, per partire, si dà un filo di gas in più
     this.cambia(t, h, gas, v);
     // ---- il volante. La levetta chiede quanta curva, da 0 a tutta quella che le gomme possono dare a questa velocità; da lì viene l'angolo: quello della strada, più
     // quello che si mangiano sterzo e gomme, più (solo in fondo alla corsa) quello che porta le ruote davanti al massimo. Oltre non servirebbe: striscerebbero
-    this.strada += (clamp(Math.min(A0.presa, A1.presa), 0.3, 1.1) - this.strada) * Math.min(1, h * 6); const mu = D.ant.mu * Q.presa * this.strada, ay = mu * G * 0.86, dM = D.volante * GR, ve = sst(2, 13, v);
-    const a0 = Math.abs(s), f = a0 ** lerp(1, Q.dolce, sst(3, 18, v)), kM = Math.min(Math.tan(dM) / L, ay / Math.max(1, u * u)), pieno = Math.atan(L * kM * f) + ve * (D.kus * GR * f * ay / G + 0.25 * (A0.ap + A1.ap) * f * f * f), x = Math.sign(s) * Math.min(dM, pieno);
+    const a0 = Math.abs(s); this.strada += (clamp(Math.min(A0.presa, A1.presa), 0.3, 1.1) - this.strada) * Math.min(1, h * 6); const mu = D.ant.mu * Q.presa * this.strada, ay = mu * G * 0.86; this.tutta = vai(this.tutta, sst(0.5, 1, a0), h * (a0 > 0.5 ? 1.7 : 4)); const ayl = Q.presa > 1 ? ay * (1 + (Q.presa - 1) * this.tutta) / Q.presa : ay, dM = D.volante * GR, ve = sst(2, 13, v);
+    // (ayl) con gomme da gioco, presa oltre 1, fino a mezza corsa la levetta chiede la stessa curva delle gomme vere; il di più arriva in fondo, tenendola giù. Se no ogni tocco di tasto sarebbe uno strattone
+    { const q = a0 * a0 * a0; this.pf = q < this.pf ? q : this.pf + (q - this.pf) * Math.min(1, h / 1.8); } const f = a0 ** lerp(1, Q.dolce, sst(3, 18, v)), kM = Math.min(Math.tan(dM) / L, ayl / Math.max(1, u * u)), pieno = Math.atan(L * kM * f) + ve * (D.kus * GR * f * ayl / G + 0.2 * this.pf * (A0.ap + A1.ap)); let x = Math.sign(s) * Math.min(dM, pieno);
+    // appoggiati di fianco a un muro o a un'altra auto: girare le ruote contro non serve a niente, frena e basta, e chi guida le lascia quasi dritte. Per staccarsi c'è tutto il volante
+    { const l = clamp((t.fianco || 0) / (D.m * G * 0.12), -1, 1); this.mw += (l - this.mw) * Math.min(1, h * (Math.abs(l) > Math.abs(this.mw) ? 20 : 3)); if (x * this.mw < 0) x *= 1 - 0.85 * Math.min(1, Math.abs(this.mw) * 1.5); }
     // le mani: partono e arrivano morbide, e più si va piano più c'è volante da girare. A levetta lasciata tengono appena: torna da solo, tirato dalle gomme, e se scappa il dietro
     // scorre fra le dita e si mette da sé dalla parte giusta
     const gomme = (A0.mz + A1.mz - (A0.Fy + A1.Fy) * 0.035) * (u < 0 ? -0.3 : 1), lib = 1 - clamp(a0 / 0.12, 0, 1), via = Math.abs(x) < Math.abs(this.st) || x * this.st < 0;
     const fo = sst(14, 42, v), vel = (via ? 1.5 : 1) * lerp(1.25, 0.45, fo), gira = clamp((x - this.st) * lerp(via ? 20 : 17, via ? 13 : 10, fo), -vel, vel) * Q.mani, scappa = sst(0.75, 1.15, Math.max(P0.ro * P0.N, P1.ro * P1.N) / Math.max(1, P0.N, P1.N)) * sst(4, 9, u), molla = clamp(-this.st * lerp(lerp(5.5, 3, sst(18, 42, v)), 0.5, scappa) + gomme / (D.m * lerp(lerp(1.6, 7, sst(15, 32, v)), 0.14, scappa)), -3, 3); this.st = clamp(this.st + lerp(gira, molla, lib) * h, -dM, dM);
-    // su due ruote (un cordolo preso di traverso): si sente alzare un fianco, e le mani aprono lo sterzo
+    // su due ruote (un cordolo preso di traverso): si sente alzare un fianco, e le mani aprono lo sterzo: di più se non ci sono aiuti a frenare la ruota giusta
     { const sx = A0.N + P0.N, dx = A1.N + P1.N, tot = D.m * G, al = v > 4 ? clamp((Math.max(sx, dx) - 0.3 * tot) / (0.2 * tot), 0, 1) * clamp(1.5 - Math.min(sx, dx) / (0.05 * tot), 0, 1) * (sx > dx ? -1 : 1) : 0; this.alz += (al - this.alz) * Math.min(1, h * (al * this.alz >= 0 && Math.abs(al) > Math.abs(this.alz) ? 12 : 6)); }
     // controsterzo: se il dietro striscia più di quanto tiene, chi guida gira le ruote verso dove sta andando l'auto, e si muove prima se vede che continua a girare. Forte, smorza anche il dondolio dell'auto al limite
     const be = v > 3 ? Math.atan2(vl, v) : 0, dbe = clamp(v > 3 ? (t.FyT || 0) / t.m / v - r : 0, -2, 2), ar = v > 3 ? Math.atan2(vl - t.b * r, v) : 0, apr = (P0.ap + P1.ap) / 2; this.be = be;
-    { let sc = u > 4 ? clamp(dbe, -0.5, 0.5) * 0.2 * Q.controsterzo * sst(8, 30, v) * sst(0.3, 0.9, this.limite) : 0; if (u > 4) { const e = Math.abs(ar) - 0.85 * apr; if (e > 0) sc += clamp(e + 0.12 * Math.max(0, dbe * Math.sign(ar)), 0, 0.7) * Math.sign(ar) * Q.controsterzo * 1.25 * (1 - lib * 0.25); } sc -= this.alz * 0.16 * Q.controsterzo; this.cb += (sc - this.cb) * Math.min(1, h * 11); }
+    { let sc = u > 4 ? clamp(dbe, -0.5, 0.5) * 0.7 * (0.4 + Q.controsterzo) * sst(8, 30, v) * sst(0.3, 0.9, this.limite) : 0; if (u > 4) { const e = Math.abs(ar) - 0.85 * apr; if (e > 0) sc += clamp(e + 0.12 * Math.max(0, dbe * Math.sign(ar)), 0, 0.7) * Math.sign(ar) * Q.controsterzo * 1.25 * (1 - lib * 0.25); } sc -= this.alz * 0.16 * Math.max(0.6, Q.controsterzo, aiu ? 0 : 1.4); this.cb += (sc - this.cb) * Math.min(1, h * 11); }
     this.del = vai(this.del, clamp(this.st + this.cb, -dM, dM), 7 * h); const k = Math.tan(this.del) / L; A0.del = Math.atan(k * L / (1 - k * D.tf / 2)); A1.del = Math.atan(k * L / (1 + k * D.tf / 2));
     // per chi disegna e per chi fa sentire: gradi del volante (sinistra +), quanto tira (-1..1), quanto sono vicine al limite le gomme davanti (1 = al massimo)
     this.volante = this.del / GR * D.scatola; this.sforzo += (clamp(gomme / (D.m * 0.25), -1, 1) - this.sforzo) * Math.min(1, h * 20); this.limite += (Math.max(A0.ro * A0.N, A1.ro * A1.N) / Math.max(1, A0.N, A1.N) - this.limite) * Math.min(1, h * 15);
@@ -38,7 +49,7 @@ export class GuidaAuto {
     if (aiu && u > 6 && !mano) {
       // stabilità: quanto girerebbe l'auto se seguisse il volante, e quanto gira davvero
       const lim = 0.95 * ay / u, vuole = clamp(u * Math.tan(this.st) / (L + D.kus * GR / G * u * u), -lim, lim); this.rif += (vuole - this.rif) * Math.min(1, h * 10); const banda = (0.04 + 0.0012 * u) * (1 + blando), e = r - this.rif, sg = Math.sign(Math.abs(r) > 0.05 ? r : this.rif), deriva = Math.max(0, -ar * sg - apr * (0.72 + 0.8 * blando));
-      const troppo = Math.max(0, e * sg - banda) + (-dbe * sg > -0.05 ? deriva * 4 : 0), poco = Math.max(0, -e * sg - banda * 1.6) * (this.limite > 1.05 ? 1 : 0), kS = clamp(troppo * 2.2, 0, 1) * aiu, kG = clamp(poco * 1.6, 0, 0.6) * aiu; this.kS += (kS - this.kS) * Math.min(1, h * (kS > this.kS ? 45 : 14)); this.kG += (kG - this.kG) * Math.min(1, h * (kG > this.kG ? 30 : 12));
+      const troppo = Math.max(0, e * sg - banda) + (-dbe * sg > -0.05 ? deriva * 4 : 0), poco = Math.max(0, -e * sg - banda * 1.6) * (this.limite > 1.05 ? 1 : 0), kS = clamp(troppo * 2.2, 0, 1) * aiu, kG = clamp(poco * 1.6, 0, 0.6) * aiu * (1 - Math.abs(this.mw)); this.kS += (kS - this.kS) * Math.min(1, h * (kS > this.kS ? 45 : 14)); this.kG += (kG - this.kG) * Math.min(1, h * (kG > this.kG ? 30 : 12));
       if (this.kS > 0.02) { if (sg > 0) e1 += this.kS * fF * 0.8; else e0 += this.kS * fF * 0.8; tcg = Math.min(tcg, 1 - 0.95 * this.kS); A.esp = this.kS > 0.06; }   // gira troppo: davanti, di fuori
       if (this.kG > 0.02) { if (sg > 0) e2 += this.kG * fP * 0.6; else e3 += this.kG * fP * 0.6; tcg = Math.min(tcg, 1 - 0.8 * this.kG); A.esp = A.esp || this.kG > 0.08; }   // gira poco: dietro, di dentro, e meno gas
     } else { this.rif = r; this.kS = this.kG = 0; }
@@ -54,11 +65,15 @@ export class GuidaAuto {
       w.Te = T; }
     if (aiu) P0.abs = P1.abs = Math.min(P0.abs, P1.abs);   // dietro comanda la ruota che tiene meno: l'auto resta dritta
     for (let i = 0; i < 4; i++) { const w = V[i]; w.Tb = w.Te * w.abs + (w.ant ? 0 : D.mano * this.hm); }
-    // antipattinamento: meno gas finché la ruota che slitta non torna a spingere
+    // antipattinamento: meno gas finché la ruota che slitta non torna a spingere, ma mai meno di quello che le gomme stanno già mettendo a terra; e vicino al limite lo ridà piano
     if (aiu && gas > 0) { let p = 0; const T = t.traente, sm = Math.sign(t.rapporto() || 1); for (let i = 0; i < T.length; i++) { const w = T[i], l = w.kp * (1.05 + 1.3 * blando) * (1 - 0.4 * Math.min(1, Math.abs(w.Fy) / Math.max(1, w.mu * w.N)) * aiu) + 0.35 / Math.max(1, v); p = Math.max(p, w.kap * sm / l); }
-      this.tcg = p > 1 ? Math.max(0.05, this.tcg - h * 7 * (p - 0.8)) : Math.min(1, this.tcg + h * 3.5); tcg = Math.min(tcg, this.tcg); if (this.tcg < 0.96) A.tc = true;
+      let N = 0; for (let i = 0; i < T.length; i++) N += Math.abs(T[i].Fx) * T[i].r; const tiene = clamp(0.85 * N / Math.max(1, t.coppia(t.rpm) * Q.motore * Math.abs(t.rapporto()) * D.resa), 0.1, 1);
+      this.tcg = p > 1 ? Math.max(Math.min(tiene, this.tcg), this.tcg - h * 7 * (p - 0.8)) : Math.min(1, this.tcg + h * 2.5 * clamp((1 - p) * 3 + 0.1, 0, 1)); tcg = Math.min(tcg, this.tcg); if (this.tcg < 0.96) A.tc = true;
       if (D.traz !== 'int') { const a = T[0], b = T[1], d = (a.om - b.om) * a.r, K = clamp((Math.abs(d) - 1.2 - 0.06 * v) * 500, 0, 900) * aiu; if (K > 0) (d * sm > 0 ? a : b).Tb += K; } } else this.tcg = Math.min(1, this.tcg + h * 4);   // il differenziale frenato: chi gira a vuoto viene frenato e la spinta va all'altra
-    t.tc = tcg; if (!inp || (v < 0.35 && gas < 0.03 && freno < 0.03)) for (let i = 0; i < 4; i++) V[i].Tb = Math.max(V[i].Tb, 400);   // fermi: l'auto resta dov'è
+    // accelerando le ruote davanti si alleggeriscono e l'auto va larga: nelle auto potenti, a ruote girate, la centralina lascia al motore solo la spinta che non porta via la curva chiesta
+    if (aiu && gas > 0 && u > 2) { const f = Math.min(1, Math.abs(Math.tan(this.st)) / L * u * u / ay), lim = (1 - 0.88 * f) * D.davanti * L / D.h * D.m * G, F = Math.max(1, t.coppia(t.rpm) * Q.motore * gas * Math.abs(t.rapporto()) * D.resa / P0.r), k = lerp(1, Math.min(1, lim / F), Math.min(1, aiu * 1.3)); this.larga += (k - this.larga) * Math.min(1, h * (k < this.larga ? 15 : 5)); tcg = Math.min(tcg, this.larga); } else this.larga = 1;
+    // fermi l'auto resta dov'è, anche in salita; e dando gas il freno si molla solo quando il motore tira più di quanto la pendenza la porta indietro
+    { let Tm = 0; for (let i = 0; i < t.traente.length; i++) Tm += t.traente[i].Tm / t.traente[i].r; const sm = this.retroM ? -1 : 1; this.tieni = !inp || v < 0.35 && freno < 0.03 && (gas < 0.03 || this.tieni && Tm * sm < D.m * G * 1.05 * t.R[7] * sm); if (this.tieni) for (let i = 0; i < 4; i++) V[i].Tb = Math.max(V[i].Tb, 400, D.m * 0.5); } t.tc = tcg;
   }
   // cambio automatico: sale quando il motore ha dato, scala quando serve
   cambia(t, h, gas, v) {

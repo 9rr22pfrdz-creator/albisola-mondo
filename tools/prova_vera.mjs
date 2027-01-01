@@ -20,7 +20,7 @@ const PESO = { 'auto coni': 30, 'urti catalogo': 25, 'auto manovre': 8, 'auto ce
 // ================================================================ il banco: caricato solo dai processi figli
 let Telaio, G, Mondo, datiDi, DATI, GuidaAuto, DUE, DATI_DUE, GuidaDue, VIV_A, GEN_A, GEN_M, REA_M = {}, Rif;
 async function carica() {
-  ({ Telaio, G } = await js('telaio.js')); ({ Mondo, datiDi } = await js('telaio_mondo.js')); ({ DATI } = await js('telaio_dati.js')); ({ GuidaAuto } = await js('telaio_auto.js')); const V = await prova('strada_voci.js'), d = await prova('telaio_due.js'); GEN_A = V && V.TIPI_AUTO ? V.TIPI_AUTO.find((t) => t[0] === 'Generosa')[1] : { presa: 1.45, aiuti: 0.9, mani: 1.35, controsterzo: 0.9, freni: 1.25, motore: 1.1 };
+  ({ Telaio, G } = await js('telaio.js')); ({ Mondo, datiDi } = await js('telaio_mondo.js')); ({ DATI } = await js('telaio_dati.js')); ({ GuidaAuto } = await js('telaio_auto.js')); const TA = (await js('telaio_auto.js')).TIPI_AUTO, V = await prova('strada_voci.js'), d = await prova('telaio_due.js'); GEN_A = TA ? TA.find((t) => t[0] === 'Generosa')[1] : { presa: 1.45, aiuti: 0.9, mani: 1.35, controsterzo: 0.9, freni: 1.25, motore: 1.1 };
   if (d && d.Due) { DUE = d.Due; DATI_DUE = d.DATI_DUE || (await js('telaio_due_dati.js')).DATI_DUE; GuidaDue = d.GuidaDue; const T = d.TIPI_DUE || [], q = T.find((t) => t[0] === 'Generosa'); GEN_M = q ? q[1] : { presa: 1.45, aiuti: 1 }; } else { const v = await js('telaio_moto.js'); DUE = Telaio; DATI_DUE = DATI; GuidaDue = v.GuidaMoto; GEN_M = V && V.TIPI_MOTO ? V.TIPI_MOTO.find((t) => t[0] === 'Generosa')[1] : {}; }
   if (RIF) Rif = await riferimento(RIF);
 }
@@ -129,8 +129,8 @@ PROVE.auto['freno a mano'] = (k, reg) => {
 
 // ================================================================ urti
 const H = 1 / 480;   // un passetto alla volta: serve per leggere i picchi
-// picco di decelerazione come lo dà un accelerometro filtrato a circa 100 Hz: media su 10 millesimi
-class Picco { constructor(t) { this.t = t; this.V = [[...t.v]]; this.mx = 0; } passo() { const V = this.V, v = [...this.t.v]; V.push(v); if (V.length > 6) { const a = V.shift(), b = V[V.length - 1]; this.mx = Math.max(this.mx, Math.hypot(b[0] - a[0], b[2] - a[2]) / (5 * H) / G); } } }
+// picco di decelerazione come lo dà un accelerometro filtrato a circa 100 Hz: media su 12,5 millesimi (sei passetti)
+class Picco { constructor(t) { this.t = t; this.V = [[...t.v]]; this.mx = 0; } passo() { const V = this.V, v = [...this.t.v]; V.push(v); if (V.length > 6) { const a = V.shift(), b = V[V.length - 1]; this.mx = Math.max(this.mx, Math.hypot(b[0] - a[0], b[2] - a[2]) / (6 * H) / G); } } }
 // un muro che taglia la strada di chi va lungo z: a = angolo fra strada e muro (90 = di fronte), con lo spigolo sinistro che arriva per primo
 function muro(D, a) { a /= gr; const s = Math.sin(a), c = Math.cos(a), z0 = D.muso + 0.35 / s + D.W / 2 * c / s, d = [-s * 0 - Math.sin(Math.PI / 2 - (Math.PI / 2 - a)), c], n = [c, s], P = (q, r) => [d[0] * q + n[0] * r, z0 + d[1] * q + n[1] * r]; return { z0, c: { r: [...P(-90, 0), ...P(90, 0), ...P(90, 6), ...P(-90, 6)], y0: -2, y1: 4 }, d, n, yaw: Math.atan2(d[0], d[1]) }; }
 const controMuro = (k, a, km, s, f) => { const D = DATI[k], W = muro(D, a), M = mondo(() => 0, [W.c]), t = folle(M, D, km / 3.6); let mx = 0, be = 0; gira(M, s, H, fermo, (q) => { mx = Math.max(mx, incl(t)); be = Math.max(be, Math.abs(t.becco) * gr); if (f) f(q, t, W); }); return { t, W, mx, be }; };
@@ -208,7 +208,7 @@ function inPiega(M, t, km, P, s = 5) { let L = P / 60, I = 0; const g = tieni(km
 const fra = (R, a, b) => R.filter((r) => r.s > a && r.s <= b), quando = (R, f) => { const r = R.find(f); return r ? r.s : NaN; }, estr = (R, c, s = 1) => R.reduce((a, b) => (b[c] * s > a[c] * s ? b : a));
 PROVE.moto.scheda = (k) => { const [, t] = moto(k, 0); return { 'massa con chi guida': t.m, interasse: t.D.wb }; };
 PROVE.moto.dritto = (k, reg) => {
-  const o = {}; if (k !== 'zanzara') { const [M, t] = moto(k, 0, reg); let T = NaN; gira(M, 30, 1 / 120, () => ({ ...NIENTE, gas: 1 }), (s) => { if (giuT(t)) return false; if (t.u >= 27.778) { T = s; return false; } }); o['0-100'] = T; }
+  const o = {}; { const km = k === 'zanzara' ? 30 : 100, [M, t] = moto(k, 0, reg); let T = NaN; gira(M, 30, 1 / 120, () => ({ ...NIENTE, gas: 1 }), (s) => { if (giuT(t)) return false; if (t.u >= km / 3.6) { T = s; return false; } }); o[km > 50 ? '0-100' : '0-30 km/h'] = T; }
   { const [M, t] = moto(k, { falco: 150, saetta: 220, stambecco: 120, zanzara: 35, gabbiano: 95 }[k], reg); let mx = 0; gira(M, 45, 1 / 60, () => ({ ...NIENTE, gas: 1 }), () => { mx = Math.max(mx, t.u); return !giuT(t); }); o['velocità massima'] = mx * 3.6; }
   if (k !== 'zanzara') { const [M, t] = moto(k, 100.5, reg); gira(M, 0.8, 1 / 120, () => ({ ...NIENTE, gas: 0.15 })); const v0 = t.u, z0 = t.p[2]; gira(M, 10, 1 / 120, () => ({ ...NIENTE, freno: 1 }), () => t.u > 0.3 && !giuT(t)); o['100-0'] = giuT(t) ? NaN : (t.p[2] - z0) * (27.778 / v0) ** 2; if (giuT(t)) o._note = ['in frenata da 100: ' + t.guida.caduto]; }
   if (k !== 'zanzara') { const [M, t] = moto(k, 90, reg), g = tieni(90); gira(M, 2, 1 / 120, () => ({ ...NIENTE, gas: g(t, 1 / 120) })); const f0 = t.vis ? t.vis.forca : t.ruote[0].s * -1, F = []; let u = t.u, a = 0, fr = 0.3; gira(M, 1.6, 1 / 120, () => { fr = clamp(fr + (0.6 - a) / 120 * 3, 0, 1); return { ...NIENTE, freno: fr }; }, (s) => { a += ((u - t.u) * 120 / G - a) * 0.08; u = t.u; if (s > 1) F.push(t.vis ? t.vis.forca : t.ruote[0].s); }); o['frena a 0,6 g: la forca affonda'] = (media(F) - f0) * 1000; }

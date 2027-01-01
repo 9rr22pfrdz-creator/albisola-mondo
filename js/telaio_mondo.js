@@ -1,10 +1,13 @@
 // Il mondo del gioco visto dalla fisica nuova (js/telaio.js): quote, muri, pali, auto in sosta, e i veicoli che si toccano fra loro. Non cambia niente di
 // js/world.js, lo interroga soltanto.
-import { Telaio, PASSI, G, clamp } from './telaio.js';
+import { Telaio, PASSI, G, clamp, lerp, sst } from './telaio.js';
 import { DATI, inerzie } from './telaio_dati.js';
 import { sagoma, scontro, contatto, lasciaC, pulito } from './telaio_urti.js';
 // ---------------------------------------------------------------- un veicolo qualunque del catalogo del gioco (js/vehicles.js): misure e peso suoi, baricentro e inerzie dalle regole di
 // ricerca/fisica/massa.md, molle gomme e motore del parente più stretto in proporzione al peso
+// i fondi della mappa: quanto tengono rispetto all'asfalto asciutto, e quanto frenano in più chi ci rotola sopra (misure e stime in ricerca/fisica/gomme.md)
+export const ASFALTO = 0, PORFIDO = 1, LASTRE = 2, TERRA = 3, ERBA = 4, SABBIA = 5, FONDI = [[1, 0], [0.78, 0.004], [0.95, 0.002], [0.65, 0.015], [0.55, 0.035], [0.5, 0.08]];
+const SOTTO = [LASTRE, ERBA, TERRA, TERRA, SABBIA, TERRA, TERRA, LASTRE, LASTRE, ERBA];   // dove la mappa delle superfici non dice niente vale la copertura del suolo (tile.lc)
 const DUE = { scooter: 'zanzara', vintage: 'zanzara', maxi: 'gabbiano', naked: 'falco', sport: 'saetta', enduro: 'stambecco' };
 const TQ = { ponente: 0.6, pulce: 0.3, falesia: 0.85, lampo: 1.4, squalo: 1.95, camoscio: 0.36, mulo: 0.5 };   // la coppia che i parenti hanno nel catalogo
 const furgone = (v) => v.H > 1.95 && v.s !== 'armadio' || v.gen === 'lavoro' && v.H > 1.6 || !!v.P.van, alta = (v) => v.gen === 'suv' || /suv|armadio|monovolume|mensola|elettrica_a/.test(v.s);
@@ -35,7 +38,7 @@ const sosta = {
   }
 };
 export class Mondo {
-  constructor(world, x = {}) { this.world = world; this.vivi = []; this.extra = []; this.pezzi = []; this.auto_ = x.auto || null; this.rompi = x.rompi !== false; this.Due = x.Due || Telaio; this.nId = 0; this.coppie = []; this.attivi = []; this.scarti = []; }
+  constructor(world, x = {}) { this.world = world; this.vivi = []; this.extra = []; this.pezzi = []; this.auto_ = x.auto || null; this.rompi = x.rompi !== false; this.Due = x.Due || Telaio; this.nId = 0; this.coppie = []; this.attivi = []; this.scarti = []; this.fondo = ASFALTO; this.rotola = 0; this.posti = [0, 1, 2, 3].map(() => ({ i: NaN, j: NaN, t: null, n: 0 })); }
   aggiungi(t) { t.id = ++this.nId; this.vivi.push(t); return t; }
   togli(t) { const i = this.vivi.indexOf(t); if (i >= 0) this.vivi.splice(i, 1); for (const c of this.coppie) if (c.a === t || c.b === t) c.via = true; }
   // ---- tutti insieme: 480 volte al secondo prima si guarda chi tocca chi (una volta per coppia, forze uguali e contrarie), poi ognuno fa il suo passetto.
@@ -43,7 +46,7 @@ export class Mondo {
   passo(dt, inputDi) {
     const V = this.vivi, A = this.attivi; A.length = 0; for (let i = 0; i < V.length; i++) { const t = V[i]; t.su_ = t.prepara(dt, inputDi ? inputDi(t) || null : null); if (t.su_) A.push(t); } if (!A.length) return; this.vicine(dt);
     const n = Math.max(1, Math.ceil(dt * PASSI - 1e-6)), h = dt / n, K = this.coppie; for (let s = 0; s < n; s++) {
-      if (K.length) { for (let i = 0; i < V.length; i++) if (V[i].inC) sagoma(V[i]); for (let i = 0; i < K.length; i++) { const c = K[i]; if (!c.a.su_ && !c.b.su_ || scontro(c.a, c.b, c.C, h) <= 0) continue; if (!c.a.su_) this.desta(c.a, dt); if (!c.b.su_) this.desta(c.b, dt); } }
+      if (K.length) { for (let i = 0; i < V.length; i++) if (V[i].inC) sagoma(V[i]); for (let i = 0; i < K.length; i++) { const c = K[i]; if (!c.a.su_ && !c.b.su_ || scontro(c.a, c.b, c.C, h) <= 0) continue; const f = c.a.su_ ? c.b.su_ ? null : c.b : c.a; if (f) { if (vivace(f === c.a ? c.b : c.a)) this.desta(f, dt); else f.eF.fill(0); } } }   // due che si toccano da fermi non si tengono svegli a vicenda
       for (let i = 0; i < A.length; i++) A[i].avanza(h);
     }
     for (let i = 0; i < A.length; i++) {
@@ -62,6 +65,16 @@ export class Mondo {
     for (let i = K.length - 1; i >= 0; i--) { const c = K[i]; if (c.q && !c.via) { if (++c.C.n > 40 || c.C.z > 24) { lasciaC(c.C); c.C = contatto(null); } } else { lasciaC(c.C); c.a = c.b = c.C = null; this.scarti.push(c); K[i] = K[K.length - 1]; K.pop(); } }
   }
   suolo(x, z, y) { let g = this.world.surfaceAt(x, z, y - 0.5, 0.5); for (const p of this.pezzi) { const q = p(x, z); if (q > g && q < y) g = q; } return g; }
+  // quanto tiene la strada in (x, z) a quota y, dalla mappa delle superfici con cui il gioco disegna il terreno (World.walkGrid: R asfalto, G marciapiede, B prato o sterrato; 0,5 è il bordo).
+  // Lascia in fondo e rotola che cosa c'è. Dove la mappa non c'è ancora, o si è su un ponte, un molo o in galleria, è asfalto. Non crea niente
+  presa(x, z, y) {
+    this.fondo = ASFALTO; this.rotola = 0; const W = this.world, T = W.TILE; if (!T || !W.tiles) return 1; const i = Math.floor((x - W.x0) / T), j = Math.floor((z - W.z0) / T), s = this.posti[(i & 1) | (j & 1) << 1];
+    if (s.i !== i || s.j !== j || --s.n < 0) { s.i = i; s.j = j; s.n = 500; const t = W.tiles.get(i + '_' + j); s.t = null; if (t && t.wg) { const R = t.wg.R, G = t.wg.G; for (let q = 0; q < R.length; q += 61) if (R[q] | G[q]) { s.t = t; break; } } }   // tutta nera: un riquadro senza immagine (le prove fuori dal browser)
+    const t = s.t; if (!t) return 1; const g = t.wg, N = g.N, u = (x - t.ox) / T * N - 0.5, v = (z - t.oz) / T * N - 0.5, a = clamp(Math.floor(u), 0, N - 2), b = clamp(Math.floor(v), 0, N - 2), fu = clamp(u - a, 0, 1), fv = clamp(v - b, 0, 1), q = b * N + a, k0 = (1 - fu) * (1 - fv), k1 = fu * (1 - fv), k2 = (1 - fu) * fv, k3 = fu * fv;
+    const asf = sst(97, 158, g.R[q] * k0 + g.R[q + 1] * k1 + g.R[q + N] * k2 + g.R[q + N + 1] * k3), B = g.B[q] * k0 + g.B[q + 1] * k1 + g.B[q + N] * k2 + g.B[q + N + 1] * k3, cubetti = B < 40; if (asf >= 1 && !cubetti) return 1; const pav = sst(97, 158, g.G[q] * k0 + g.G[q + 1] * k1 + g.G[q + N] * k2 + g.G[q + N + 1] * k3);
+    if (Math.abs(y - W.groundAt(x, z)) > 0.6) return 1; let f = TERRA; if (B > 200) f = ERBA; else if (!cubetti && t.lc) { const C = W.CPT + 1; f = SOTTO[t.lc.charCodeAt(clamp(Math.floor((z - t.oz) / W.GS), 0, C - 2) * C + clamp(Math.floor((x - t.ox) / W.GS), 0, C - 2)) - 48] ?? TERRA; }
+    const A = FONDI[cubetti ? PORFIDO : ASFALTO], P = FONDI[cubetti ? PORFIDO : LASTRE], S = FONDI[f]; this.fondo = asf > 0.5 ? (cubetti ? PORFIDO : ASFALTO) : pav > 0.5 ? (cubetti ? PORFIDO : LASTRE) : f; this.rotola = lerp(lerp(S[1], P[1], pav), A[1], asf); return lerp(lerp(S[0], P[0], pav), A[0], asf);
+  }
   vicini(x, z, r, o) { this.world.nearColliders(x, z, r + 1.5, o); for (const c of this.extra) o.push(c); return o; }   // un metro e mezzo in più: di un autobus in sosta si vedono solo la testa e la coda
   abbatti(c, t) { if (this.rompi) this.world.smash(c.b, t.v[0], t.v[2], t.p[0], t.p[2]); else c.b.dead = true; }
   abbattiMuro(c, t) { if (this.rompi) this.world.smashWall(c, t.v[0], t.v[2]); else c.w.dead = true; }
@@ -71,4 +84,6 @@ export class Mondo {
   sosta(dati, f) { const L = this.daFare; if (!L || !L.length) return; this.daFare = []; for (const [b] of L) { const c = b.item, D = dati(c._v); if (!D) { b.preso = false; b.car = 0; continue; } const o = this.ferma(D, c[0], c[1], c[2], c._y); this.world.takeParked(c); b.dead = true; if (f) f(o, c); } }
   ferma(D, x, z, yaw, y = null) { const o = this.aggiungi(new (D.due ? this.Due : Telaio)(this, D, Object.create(sosta))).metti(x, z, yaw, y); o.mano = true; o.ritta = true; return o; }
 }
+// si muove abbastanza da svegliare chi tocca? (la stessa soglia con cui ci si addormenta in js/telaio.js)
+const vivace = (t) => { const v = t.v, o = t.om, i = t.inp; return !!i && (i.gas > 0.02 || i.freno > 0.02) || v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + o[0] * o[0] + o[1] * o[1] + o[2] * o[2] > 0.0025; };
 const raggio = (t) => Math.hypot(Math.max(t.D.muso, t.D.coda), t.D.W / 2);
