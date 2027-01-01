@@ -1,5 +1,7 @@
 # Palestra: movimento, salti, motore fisico e guida di moto e auto
 
+> La fisica nuova dei veicoli, con il giro di piazza dei Mille, sta in una pagina a parte: vedi `FISICA.md`. Non è montata nel gioco.
+
 Istruzioni per chi entra in questo ramo (per primo la chat «Albisola opus»). Il ramo è `claude/trusting-knuth-igg3zx`, nato da `main` alla gt93. Dalla gt96 è riunito a `main`.
 
 ## In breve
