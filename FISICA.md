@@ -213,11 +213,31 @@ Ultimo giro di prove, fatto sul computer:
 
 Costo in Node, nei giri: 0,1–0,5 millesimi di secondo a fotogramma, con altri programmi accesi.
 
+## Autostrada e agilità in velocità
+Terzo posto dove guidare nella pagina, chiesto dall'utente per provare i sorpassi: l'A10 vera del gioco a ponente di Savona, due carreggiate a senso unico di circa 5 km.
+- `tools/strada_a10.mjs` scrive `js/strada_a10.js` da `data/net.json` (mezzeria lisciata, un punto ogni 10 m con la quota). Da rilanciare se cambia la rete stradale.
+- `js/strada_traffico.js`: le auto in marcia (`Traffico`) vanno su un binario, con la distanza del modello IDM di Treiber, sorpassano e rientrano. Per la fisica sono corpi fermi (`fermo`) con la velocità giusta: non costano niente, e quando qualcuno le tocca il motore le sveglia e diventano veicoli veri. Da lì chi le guida frena. Non costa più di 0,4 ms a fotogramma con 12 auto.
+- Corsie: +2,725 m (destra) e −1,025 m (sorpasso) dalla mezzeria, le stesse di `js/traffic.js`.
+- In fondo alla carreggiata si passa all'inizio dell'altra con la stessa velocità (`altraCarreggiata` in `js/strada.js`).
+- Chi cade dalla moto sbatte contro le auto in marcia (`mobili`); per camion e autobus la sagoma è un cassone dritto (`alto`), perché quella di `schianto.js` è pensata per le auto.
+- «Agilità in velocità» (`veloce`, costanti `VELOCE` in `js/telaio_due_guida.js`): a 1 non cambia niente, i numeri sono identici a prima. Comincia a 70 km/h ed è piena a 120. Sopra 1 accelera la piega e aggiunge curva con la stessa finzione di `SVOLTE`.
+
+Misure con i valori dell'utente, moto da enduro a 130 km/h, levetta in fondo:
+
+| `veloce` | una corsia di lato | da un lato all'altro | raggio |
+|---|---|---|---|
+| 1 | 1,47 s | 1,35 s | 155 m |
+| 1,5 | 1,32 s | 1,10 s | 132 m |
+| 2 | 1,23 s | 0,97 s | 115 m |
+| 3 | 1,11 s | 0,86 s | 91 m |
+
+Prova: `node tools/prova_a10.mjs [strada|sorpassi|botte] [mezzo…]` (gradini sulle corsie, sorpassi col pilota automatico su tutte e due le carreggiate, tamponamenti).
+
 ## La pagina
 `strada.html`, `js/strada.js`, `js/strada_voci.js` (testi e cursori delle auto), `js/strada_barre.js` (come si disegna un cursore), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`.
 La fisica del gioco e la tabella di confronto sono state tolte: l'utente ha detto che la nuova le batte e che voleva ordine.
 
-**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 14 per le moto (`DUE_R`) e 10 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
+**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 15 per le moto (`DUE_R`) e 10 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
 larghi, la tacca del valore di partenza e il tasto per rimetterlo. Tutti gli altri valori di `REG_DUE` e `REG_AUTO` li decide il carattere.
 - `agile` («Agilità») vale per quattro valori insieme: moltiplica `pronta`, `torna`, `mani` e `corpo`.
 - Ai due estremi, uno alla volta, le moto non cadono e le auto non si ribaltano in piano. Fa eccezione la presa a 0,6: 1 caduta su 198, a tutto gas.
