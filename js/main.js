@@ -2061,9 +2061,7 @@ function autoProva() {
   freeCarMat(cm); return W;   // la vernice va in riserva: il suo shader resta vivo
 }
 const PROV = new Provini(scene), provaTutto = () => LAV.metti(() => PROV.giro(renderer, camera), ST.started ? 2 : 0, 'provini2'), prova = (G, al) => PROV.prepara(renderer, camera, PROV.raccogli(G, al));
-// (gt93) cambiata la versione degli shader (js/versioni.js), anche i materiali rari si disegnano una volta: il primo disegno vero costa come la compilazione
-let RARI = null; const visti93 = new Set(); VERS.rari = () => RARI || (RARI = world.campioni());
-VERS.dopo = (v) => { if (visti93.has(v)) return; visti93.add(v); PROV.attesa.push(...PROV.raccogli(VERS.rari(), null, new Set()).filter((p) => VERS.S.has(p.material))); };
+VERS.P = PROV;   // (gt99) tutte le combinazioni incontrate, in tutte le versioni
 world.prova = (G) => provaGruppo(PROV, renderer, camera, G);   // (gt74) i riquadri che arrivano giocando
 LAV.metti(function* () {
   world.fac.prepara(); yield; yield* PROV.giro(renderer, camera); prova(world.campioni()); yield;
@@ -2108,7 +2106,8 @@ function startGame() {
   parti();
 }
 function parti() {
-  if (LAV.inCoda() && performance.now() - premuto < 4000) { $('#go').textContent = 'Preparo le auto…'; $('#newGame').classList.add('hide'); setTimeout(parti, 30); return; }
+  const ms = performance.now() - premuto;   // (gt99) si aspettano anche gli shader delle altre ore del giorno
+  if ((LAV.inCoda() && ms < 4000) || (!VERS.tutte() && ms < 7000)) { $('#go').textContent = 'Preparo le auto…'; $('#newGame').classList.add('hide'); setTimeout(parti, 30); return; }
   ST.started = true; const n = LAV.TEMPO.n, t = performance.now(), scopri = () => { if (LAV.TEMPO.n - n > 14 || performance.now() - t > 600) $('#start').classList.add('hide'); else setTimeout(scopri, 16); }; scopri();   // i primi fotogrammi, con tutto da fare per la prima volta, stanno ancora sotto la schermata
   setTimeout(provaTutto, 1200); setTimeout(provaTutto, 9000);
   if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2], h[3]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); footSnap = 2; }
@@ -3076,7 +3075,7 @@ let verT = 0, verG = 0;
 function segnaCitta() { for (const k in M) for (const m of [].concat(M[k])) if (m && m.isMeshLambertMaterial && k !== 'terrainBase') VERS.segna(m); if (world.fac.mat) VERS.segna(world.fac.mat); }
 function versioni(dt) {
   if ((verT -= dt) <= 0) { verT = 1; segnaCitta(); } if (ST.started && !ST.paused) verG += dt;
-  VERS.passo(dt, DN.lamps > 0 || LAMPS.P[3] > 0 || FASCI.P[3] > 0 || LUCE.M[3] > 0, sun.shadow.intensity > 0, verG > 8 && !inArrivo() ? 0 : undefined);
+  VERS.passo(dt, DN.lamps > 0 || LAMPS.P[3] > 0 || FASCI.P[3] > 0 || LUCE.M[3] > 0, sun.shadow.intensity > 0, ST.started ? verG > 8 && !inArrivo() : !LAV.daFare());
 }
 // (gt59 velivoli) salendo (o correndo forte) traffico e folla si tolgono una volta sola: da lassù sono sotto il pixel, e costano
 const ALTO = { t: false, p: false };

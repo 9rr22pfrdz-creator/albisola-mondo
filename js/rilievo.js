@@ -237,8 +237,9 @@ export class Rilievo {
       t.group.traverse((o) => cerca(o, t));
     }
     for (const [o, q] of this.S) if (q.t ? W.tiles.get(q.t.k) !== q.t || !o.parent : o !== fac) this.S.delete(o); else if (q.t && !q.t._ril) { if (this.dato(o) === q.m) this.metti(o, q.m.vero); this.S.delete(o); }   // riquadri scaricati, o rimasti indietro
-    if (!L.length || this.compila) return; const S = new THREE.Scene(); for (const [o, m] of L) { const p = new THREE.Mesh(o.geometry, m); p.receiveShadow = o.receiveShadow; S.add(p); }
-    this.compila = true; const via = () => { this.compila = false; if (!this.on) return; for (const [o, m, t] of L) if (this.dato(o) === m.vero && (!t || W.tiles.get(t.k) === t)) { this.metti(o, m); this.S.set(o, { m, t }); } G.ST.ridisegna = true; }; G.renderer.compileAsync(S, G.camera, G.scene).then(via, via);
+    if (!L.length || this.compila) return;
+    this.compila = true; const via = () => { this.compila = false; if (!this.on) return; for (const [o, m, t] of L) if (this.dato(o) === m.vero && (!t || W.tiles.get(t.k) === t)) { this.metti(o, m); this.S.set(o, { m, t }); } G.ST.ridisegna = true; };
+    const s = W.prova(L), guarda = () => (!s || s.pronto ? via() : setTimeout(guarda, 30)); guarda();   // (gt99) come i riquadri: js/provini.js li prova e li prepara anche per le altre ore
   }
   posati() { return this.pronto && !this.compila && this.S.size > 0; }
   spegni() { this.on = false; for (const [o, q] of this.S) if (this.dato(o) === q.m) this.metti(o, q.m.vero); this.S.clear(); this.G.ST.ridisegna = true; }

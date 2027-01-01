@@ -2,39 +2,44 @@
 // da una condizione: su una scheda finta non pesano, ma su iPhone e iPad uno shader troppo lungo va più piano tutto, anche nelle parti che non si usano.
 // Qui i materiali che coprono più schermo hanno due interruttori (define): SENZA_LUCI quando non c'è nessuna luce vera accesa, SENZA_OMBRA quando il sole è
 // sotto e l'ombra non si legge. L'immagine è la stessa: si toglie solo quello che darebbe zero.
-// La versione che servirà si prepara prima, in sottofondo; il cambio si fa pochi materiali per fotogramma, quando è pronta.
+// (gt99) Ogni versione si prepara per TUTTE le combinazioni di materiale e forma incontrate (js/provini.js, `visti`), non una per nome: i materiali semplici si
+// chiamano tutti uguale, e quelli saltati nascevano in partita al cambio di luce (sul Mac fino a due secondi). Si provano con un doppione del materiale: quelli
+// veri si cambiano, pochi per fotogramma, solo quando sono pronti tutti.
+import { tipoDi } from './provini.js?v=gt98';
 const NOMI = [['SENZA_LUCI', 1], ['SENZA_OMBRA', 2]];
+const TUTTE = [0, 1, 2], veste = (D, v) => { for (const [n, b] of NOMI) if (v & b) D[n] = ''; else delete D[n]; return D; };
 export class Versioni {
-  constructor(renderer, scene, camera) { this.R = renderer; this.scene = scene; this.camera = camera; this.S = new Set(); this.V = new WeakMap(); this.v = 0; this.pronte = new Set([0]); this.fila = []; this.prova = null; this.calma = 0; this.on = true; }
+  constructor(renderer, scene, camera) { this.R = renderer; this.scene = scene; this.camera = camera; this.S = new Set(); this.v = 0; this.fila = []; this.prova = null; this.calma = 0; this.on = true; this.P = null; this.nS = -1; this.T = new Map(); this.giri = 0; }
   // un materiale della città: da adesso segue la versione corrente. Va chiamata prima che si disegni la prima volta. Rende il materiale
-  segna(m) { if (!this.S.has(m)) { this.S.add(m); m.addEventListener('dispose', () => this.S.delete(m)); this.veste(m, this.v); } return m; }
-  veste(m, v) { if ((this.V.get(m) || 0) === v) return; this.V.set(m, v); const D = m.defines || (m.defines = {}); for (const [n, b] of NOMI) if (v & b) D[n] = ''; else delete D[n]; m.needsUpdate = true; }
-  // luci: c'è almeno una luce vera accesa; ombra: il sole fa ombra; poi: la versione che verrà fra poco (o undefined)
-  passo(dt, luci, ombra, poi) {
+  segna(m) { if (!this.S.has(m)) { this.S.add(m); this.nS = -1; m.addEventListener('dispose', () => { this.S.delete(m); this.nS = -1; }); this.veste(m, this.v); } return m; }
+  di(m) { const D = m.defines; return D ? NOMI.reduce((a, [n, b]) => a | (n in D ? b : 0), 0) : 0; }
+  veste(m, v) { if (this.di(m) === v) return; veste(m.defines || (m.defines = {}), v); m.needsUpdate = true; }
+  // le combinazioni che alla versione v mancano ancora, ognuna con un materiale vivo del suo tipo
+  manca(v) {
+    if (!this.P) return []; if (this.nS !== this.S.size) { this.nS = this.S.size; this.T.clear(); for (const m of this.S) this.T.set(tipoDi(m), m); }
+    const b = 1 << v, L = []; for (const c of this.P.visti) if (!(c.v & b) && this.T.has(c.tipo)) L.push(c); return L;
+  }
+  pronta(v) { return !this.manca(v).length; }
+  tutte() { return TUTTE.every((v) => this.pronta(v)); }
+  // luci: c'è almeno una luce vera accesa; ombra: il sole fa ombra; quieto: adesso si può lavorare per le ore che verranno
+  passo(dt, luci, ombra, quieto) {
     if (!this.on) return; let v = (luci ? 0 : 1) | (ombra ? 0 : 2); if (v === 3) v = 1;   // mai tutt'e due: crepuscolo senza sole né lampioni
     // togliere una luce si può fare con calma (chi passa davanti a un'officina non fa cambiare tutto due volte); metterla no
     if (v & ~this.v) { this.calma += dt; if (this.calma < 4) v = this.v & v; } else this.calma = 0;
-    if (v !== this.v) { if (this.pronte.has(v)) { this.v = v; this.fila = [...this.S]; } else if (!this.prova) this.prepara(v); }
-    else if (poi !== undefined && !this.prova && !this.pronte.has(poi)) this.prepara(poi);
-    if (this.fila.length) for (let n = 0; n < 3 && this.fila.length;) { const m = this.fila.pop(); if (this.S.has(m) && (this.V.get(m) || 0) !== this.v) { this.veste(m, this.v); n++; } if (!this.fila.length && this.dopo) this.dopo(this.v); }   // tre per fotogramma: al primo disegno la scheda prepara la sua combinazione
+    const vuole = v !== this.v; if (this.P) this.P.fretta = vuole;
+    if (vuole && this.pronta(v)) { this.v = v; this.fila = [...this.S]; } else if (this.prova === null && (vuole || (quieto && ++this.giri % 20 === 0))) { if (!vuole) this.nS = -1; const q = vuole ? v : TUTTE.find((u) => !this.pronta(u)); if (q !== undefined) this.prepara(q); }
+    if (this.fila.length) for (let n = 0; n < 3 && this.fila.length;) { const m = this.fila.pop(); if (this.S.has(m) && this.di(m) !== this.v) { this.veste(m, this.v); n++; } }   // tre per fotogramma
   }
   // all'inizio, prima di ogni disegno: si parte dalla versione giusta per l'ora
-  parti(luci, ombra) { let v = (luci ? 0 : 1) | (ombra ? 0 : 2); if (v === 3) v = 1; this.v = v; this.pronte = new Set([v]); for (const m of this.S) this.veste(m, v); }
-  // compila la versione v senza fermare il gioco: un oggetto per materiale, poi il materiale torna com'era
-  // (gt93) `rari` rende un gruppo coi materiali che adesso in scena non ci sono (piscine, gallerie, portici): senza, la loro versione nuova nasceva passandoci davanti
+  parti(luci, ombra) { let v = (luci ? 0 : 1) | (ombra ? 0 : 2); if (v === 3) v = 1; this.v = v; for (const m of this.S) this.veste(m, v); }
+  // la versione v senza fermare il gioco: si compila in parallelo, due alla volta (preparare il testo costa anche a chi lo manda), poi si disegna una volta
   prepara(v) {
-    const L = new Map(), P = [], tutti = (f) => { this.scene.traverse(f); if (this.rari) this.rari().traverse(f); }; tutti((o) => { const m = o.isMesh && (Array.isArray(o.material) ? o.material[0] : o.material); if (m && this.S.has(m)) { const k = (m.customProgramCacheKey() || m.uuid) + (o.isInstancedMesh ? '#' : '') + (o.receiveShadow ? '' : '-'); if (!L.has(k)) L.set(k, o); } });
-    const F = [...L.values()], n = this.S.size, passo = () => {   // due alla volta: preparare il testo costa anche a chi lo manda
-      const Q = F.splice(0, 2); if (Q.length) {
-        const M = Q.map((o) => (Array.isArray(o.material) ? o.material[0] : o.material)), prima = M.map((m) => this.V.get(m) || 0); M.forEach((m) => this.veste(m, v));
-        this.R.compile({ traverse: (f) => Q.forEach(f), traverseVisible() {} }, this.camera, this.scene); for (const m of M) { const p = this.R.properties.get(m).currentProgram; if (p) P.push(p); } M.forEach((m, i) => this.veste(m, prima[i]));
-        setTimeout(passo, 30); return;
-      }
-      if (P.some((p) => p.program && !p.isReady())) { setTimeout(passo, 60); return; }
-      this.prova = null; if (n) this.pronte.add(v);
-    };
-    this.prova = v; setTimeout(passo, 0);
+    const F = this.manca(v), P = this.P, b = 1 << v, ok = (c) => { c.v |= b; }; this.prova = v; let n = F.length; if (!n) { this.prova = null; return; }
+    const G = this.gen = (this.gen || 0) + 1, fine = () => { if (--n === 0 && this.gen === G) this.prova = null; }, passo = () => {
+      if (this.gen !== G) return; const Q = F.splice(0, 2).map((c) => { const m = this.T.get(c.tipo); if (!m) { fine(); return null; } return P.doppione(c, m, veste({ ...m.defines }, v), () => { ok(c); fine(); }); }).filter(Boolean);
+      if (Q.length) P.compila(this.R, this.camera, Q, () => { if (this.gen === G) P.piano.push(...Q); }); if (F.length) setTimeout(passo, 30);
+    }; setTimeout(passo, 0);
   }
-  // materiali nuovi (i materiali veri accesi, un contesto perso): le altre versioni vanno preparate di nuovo
-  rifai() { this.pronte = new Set([this.v]); }
+  // scheda grafica ripartita da capo: niente è più pronto
+  rifai() { this.gen = (this.gen || 0) + 1; this.prova = null; if (this.P) { for (const c of this.P.visti) c.v = 0; this.P.piano.length = 0; } }
 }

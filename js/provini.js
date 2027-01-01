@@ -23,30 +23,37 @@ export function campione(m, attr, ombra = '', ist = 0) {
   const g = new THREE.BufferGeometry(); for (const x of attr.split(' ')) { const [n, t] = x.split(':'), k = +t[1]; if (t === 'b3n' || t === 'u3n') { g.setAttribute(n, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new TIPI[t[0]](4 * VUOTO), 4), 3, 0, true)); continue; } g.setAttribute(n, new THREE.BufferAttribute(new TIPI[t[0]](k * VUOTO), k, t[2] === 'n')); }
   const o = ist === 3 ? vetri(g, m) : ist ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (ist === 2) o.setColorAt(0, new THREE.Color(1, 1, 1)); o.receiveShadow = ombra.includes('r'); o.castShadow = ombra.includes('c'); return o;
 }
+// che tipo di materiale è: due materiali con lo stesso tipo usano lo stesso programma
+export const tipoDi = (m) => { const pk = m.customProgramCacheKey ? m.customProgramCacheKey() : ''; return m.isShaderMaterial ? m.id : m.type + m.side + m.transparent + m.vertexColors + !!m.map + !!m.normalMap + !!m.emissiveMap + !!m.alphaMap + !!m.envMap + m.fog + m.toneMapped + m.flatShading + (m.clearcoat > 0) + m.alphaTest + m.blending + m.forceSinglePass + (/^(on|function|\()/.test(pk) && pk.length > 60 ? m.id : pk); };
+// un provino: la forma finta g col materiale M, disegnato come l'originale (B gruppo, I istanze, IC istanze colorate, P punti, L linea, S figurina)
+function fai(g, M, tipo, rs) {
+  const p = tipo === 'B' ? vetri(g, M) : tipo[0] === 'I' ? new THREE.InstancedMesh(g, M, 1) : tipo === 'P' ? new THREE.Points(g, M) : tipo === 'L' ? new THREE.Line(g, M) : tipo === 'S' ? new THREE.Sprite(M) : new THREE.Mesh(g, M);
+  if (tipo === 'IC') p.setColorAt(0, new THREE.Color(1, 1, 1)); p.receiveShadow = rs; p.frustumCulled = false; p.position.set(0, -9e4, 0); p.updateMatrix(); p.matrixAutoUpdate = false; p.matrixWorldNeedsUpdate = true; p.userData.provino = true; return p;
+}
 export class Provini {
-  constructor(scene) { this.scene = scene; this.fatti = new Set(); this.viste = new Set(); this.attesa = []; this.fuori = []; this.geo = new Map(); this.n = 0; }
+  // visti (gt99): tutte le combinazioni incontrate, per prepararle anche nelle altre versioni di luce (js/versioni.js); piano: provini che possono aspettare
+  constructor(scene) { this.visti = []; this.piano = []; this.conto = 0; this.scene = scene; this.fatti = new Set(); this.viste = new Set(); this.attesa = []; this.fuori = []; this.geo = new Map(); this.n = 0; }
   // raccoglie quello che c'è sotto un oggetto (la scena, un'auto ammaccata, un campionario): solo le combinazioni mai viste
   // con `al` si prende la forma dell'oggetto e il materiale dato (la carrozzeria bruciata: stessi pezzi, altra vernice)
   raccogli(radice, al = null, fatti = this.fatti) {
     const nuovi = []; radice.traverse((o) => {
       if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || o.userData.provino || o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.position) return; const L = disposizione(o.geometry), ist = o.isBatchedMesh ? 'B' : o.isInstancedMesh ? (o.instanceColor ? 'IC' : 'I') : '';
       for (const m of [].concat(al || o.material)) {
-        if (!m || (!m.visible && m.blending !== THREE.AdditiveBlending)) continue; const pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '', tipo = m.isShaderMaterial ? m.id : m.type + m.side + m.transparent + m.vertexColors + !!m.map + !!m.normalMap + !!m.emissiveMap + !!m.alphaMap + !!m.envMap + m.fog + m.toneMapped + m.flatShading + (m.clearcoat > 0) + m.alphaTest + m.blending + m.forceSinglePass + (/^(on|function|\()/.test(pk) && pk.length > 60 ? m.id : pk);
+        if (!m || (!m.visible && m.blending !== THREE.AdditiveBlending)) continue; const tipo = tipoDi(m), come = ist || (o.isPoints ? 'P' : o.isLine ? 'L' : o.isSprite ? 'S' : '');
         const k = [tipo, L, ist, o.receiveShadow, o.castShadow && (o.customDepthMaterial ? o.customDepthMaterial.id : 1), o.isPoints ? 'P' : o.isLine ? 'L' : o.isSprite ? 'S' : ''].join('|'); if (fatti.has(k)) continue; fatti.add(k);
         let g = this.geo.get(L); if (!g) this.geo.set(L, g = geoFinta(o.geometry));
         // un materiale spento (le luci, di giorno) si prova con un suo doppione acceso: stesse proprietà, stesso programma, e l'originale resta spento
         const M = m.visible ? m : Object.create(m, { visible: { value: true, writable: true } });
-        const p = ist === 'B' ? vetri(g, M) : o.isInstancedMesh ? new THREE.InstancedMesh(g, M, 1) : o.isPoints ? new THREE.Points(g, M) : o.isLine ? new THREE.Line(g, M) : o.isSprite ? new THREE.Sprite(M) : new THREE.Mesh(g, M);
-        if (ist === 'IC') p.setColorAt(0, new THREE.Color(1, 1, 1)); p.receiveShadow = o.receiveShadow; p.castShadow = o.castShadow; if (o.customDepthMaterial) p.customDepthMaterial = o.customDepthMaterial;
-        p.frustumCulled = false; p.position.set(0, -9e4, 0); p.updateMatrix(); p.matrixAutoUpdate = false; p.matrixWorldNeedsUpdate = true; p.userData.provino = true; nuovi.push(p);
+        const p = fai(g, M, come, o.receiveShadow); p.castShadow = o.castShadow; if (o.customDepthMaterial) p.customDepthMaterial = o.customDepthMaterial; nuovi.push(p);
+        if (m.isMeshLambertMaterial && fatti === this.fatti) { const q = tipo + '|' + L + come + o.receiveShadow; if (!this.visti.some((c) => c.q === q)) this.visti.push({ q, tipo, g, come, rs: o.receiveShadow, v: 0 }); }
       }
     }); return nuovi;
   }
   // compila (in parallelo, dove il driver può) e mette in fila per il disegno
   prepara(renderer, camera, nuovi) {
-    if (!nuovi.length) return; const W = new THREE.Scene(); for (const p of nuovi) W.add(p);
-    const via = () => { for (const p of nuovi) { W.remove(p); this.attesa.push(p); } }; renderer.compileAsync(W, camera, this.scene).then(via, via);
+    if (nuovi.length) this.compila(renderer, camera, nuovi, () => this.attesa.push(...nuovi));
   }
+  compila(renderer, camera, L, poi) { const W = new THREE.Scene(), via = () => { for (const p of L) W.remove(p); poi(); }; for (const p of L) W.add(p); renderer.compileAsync(W, camera, this.scene).then(via, via); }
   // tutto quello che c'è in scena, un figlio per tappa
   *giro(renderer, camera) { for (const c of this.scene.children.slice()) { const n = this.raccogli(c); if (!n.length) { yield; continue; } for (let i = 0; i < n.length; i += 4) { this.prepara(renderer, camera, n.slice(i, i + 4)); yield; } } }
   // gli stessi materiali per un'altra tela (il cubo della vista dalle finestre: altra uscita dei colori, altri shader), solo compilati, uno per tappa
@@ -59,12 +66,20 @@ export class Provini {
   }
   // prima di disegnare un fotogramma: fuori quelli già disegnati, dentro altri n
   passo(n) {
-    for (const p of this.fuori) { this.scene.remove(p); if (p.isInstancedMesh || p.isBatchedMesh) p.dispose(); } this.fuori.length = 0;
-    while (n-- > 0 && this.attesa.length) { const p = this.attesa.shift(); this.scene.add(p); this.fuori.push(p); this.n++; }
+    for (const p of this.fuori) { this.scene.remove(p); if (p.userData.aspetta) { this.piano.push(p); continue; } if (p.isInstancedMesh || p.isBatchedMesh) p.dispose(); } this.fuori.length = 0;
+    const metti = (p) => { this.scene.add(p); this.fuori.push(p); this.n++; }, k = n; while (n-- > 0 && this.attesa.length) metti(this.attesa.shift());
+    // quelli per un'altra ora del giorno: tutti in fila sulla schermata d'inizio, in partita uno ogni tanto (o subito, se quell'ora è arrivata)
+    if (this.piano.length && !this.fuori.length && (k > 1 || ++this.conto >= (this.fretta ? 2 : 12))) { this.conto = 0; for (let i = 0; i < k && this.piano.length; i++) metti(this.piano.shift()); }
+  }
+  // (gt99) la combinazione c col materiale m vestito per un'altra ora: un doppione con le stesse proprietà e altri `defines`. fatto: dopo che è stato disegnato
+  doppione(c, m, defines, fatto) {
+    const M = Object.create(m, { visible: { value: true, writable: true }, defines: { value: defines, writable: true } }), p = fai(c.g, M, c.come, c.rs); p.userData.aspetta = true; p.onAfterRender = () => { if (p.userData.aspetta) { p.userData.aspetta = false; fatto(); } }; return p;   // dentro un negozio la città non si disegna: resta in fila
   }
 }
 // (gt74) un gruppo che sta per entrare in scena: se ha combinazioni mai viste si compilano subito in parallelo e intanto chi chiama aspetta `pronto`; se no torna null
 export function provaGruppo(P, renderer, camera, G) {
-  const n = P.raccogli(G); if (!n.length) return null; const W = new THREE.Scene(), s = { pronto: false, n: n.length }, via = () => { for (const p of n) { W.remove(p); P.attesa.push(p); } s.pronto = true; };
+  // G può essere anche un elenco di coppie [oggetto, materiale che sta per prendere]
+  const n = Array.isArray(G) ? G.flatMap(([o, m]) => P.raccogli(o, m)) : P.raccogli(G); if (!n.length) return null; const W = new THREE.Scene(), s = { pronto: false, n: n.length }, via = () => { for (const p of n) { W.remove(p); P.attesa.push(p); } }; let q = n.length;
+  for (const p of n) { p.userData.aspetta = true; p.onAfterRender = () => { if (!p.userData.aspetta) return; p.userData.aspetta = false; if (--q === 0) s.pronto = true; }; }   // (gt99) pronto quando è stato anche disegnato: la combinazione nasce lì, una per fotogramma
   W.add(...n); renderer.compileAsync(W, camera, P.scene).then(via, via); return s;
 }

@@ -1681,12 +1681,14 @@ export class World {
   // piscine): si provano sulla schermata d'inizio (js/provini.js) e la scheda grafica non le scopre a 130 all'ora
   campioni() {
     const M = this.M, G = new THREE.Group(), L = (o) => new THREE.MeshLambertMaterial(o), P = 'position:f3', N = P + ' normal:f3', B = P + ' normal:b3n', U = ' uv:f2', K = ' color:u3n', C = ' color:f3', T = M.deckAsph.map, D = THREE.DoubleSide; porticoMaterials(M);
-    for (const [m, a, o, i] of [[this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C + ' luce:f1', 'rc'], [M.porWall, B + K + ' luce:f1', 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
+    for (const [m, a, o, i] of [[this.matSuolo(), P + C + ' suv:f2 normal:f3', 'r'], [this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C + ' luce:f1', 'rc'], [M.porWall, B + K + ' luce:f1', 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
       [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N], [matCartello(T), P + U + ' normal:f3', 'r'], [matCartello(T), P + U + ' normal:f3'],
       [matInsegna(T), B + U, 'r'], [M.facade, B + ' fuv:f2 finfo:f4 cwall:u3n cgf:u3n csh:u3n csign:u3n', 'rc'], [M.muri, B + ATTRIBUTI, 'rc'], [M.marciapiede, B + ' aM:f3', 'r'], [this.matLampada(), B, 'r'], [M.decal, B + K, 'r'], [M.vcolDS, N + C],
       [L({ vertexColors: true, side: D }), N + C, 'rc'], [L({ vertexColors: true, side: D }), N + C, 'rc', 2], [M.inst, N + C, 'rc', 1], [L({ vertexColors: true }), N + C, 'rc'], [new THREE.MeshBasicMaterial({ color: '#ffffff' }), N + C]]) G.add(campione(m, a, o, i));
     return G;
   }
+  // (gt99) il terreno: ogni riquadro ha il suo materiale, tutti con lo stesso programma
+  matSuolo() { const m = this.M.terrainBase.clone(); m.onBeforeCompile = this.M.terrainBase.onBeforeCompile; m.customProgramCacheKey = () => 'terrain4'; return this.segna ? this.segna(m) : m; }
   matTunnel() { return this.M.tunnel || (this.M.tunnel = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }), 0.3, 'fill')); }
   matLampada() { return this.M.tlamp || (this.M.tlamp = new THREE.MeshBasicMaterial({ color: '#ffd98a', side: THREE.DoubleSide })); }
 
