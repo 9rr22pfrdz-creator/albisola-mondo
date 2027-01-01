@@ -21,9 +21,9 @@ export const REG_DUE = { presa: 1, aiuti: 0.75, abs: 1, tc: 1, imp: 1, subito: 0
 export const SVOLTE = { da: 11, a: 19.5, piega: 0.92, presa: 0.88, frena: 0.3, erba: 1, corpo: 0.5 };
 export const TIPI_DUE = [
   ['Equilibrata', { svolte: 1 }, 'Una moto vera con chi la sa guidare: risponde subito e perdona il giusto.'],
-  ['Reale', { aiuti: 0.45, subito: 0.5, dolce: 1.7, pronta: 0.82, torna: 0.85, mani: 0.75, sciolta: 0.8, equilibrio: 0.4, corpo: 0, anticipo: 0.2, assorbe: 0.25 }, 'Braccia normali e pochi aiuti: va accompagnata, e forte ci mette di più a piegarsi.'],
+  ['Reale', { svolte: 0, aiuti: 0.45, subito: 0.5, dolce: 1.7, pronta: 0.82, torna: 0.85, mani: 0.75, sciolta: 0.8, equilibrio: 0.4, corpo: 0, anticipo: 0.2, assorbe: 0.25 }, 'Braccia normali e pochi aiuti: va accompagnata, e forte ci mette di più a piegarsi.'],
   ['Generosa', { svolte: 1, presa: 1.2, aiuti: 1, subito: 0.5, dolce: 1.7, pronta: 1.15, torna: 1.3, mani: 1.25, sciolta: 0.3, equilibrio: 1, corpo: 0.7, anticipo: 1, piega: 1.1, peso: 1.15, regge: 1.3, freni: 1, tiene: 1.5, assorbe: 0.85 }, 'Più svelta e più ferma sotto di te: il corpo la butta giù, e perdona gas e freno in curva.'],
-  ['Senza aiuti', { abs: 0, tc: 0, imp: 0, equilibrio: 0.3, sciolta: 0.8 }, 'Controlli elettronici spenti: gas e freno in piega vanno dosati, e la sportiva a tutto gas si alza da sola.']];
+  ['Senza aiuti', { svolte: 0, abs: 0, tc: 0, imp: 0, equilibrio: 0.3, sciolta: 0.8 }, 'Controlli elettronici spenti: gas e freno in piega vanno dosati, e la sportiva a tutto gas si alza da sola.']];
 // chiave, titolo, da, a, passo, unità, decimali, spiegazione (come MOTO_R in js/strada_voci.js)
 export const DUE_R = [
   'La levetta',

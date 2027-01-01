@@ -70,8 +70,9 @@ Sono valori di `REG_AUTO` e `REG_DUE`, 1 acceso e 0 spento. Accesi tutti, la gui
 | moto `tc` | il gas non fa partire il dietro, e in piega è limitato | la sportiva cade col gas a fondo in piega; gli scooter non cambiano |
 | moto `imp` | dritti, il gas da solo non alza la ruota davanti | la sportiva si alza a tutto gas e dopo circa un secondo si ribalta; le altre no |
 
-- **Di traverso col gas**: ci vanno le auto a trazione posteriore, spegnendo TC **e** ESP. Col solo TC spento l'ESP le raddrizza (fino a 15°). Nella svolta a 30–45 km/h Coupé e Sportiva scappano da sole col gas a
-  fondo; dai 60 la Sportiva va larga, e la fa partire mezzo secondo di freno a mano. A sterzo tenuto finiscono in testacoda: appena partono bisogna controsterzare.
+- **Di traverso col gas**: basta spegnere il TC, con le auto a trazione posteriore (Coupé e Sportiva). Col TC spento l'ESP diventa «sportivo»: lascia uscire la coda e interviene solo fra 25 e 40 gradi, e non toglie più gas
+  se l'auto va larga. Non salva dal testacoda chi tiene lo sterzo: appena il dietro parte bisogna controsterzare. Spento anche l'ESP non cambia molto, se non che nessuno aiuta più. Dai 60 la Sportiva va
+  larga, e la fa partire mezzo secondo di freno a mano.
 - Quanta presa reggono sta in `TIENE` (`js/strada_voci.js`), e da lì vengono le scritte: la Coupé si tiene fino a 1,2 (Realistica e Vivace), la Sportiva solo con la Realistica (a 1,05 è già incerta, a 1,1 mai).
   `prova_telaio` lo ricontrolla in ogni carattere: **se cambia la presa, va rifatto**. In «Senza aiuti», dove manca anche il controsterzo da solo, lo stesso pilota le tiene solo il 15–24% del tempo.
 - **Di traverso col freno a mano** ci vanno tutte, anche a controlli accesi: mentre è tirato l'ESP non interviene. Supercar e Fuoristrada a TC spento ci restano di più (Supercar da 50 km/h: 2,5 s invece di 1).
@@ -79,6 +80,27 @@ Sono valori di `REG_AUTO` e `REG_DUE`, 1 acceso e 0 spento. Accesi tutti, la gui
 - «Senza aiuti» è il carattere che li spegne tutti. Le scelte stanno in `strada.v2`, in `spenti`, e valgono per ogni carattere; `prima` tiene com'erano mentre si usa «Senza aiuti», e cambiando carattere tornano così. «Riaccendi tutti», nel pannello, si vede solo se ce n'è uno spento.
 - La riga in alto deve stare in due righe sul telefono, se no il cruscotto copre il cronometro: per questo, se qualcosa è spento, dice solo quello. Le frasi corte sono in `CARATTERE`.
 - Nella pagina: le spie del cruscotto si toccano (vale quando il dito si alza: il telefono non manda il clic se un altro dito tiene gas o levetta), tasti 1–4 (non con Ctrl, Alt o Cmd, che sono del browser), e gli interruttori nel pannello Regola. Testi in `AIUTI` (`js/strada_voci.js`). Con la fisica del gioco le spie non si vedono.
+
+## Le svolte in città
+`svolte` (da 0 a 1), cursore «Svolte in città»: 1 in tutti i caratteri tranne Reale e i due Senza aiuti, dove è 0. I numeri sono in `SVOLTE`, uno in `js/telaio_auto.js` e uno in `js/telaio_due_guida.js`.
+Nasce da un'osservazione dell'utente: a 30 all'ora, che sullo schermo sembrano pochi, in certe vie non si girava. Vale sotto i 40 km/h, sfuma fino ai 70 (lo Scooter 50 fra 32 e 56) e solo oltre mezza levetta.
+Dritti, e sopra i 70, non cambia niente: a 0 la fisica è quella di prima bit per bit.
+- **Auto**: a levetta girata le gomme tengono fino a un terzo di più (finzione), e a gas chiuso l'auto frena da sé un quarto. Col TC spento il di più sparisce quando si dà gas, se no di traverso non ci andrebbe.
+- **Moto**: niente presa finta sull'asfalto. Chi guida osa di più: piega fino a circa 45 gradi anche lo scooter, usa l'88% della presa invece dell'80%, e a gas chiuso frena da sé un terzo. Su erba e porfido,
+  finché è sdraiata, le gomme perdono meno.
+
+| da 30 km/h, levetta a fondo, gas lasciato: metri per girare di 90 gradi | senza | con |
+|---|---|---|
+| Scooter 50 | 13,6 (30°) | 8,0 (39°) |
+| Moto naked | 9,9 | 7,0 |
+| Berlina | 8,7 | 6,4 |
+| Citycar | 8,9 | 6,1 |
+| Furgone | 9,8 | 6,9 |
+
+Su quattro incroci veri, chi gira «a occhio» (nel punto in cui girerebbe andando piano) passa da 22–26 a 27–33 km/h, il Furgone da 21 a 22; chi si prepara la curva da 32–40 a 40–50. Sono due piloti automatici, non persone.
+- `prova_vera` misura le auto e le moto con `svolte` a 0. La spia ABS si accende solo se chi guida sta frenando, non per il freno che la macchina mette da sé.
+- La moto gira di più a parità di levetta: nella prova `ritardo` il pollice migliore è più leggero di prima, e ogni moto si giudica col suo.
+- Il campo visivo si apre di quattro gradi già fra 15 e 50 km/h, per far sentire la velocità in città.
 
 ## Le due finzioni
 Chieste dall'utente dopo aver guidato. Accese di serie; a 0 la fisica torna quella vera.
@@ -155,7 +177,7 @@ Ultimo giro di prove, fatto sul computer:
 | urti, prove proprie, con le parti `peso` e `assorbe` | 2301 su 2301 |
 | auto (`prova_telaio`) | tutto a posto |
 | auto, prove proprie (`prova_telaio`) | tutte a posto, con gli interruttori |
-| moto, prove proprie, tutte le sezioni tranne `vera` | DA_RIFARE su DA_RIFARE, lanciate a sezioni; 31 sono degli interruttori. Quella del costo esce se intanto il computer fa altro: da sola passa |
+| moto, prove proprie, tutte le sezioni tranne `vera` | 501 su 501, lanciate a sezioni (senza `costo`); 31 sono degli interruttori. Quella del costo esce se intanto il computer fa altro: da sola passa |
 | giro di piazza, 12 mezzi, lungo e corto | tutti finiti senza cadere, al massimo 1,7 m fuori linea; la Berlina sul lungo sposta tre auto, come prima delle due finzioni |
 
 Costo in Node, nei giri: 0,1–0,5 millesimi di secondo a fotogramma, con altri programmi accesi.

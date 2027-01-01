@@ -26,7 +26,8 @@ export function camera(S, t, dt, cfg = CAMERA) {
   S.ax += (clamp((t.u - S.u0) / dt / 9.81, -1.4, 1.4) - S.ax) * min(1, dt * 10); S.u0 = t.u; S.h += (suolo - S.h) * (1 - exp(-dt * (suolo > S.h ? 6 : 10)));
   // sguardo dentro la curva, campo visivo, rollio
   const casco = K.vista === 'casco', G = casco ? 0.35 : 0.20, sg = clamp((casco ? 0.25 : K.guarda) * r + (casco ? 0.12 : K.leva) * s * sst(2, 8, v), -G, G); S.sg += (sg - S.sg) * (1 - exp(-dt / (casco ? 0.22 : 0.35)));
-  const F = casco ? K.fovCasco : K.fov, fo = mix(F[0], F[1], sst(20, 200, km)); S.fov = S.fov ? S.fov + (fo - S.fov) * (1 - exp(-dt / 0.3)) : fo; const gr = K.ferma ? 0 : casco ? K.rollioCasco : K.rollio, mx = (casco ? 32 : K.rollioMax) * PI / 180; molla(S, 'ro', 'rv', mx * Math.tanh(gr * phi / mx), dt, casco ? 12 : K.ritardo, 1);
+  const F = casco ? K.fovCasco : K.fov, fo = mix(F[0], F[1], 0.25 * sst(15, 50, km) + 0.75 * sst(45, 200, km));   // un quarto si apre già in città: a 30 all'ora la strada deve scorrere
+  S.fov = S.fov ? S.fov + (fo - S.fov) * (1 - exp(-dt / 0.3)) : fo; const gr = K.ferma ? 0 : casco ? K.rollioCasco : K.rollio, mx = (casco ? 32 : K.rollioMax) * PI / 180; molla(S, 'ro', 'rv', mx * Math.tanh(gr * phi / mx), dt, casco ? 12 : K.ritardo, 1);
   // tremito: onde di passo diverso che non si ripetono, mai un numero a caso per fotogramma
   const tr = K.ferma ? 0 : K.trema * (casco ? 0.5 : 1) * sst(110, 200, km) * 0.15 * PI / 180, n1 = (sin(S.t * 97) + sin(S.t * 131 + 1) + sin(S.t * 157 + 2)) / 2.2, n2 = (sin(S.t * 109 + 0.5) + sin(S.t * 143 + 2)) / 1.7, gx = K.gx || 0, gy = K.gy || 0;
   if (casco) {

@@ -18,7 +18,7 @@ export const TIPI_AUTO = [
   ['Realistica', { ...REG_AUTO, svolte: 1, urti: { raddrizza: 0, inciampo: 1 } }, 'Gomme, motore e freni come le auto vere, con gli aiuti di serie. Ci si ribalta solo come nella realtà: di traverso su un cordolo, o in un brutto incidente.'],
   ['Vivace', { ...REG_AUTO, svolte: 1, presa: 1.2, aiuti: 0.8, mani: 1, freni: 1.1, urti: { raddrizza: 0.4, inciampo: 0.7 } }, 'Si comporta uguale, ma tiene un quinto di più e perdona qualche cordolo.'],
   ['Generosa', { ...REG_AUTO, svolte: 1, presa: 1.35, aiuti: 0.95, mani: 0.85, controsterzo: 0.9, freni: 1.2, motore: 1.1, assorbe: 0.85, urti: { raddrizza: 1, inciampo: 0.3 } }, 'Tiene un terzo di più, si raddrizza da sola e quasi non si ribalta mai. Il peso resta quello vero; cordoli e gradini li assorbe meglio.'],
-  ['Senza aiuti', { ...REG_AUTO, abs: 0, tc: 0, esp: 0, rib: 0, controsterzo: 0, urti: { raddrizza: 0, inciampo: 1 } }, 'Un’auto di trent’anni fa, con i controlli elettronici spenti. Se il dietro scappa devi riprenderla tu.']];
+  ['Senza aiuti', { ...REG_AUTO, svolte: 0, abs: 0, tc: 0, esp: 0, rib: 0, controsterzo: 0, urti: { raddrizza: 0, inciampo: 1 } }, 'Un’auto di trent’anni fa, con i controlli elettronici spenti. Se il dietro scappa devi riprenderla tu.']];
 const GR = Math.PI / 180;
 export class GuidaAuto {
   constructor(reg = {}) { this.reg = { ...REG_AUTO, ...reg }; this.att = { abs: false, tc: false, esp: false, rib: false }; this.piede = new Float64Array(4); this.azzera(); }

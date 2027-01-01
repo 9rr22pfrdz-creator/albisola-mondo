@@ -21,14 +21,14 @@ export const AUTO_R = [
 // I controlli elettronici, uno per uno: chiave (la stessa di REG_AUTO e REG_DUE), sigla per il cruscotto (vuota: sta solo nel pannello), nome, che cosa succede a spegnerlo, e la riga breve
 // che esce mentre si guida. D: i dati del mezzo, V: i valori di adesso. L'ordine è quello dei tasti 1, 2, 3, 4
 const dietro = (D) => D.traz === 'post';
-// TIENE: fino a che presa, con TC ed ESP spenti, la coda resta fuori col gas (misurato, tools/prova_telaio.mjs lo ricontrolla in ogni carattere). Oltre, l'auto allarga o fa testacoda
+// TIENE: fino a che presa, col TC spento, la coda resta fuori col gas (misurato, tools/prova_telaio.mjs lo ricontrolla in ogni carattere). Oltre, l'auto allarga o fa testacoda
 export const TIENE = { falesia: 1.22, lampo: 1.02 };
 const diTraverso = (D, V) => (V.presa > (TIENE[D.k] || 1) ? 'ma con questa presa di traverso non si tiene' : V.controsterzo < 0.3 ? 'il dietro scappa col gas, e lo riprendi tutto tu' : 'col gas va di traverso, appena parte controsterza');
 export const AIUTI = {
   auto: [
     ['abs', 'ABS', 'ABS', () => 'Da spento, se freni a fondo le ruote si bloccano. Ti fermi molto più lungo, e intanto l’auto non sterza.', () => 'le ruote si bloccano'],
-    ['tc', 'TC', 'Antipattinamento', (D) => (dietro(D) ? 'Da spento, col gas slittano le ruote dietro. Per tenerla di traverso spegni anche l’ESP, se no la raddrizza lui. ' + (D.k === 'lampo' ? 'Questa si tiene solo con la Realistica: con più presa allarga, o fa testacoda.' : 'Si tiene con la Realistica e con la Vivace. Con la Generosa le gomme tengono troppo.') : D.traz === 'ant' ? 'Da spento, col gas slittano le ruote davanti e l’auto tira dritto. Questa di traverso ci va solo col freno a mano.' : 'Da spento, il gas arriva tutto alle quattro ruote. In curva a tutto gas si allarga. Di traverso ci va solo col freno a mano, e così ci resta di più.'), (D, V) => (dietro(D) ? (V.esp ? 'per andare di traverso spegni anche l’ESP' : diTraverso(D, V)) : D.traz === 'ant' ? 'slittano le ruote davanti' : 'a tutto gas si allarga')],
-    ['esp', 'ESP', 'Stabilità', (D) => 'Da spento, se il dietro scappa nessuno frena una ruota per raddrizzarla, devi riprenderla tu.' + (dietro(D) ? ' Con il TC spento basta il gas per farlo scappare: appena parte gira dalla parte opposta, se no fai un testacoda.' : ''), (D, V) => (dietro(D) ? (V.tc ? 'per andare di traverso spegni anche il TC' : diTraverso(D, V)) : 'se scappa la riprendi tu')],
+    ['tc', 'TC', 'Antipattinamento', (D) => (dietro(D) ? 'Da spento, col gas slittano le ruote dietro e l’auto va di traverso. Appena parte gira dalla parte opposta: l’ESP ti lascia fare, e interviene solo se stai per girarti. ' + (D.k === 'lampo' ? 'Questa si tiene solo con la Realistica: con più presa allarga, o fa testacoda.' : 'Si tiene con la Realistica e con la Vivace. Con la Generosa le gomme tengono troppo.') : D.traz === 'ant' ? 'Da spento, col gas slittano le ruote davanti e l’auto tira dritto. Questa di traverso ci va solo col freno a mano.' : 'Da spento, il gas arriva tutto alle quattro ruote. In curva a tutto gas si allarga. Di traverso ci va solo col freno a mano, e così ci resta di più.'), (D, V) => (dietro(D) ? diTraverso(D, V) : D.traz === 'ant' ? 'slittano le ruote davanti' : 'a tutto gas si allarga')],
+    ['esp', 'ESP', 'Stabilità', (D) => 'Da spento, se il dietro scappa nessuno frena una ruota per raddrizzarla, devi riprenderla tu.' + (dietro(D) ? ' Per andare di traverso basta spegnere il TC: con l’ESP spento anche lui, se non giri subito dalla parte opposta fai un testacoda.' : ''), (D, V) => (dietro(D) ? (V.tc ? 'per andare di traverso spegni il TC' : diTraverso(D, V)) : 'se scappa la riprendi tu')],
     ['rib', '', 'Antiribaltamento', () => 'Se un fianco sta per alzarsi frena le ruote di fuori. A spegnerlo cambia poco: serve alle auto alte, e sui cordoli.', () => 'occhio ai cordoli']],
   moto: [
     ['abs', 'ABS', 'ABS', () => 'Da spento, se freni a fondo la ruota davanti si blocca. Dritti si riesce a riprenderla, in piega si cade.', () => 'freno a fondo in piega, e si cade'],
@@ -58,8 +58,8 @@ export const COM_M = [...COM_A,
   ['sobbalzi', 'Sobbalzi sulle buche', 0, 2, 0.1, '', 1, 'Quanto si alza dalla sella. Solo da vedere.']];
 // [mezzo vero della stessa taglia (da, a), fisica nuova, fisica del gioco (gt100)]. Il vero viene da tools/bersagli_veri.mjs (lì c'è la fonte di ogni numero; la velocità massima delle auto
 // è quella tipica della taglia), la fisica nuova da tools/prova_vera.mjs (la velocità massima delle auto da tools/prova_telaio.mjs) coi valori di serie, quella del gioco da js/car.js e
-// js/duerote.js alle stesse condizioni. La piega è a levetta a fondo, a 72 km/h (Scooter 50: 40). Se cambiano i dati dei mezzi si rimisura qui
-export const RIGHE = [['a', 'Da 0 a 100 km/h', 's', 1, 18], ['f', 'Frenata da 100 km/h', 'm', 1, 50], ['g', 'Presa in curva a sterzo pieno', 'g', 2, 2.2], ['p', 'Piega a levetta a fondo', '°', 0, 60], ['m', 'Velocità massima', 'km/h', 0, 350]];
+// js/duerote.js alle stesse condizioni; lo Scooter 50 con le svolte in città (senza: 33). La piega è a levetta a fondo, a 72 km/h (Scooter 50: 40). Se cambiano i dati dei mezzi si rimisura qui
+export const RIGHE = [['a', 'Da 0 a 100 km/h', 's', 1, 18], ['f', 'Frenata da 100 km/h', 'm', 1, 50], ['g', 'Presa in curva sopra i 70 km/h', 'g', 2, 2.2], ['p', 'Piega a levetta a fondo', '°', 0, 60], ['m', 'Velocità massima', 'km/h', 0, 350]];
 export const CONFRONTO = {
   ponente: { a: [[7.8, 9.4], 8.6, 7.7], f: [[34.5, 38.5], 36.1, 33.3], g: [[0.81, 0.93], 0.83, 1.3], m: [[200, 215], 209, 200] },
   pulce: { a: [[12.3, 15], 12.6, 10.5], f: [[38, 44.5], 39, 36.9], g: [[0.74, 0.86], 0.77, 1.19], m: [[155, 170], 163, 162] },
@@ -72,4 +72,4 @@ export const CONFRONTO = {
   saetta: { a: [[3, 3.9], 3.8, 3], f: [[37, 43], 38.6, 23.2], p: [[45, 58], 49, 51], m: [[275, 302], 300, 242] },
   stambecco: { a: [[4, 5.2], 4.9, 7.1], f: [[39, 44.5], 43.2, 23.4], p: [[36, 52], 41, 49], m: [[140, 190], 188, 138] },
   gabbiano: { a: [[9, 12], 9.6, 6.1], f: [[39, 44], 40.8, 23.8], p: [[34, 48], 40, 50], m: [[128, 145], 135, 131] },
-  zanzara: { p: [[30, 46], 33, 48], m: [[45, 68], 57, 52] } };
+  zanzara: { p: [[30, 46], 45, 48], m: [[45, 68], 57, 52] } };
