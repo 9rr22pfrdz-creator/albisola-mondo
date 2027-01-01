@@ -100,11 +100,11 @@ export class Telaio {
   // una forza (x, y, z) nel punto (px, py, pz) del mondo
   forza(x, y, z, px, py, pz) { this.Fx += x; this.Fy += y; this.Fz += z; const a = px - this.p[0], b = py - this.p[1], c = pz - this.p[2]; this.Mx += b * z - c * y; this.My += c * x - a * z; this.Mz += a * y - b * x; }
   passetto(h) {
-    const D = this.D, R = this.R, p = this.p, v = this.v, om = this.om, e = this.eF, pr = this.presaK || 1, auto = !this.due; this.t += h; this.Fx = e[0]; this.Fy = e[1] - this.m * G; this.Fz = e[2]; this.Mx = e[3]; this.My = e[4]; this.Mz = e[5]; e[0] = e[1] = e[2] = e[3] = e[4] = e[5] = 0; if (this.guida) this.guida.passo(this, h, this.inp); else if (auto) this.ruote[2].Tb = this.ruote[3].Tb = this.m * 1.35; this.trasmetti(h);   // senza nessuno dentro: il freno a mano è tirato
+    const D = this.D, R = this.R, p = this.p, v = this.v, om = this.om, e = this.eF, pr = this.presaK || 1, pb = this.presaB || pr, auto = !this.due; this.t += h; this.Fx = e[0]; this.Fy = e[1] - this.m * G; this.Fz = e[2]; this.Mx = e[3]; this.My = e[4]; this.Mz = e[5]; e[0] = e[1] = e[2] = e[3] = e[4] = e[5] = 0; if (this.guida) this.guida.passo(this, h, this.inp); else if (auto) this.ruote[2].Tb = this.ruote[3].Tb = this.m * 1.35; this.trasmetti(h);   // senza nessuno dentro: il freno a mano è tirato
     const d = this.d, V = this.ruote; let fl = 0, fu = 0;
     // presa da gioco (oltre 1): nessun'auto alta reggerebbe quella presa senza capovolgersi. Le spinte a terra si contano più in alto, quanto basta perché il rapporto resti quello di
     // un'auto vera; e se un fianco si alza (un cordolo di traverso) tutte all'altezza del baricentro, dove non capovolgono più
-    let alza = auto && pr > 1 ? Math.max(0, D.h - (0.2 - 0.06 * clamp((pr - 1) * 1.3, 0, 1)) * (D.tf + D.tr) / (V[0].D.mu * pr)) : 0; if (alza > 0) alza = lerp(alza, D.h, clamp(1 - Math.min(V[0].N + V[2].N, V[1].N + V[3].N) / (0.12 * this.m * G), 0, 1) * clamp((pr - 1) / 0.2, 0, 1));
+    let alza = auto && pr > 1 ? Math.max(0, D.h - (0.2 - 0.06 * clamp((pb - 1) * 1.3, 0, 1)) * (D.tf + D.tr) / (V[0].D.mu * pr)) : 0; if (alza > 0) alza = lerp(alza, D.h, clamp(1 - Math.min(V[0].N + V[2].N, V[1].N + V[3].N) / (0.12 * this.m * G), 0, 1) * clamp((pb - 1) / 0.2, 0, 1));   // pb: la presa scelta, senza il di più delle svolte in città (SVOLTE): con quello l'auto si corica come prima
     const rolA = auto ? (V[0].s - V[1].s) / 2 : 0, rolP = auto ? (V[2].s - V[3].s) / 2 : 0;
     for (let i = 0; i < V.length; i++) {
       const r = V[i], T = r.D, lx = r.x - d[0], ly = r.y0 - d[1], lz = r.z - d[2], sy = ly + r.s, hx = p[0] + R[0] * lx + R[3] * sy + R[6] * lz, hy = p[1] + R[1] * lx + R[4] * sy + R[7] * lz, hz = p[2] + R[2] * lx + R[5] * sy + R[8] * lz;

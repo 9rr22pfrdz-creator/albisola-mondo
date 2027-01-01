@@ -6,6 +6,7 @@ export const AUTO_R = [
   ['presa', 'Presa delle gomme', 0.5, 1.8, 0.05, '', 2, 'A 1 tengono come quelle vere. Più alta: curve più veloci e frenate più corte, come nei giochi.'],
   ['aiuti', 'Forza dei controlli accesi', 0.3, 1, 0.05, '', 2, 'Quanto presto e quanto forte intervengono quelli accesi qui sopra. Su quelli spenti non conta.'],
   ['controsterzo', 'Controsterzo da solo', 0, 1.2, 0.05, '', 2, 'Se il dietro scappa, quanto le ruote davanti si girano da sole per raddrizzare. A 0 devi farlo tu.'],
+  ['svolte', 'Svolte in città', 0, 1, 0.05, '', 2, 'Sotto i 40 all’ora, a levetta girata, le gomme tengono un terzo di più e a gas chiuso l’auto rallenta un filo da sola. A 0 è come un’auto vera.'],
   'Lo sterzo',
   ['dolce', 'Dolcezza al centro', 1, 3, 0.05, '', 2, 'A 1 la levetta è diretta. Più alta: i piccoli tocchi sterzano poco, a fondo corsa non cambia niente.'],
   ['mani', 'Sveltezza del volante', 0.3, 2.5, 0.05, '', 2, 'Quanto in fretta chi guida gira il volante quando muovi la levetta.'],
@@ -35,7 +36,7 @@ export const AIUTI = {
 export const VERI = { raddrizza: 0, inciampo: 1 };   // gli urti come sono davvero
 export const interi = (base, v) => { const { urti, ...w } = v; return { ...base, ...w, ...urti }; };   // tutti i valori in fila, per cursori e confronti
 // la scelta in alto: la riga che la spiega
-export const CARATTERE = { auto: 'La simulazione: gomme e peso come le auto vere.', moto: 'La simulazione: peso e gomme come le moto vere.', Generosa: 'La stessa fisica, ma tiene di più e perdona gli errori.', Vivace: 'La stessa fisica, con un quinto di presa in più.', Reale: 'Pochi aiuti: va accompagnata, e piega con calma.', 'Senza aiuti': 'Controlli elettronici spenti: se scappa la riprendi tu.', gioco: 'Com’è adesso nel gioco, per confrontare.', tuoi: 'Valori tuoi, regolati a mano.' };
+export const CARATTERE = { auto: 'La simulazione: gomme e peso come le auto vere. Solo nelle svolte piano tiene un po’ di più.', moto: 'La simulazione: peso e gomme come le moto vere. Nelle svolte piano chi guida osa di più.', Generosa: 'La stessa fisica, ma tiene di più e perdona gli errori.', Vivace: 'La stessa fisica, con un quinto di presa in più.', Reale: 'Pochi aiuti: va accompagnata, e piega con calma.', 'Senza aiuti': 'Controlli elettronici spenti: se scappa la riprendi tu.', gioco: 'Com’è adesso nel gioco, per confrontare.', tuoi: 'Valori tuoi, regolati a mano.' };
 // comandi e camera: valgono per la pagina, non per la fisica
 export const COM0 = { zona: 0.1, dist: 1, rollio: 0.28, rollioCasco: 0.4, cede: 6, trema: 1, testa: 0.75, sguardo: 1, sobbalzi: 1 };
 export const COM_A = [
