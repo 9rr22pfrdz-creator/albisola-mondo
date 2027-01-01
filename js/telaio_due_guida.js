@@ -14,7 +14,7 @@ const G = 9.81, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, 
 // sciolta: quanto la lascia muovere sotto di sé (0 la tiene ferma, 1 la segue) · equilibrio: aiuto da piano · dritto: busto in piedi da piano
 // aiuti: quanto intervengono i controlli accesi (a 0 è come spegnerli tutti). Gli interruttori, 1 acceso e 0 spento. abs: le ruote non si bloccano e il dietro non si alza, e in piega si frena
 // con la presa che resta · tc: il gas non fa partire il dietro · imp: antimpennata, il gas da solo non alza la ruota davanti (col peso indietro si impenna lo stesso)
-export const REG_DUE = { presa: 1, aiuti: 0.75, abs: 1, tc: 1, imp: 1, subito: 0.6, dolce: 1.7, pronta: 1, torna: 1, mani: 1, sciolta: 0.5, equilibrio: 0.7, corpo: 0.25, anticipo: 0.5, piega: 1, peso: 1, dritto: 0.85, impenna: 1, stoppa: 1, regge: 0.9, motore: 1, freni: 1, tiene: 1, assorbe: 0.5, svolte: 0, finoA: 40, coda: 1, agile: 1 };
+export const REG_DUE = { presa: 1, aiuti: 0.75, abs: 1, tc: 1, imp: 1, subito: 0.6, dolce: 1.7, pronta: 1, torna: 1, mani: 1, sciolta: 0.5, equilibrio: 0.7, corpo: 0.25, anticipo: 0.5, piega: 1, peso: 1, dritto: 0.85, impenna: 1, stoppa: 1, regge: 0.9, motore: 1, freni: 1, tiene: 1, assorbe: 0.5, svolte: 0, finoA: 40, veloce: 1, coda: 1, agile: 1 };
 // Quanto stringe (svolte, da 0 a 3) e fino a che velocità (finoA, km/h; un cinquantino prima): da lì sfuma, e a 1,75 volte tanto non c'è più.
 // · fino a 1 è solo chi guida che osa di più, la presa è quella di sempre: a levetta oltre la metà la sdraia fino a 45 gradi anche se è uno scooter. piega: la curva che osa, in g (chi già ne fa di più resta
 //   com'è); presa: quanta della presa che c'è (di solito 0,8); frena: a gas chiuso rallenta un filo da sé; corpo: quanto aiuta il corpo da sdraiati, per buttarla giù e per rialzarla;
@@ -24,6 +24,10 @@ export const REG_DUE = { presa: 1, aiuti: 0.75, abs: 1, tc: 1, imp: 1, subito: 0
 export const SVOLTE = { fine: 1.75, piega: 0.92, presa: 0.88, frena: 0.3, erba: 1, corpo: 0.5, mano: 1, km: 1, tiene: 0.25, oltre: 0.8 };
 // il freno dietro (scivola): gira: quanto esce la coda a levetta in fondo, in radianti · forte: quanto di meno a 140 all'ora · svelta, k, z: quanto in fretta ci arriva · max: la spinta più forte che chi guida ci mette (rad/s²) · torna: quanto in fretta finisce, lasciato il freno
 export const CODA = { gira: 0.48, forte: 0.7, svelta: 7, k: 8, z: 0.9, max: 45, torna: 2, alza: 0.4, segue: 1, prende: 4, ruota: 1, ferma: 2, regge: 1.5 };
+// La guida veloce (veloce; 1 = come una moto vera, dove più si va forte più le ruote che girano la tengono dritta): da 70 all'ora comincia a contare, da 120 conta tutta. Per ogni punto sopra 1,
+// svelta: quanto più in fretta piega, si rialza e cambia lato · mano: quanta curva in più (la stessa finzione di SVOLTE). Sotto 1 è solo più pesante
+export const VELOCE = { da: 19, a: 33, svelta: 0.6, mano: 0.35, max: 3 };
+const veloce_ = (Q, v) => Q.veloce === 1 ? 0 : (Q.veloce - 1) * sst(VELOCE.da, VELOCE.a, v);
 const citta_ = (Q, D, v) => { const a = Q.finoA / 3.6 * D.calma; return Q.svolte > 0 ? 1 - sst(a, a * SVOLTE.fine, v) : 0; };
 export const TIPI_DUE = [
   ['Equilibrata', { svolte: 1.6, finoA: 60, corpo: 0.45, torna: 1.25, mani: 1.15 }, 'Una moto vera con chi la sa guidare: risponde subito e perdona il giusto.'],
@@ -37,6 +41,7 @@ export const DUE_R = [
   ['svolte', 'Quanto stringe', 0, 3, 0.05, '', 2, 'Con la levetta in fondo. Basso: curve larghe, come una moto vera guidata con prudenza. Alto: gira quasi su sé stessa.'],
   ['finoA', 'Fino a che velocità stringe', 20, 150, 5, 'km/h', 0, 'Oltre questa velocità l’effetto di sopra cala piano, e quasi al doppio sparisce.'],
   ['agile', 'Agilità', 0.5, 2, 0.05, '', 2, 'Quanto in fretta va giù, si rialza e passa da un lato all’altro. Basso: pesante. Alto: leggera e nervosa.'],
+  ['veloce', 'Agilità in velocità', 0.5, 3, 0.05, '', 2, 'Conta da 80 km/h in su. A 1 è una moto vera: più va forte, più è pesante da girare. Alto: cambia corsia di scatto e stringe di più. Basso: più ferma.'],
   ['dolce', 'Dolcezza della levetta', 0, 4, 0.05, '', 2, 'Basso: ogni tocco si sente subito. Alto: i piccoli tocchi fanno poco, e si corregge con più precisione.'],
   ['piega', 'Piega massima', 0.5, 1.3, 0.05, '', 2, 'Quanto si sdraia con la levetta in fondo. A 1 è quella vera di quel tipo di moto.'],
   'Gas e freni',
@@ -73,7 +78,7 @@ export class GuidaDue {
     const a = Math.min(Math.tan(Math.min(D.piega * this.reg.piega / 57.296, 1.05)) * 0.86, mu * (0.56 + 0.24 * Math.min(1, this.reg.presa))), k = v2 * 0.62 / D.wb; return a * k / (a + k + 1e-6); }
   // al contrario: quanta levetta ci vuole per una certa curvatura (1/m, sinistra +). Serve ai piloti automatici. Destra +, come nei comandi
   // quanta curva in più della piega dà la mano di SVOLTE, per ogni punto di levetta
-  stringe(D, v, mu, a0) { const Q = this.reg; return Q.svolte > 1 ? (Q.svolte - 1) * SVOLTE.mano * citta_(Q, D, v) * sst(3, 6, v) * sst(0.1, 1, a0) * sst(0.68, 0.78, mu / D.ant.mu / Q.presa) : 0; }
+  stringe(D, v, mu, a0) { const Q = this.reg, a = Q.svolte > 1 ? (Q.svolte - 1) * SVOLTE.mano * citta_(Q, D, v) : 0, b = Q.veloce > 1 ? veloce_(Q, v) * VELOCE.mano : 0; return a + b > 0 ? Math.max(a, b) * sst(3, 6, v) * sst(0.1, 1, a0) * sst(0.68, 0.78, mu / D.ant.mu / Q.presa) : 0; }
   levetta(t, k) { const Q = this.reg, D = t.D, v2 = Math.max(0.5, t.u * t.u / G), mu = D.ant.mu * Q.presa, ay = Math.abs(k) * v2, c0 = this.curva(D, mu, v2, 0), c1 = this.curva(D, mu, v2); let a = 0, b = 1; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if ((Q.subito * m + (1 - Q.subito) * m ** (1 + Q.dolce)) * lerp(c0, c1, sst(0.4, 0.9, m)) * (1 + 1.5 * this.stringe(D, Math.abs(t.u), mu, m)) < ay) a = m; else b = m; } return k > 0 ? -b : b; }
   passo(t, h, inp) {
     const D = t.D, Q = this.reg, R = t.R, A = t.ruote[0], B = t.ruote[1], m = t.m, L = D.wb, c = t.com || (t.com = { gas: 0 }), mgh = m * G * D.h; t.assorbe = Q.assorbe; t.motK = Q.motore; t.aFx = null; t.tc = 1; t.Mas = t.Mal = t.Mim = 0;
@@ -92,7 +97,7 @@ export class GuidaDue {
     // ^ chi guida si fida di meno, e piega di meno, se davanti è quasi al limite (usL), se la si sbatte di qua e di là (foga) o se su una strada rotta le ruote saltano (salta): medie dell'ultimo secondo
     // ---- la corsa: una molla che si satura piano, quindi una campana e non un tratto a velocità fissa. Le braccia dicono quanto in fretta si può
     // citta: 1 sotto i 27 all'ora, 0 sopra i 45 (un cinquantino prima). Lì la moto è leggera in mano: il corpo conta più del doppio, e il manubrio comincia già a girare verso la curva. Forte no
-    const citta = 1 - sst(7.5 * D.calma, 12.5 * D.calma, v); if (this.n % 4 === 1) this.riga(D.k, Math.max(v, 1)); const g = this.g, ag = Math.min(1, Q.corpo * Q.agile), Tx = 100 * Q.mani * Q.agile * (D.k === 'zanzara' ? 0.6 : 1), giu = Math.abs(ft) > Math.abs(this.fr_) && ft * this.fr_ >= -0.02, q0 = Math.min((giu ? Q.pronta : Q.torna) * Q.agile, 0.85 + 4 * ag), corpo = Math.max(ag, SVOLTE.corpo * this.sv), qv = (q0 < 1.1 ? q0 : 1.1 + (D.svelta - 1.1) * (1 - Math.exp((1.1 - q0) / (D.svelta - 1.1)))) * D.lesta * (1 + 0.3 * citta * clamp(1.6 - q0, 0, 0.62)) * Math.min(1, 0.4 + 0.6 * Q.presa);   // oltre un certo punto sono le gomme a non darne di più; e senza il corpo (0) col solo manubrio più in fretta di così a scatti si cade più spesso
+    const citta = 1 - sst(7.5 * D.calma, 12.5 * D.calma, v); if (this.n % 4 === 1) this.riga(D.k, Math.max(v, 1)); const g = this.g, ve = veloce_(Q, v), lesto = ve ? clamp(Q.agile * (1 + VELOCE.svelta * ve), 0.35, Math.max(VELOCE.max, Q.agile)) : Q.agile, ag = Math.min(1, Q.corpo * lesto), Tx = 100 * Q.mani * lesto * (D.k === 'zanzara' ? 0.6 : 1), giu = Math.abs(ft) > Math.abs(this.fr_) && ft * this.fr_ >= -0.02, q0 = Math.min((giu ? Q.pronta : Q.torna) * lesto, 0.85 + 4 * ag), corpo = Math.max(ag, SVOLTE.corpo * this.sv), qv = (q0 < 1.1 ? q0 : 1.1 + (D.svelta - 1.1) * (1 - Math.exp((1.1 - q0) / (D.svelta - 1.1)))) * D.lesta * (1 + 0.3 * citta * clamp(1.6 - q0, 0, 0.62)) * Math.min(1, 0.4 + 0.6 * Q.presa);   // oltre un certo punto sono le gomme a non darne di più; e senza il corpo (0) col solo manubrio più in fretta di così a scatti si cade più spesso
     // uso: quanta presa dell'anteriore è già impegnata. Per rialzarsi bisogna sterzare ancora di più in dentro: se è quasi finita ci si rialza piano (ris), o scappa via davanti
     this.uso += ((A.aria ? 0 : Math.abs(A.Fy) / Math.max(200, A.mu * A.N)) - this.uso) * Math.min(1, h * 20); this.usL += (this.uso - this.usL) * Math.min(1, h * 6);
     // be: quanta parte della spinta che fa rotolare la moto la dà il corpo invece del manubrio. Col solo manubrio la moto va prima dalla parte sbagliata; col solo corpo
@@ -114,7 +119,7 @@ export class GuidaDue {
     if (ced && !inAria) Tc = clamp(-900 * del - 45 * dd, -350, 350); else if (!suolo) { const te = A.aria ? clamp(Math.atan2(t.vl + t.a * t.om[1], Math.max(u, 3)), -0.25, 0.25) * (ruota ? 0.3 : 1) : 0; if (A.aria) Tc = clamp(200 * (te - del) - 14 * dd, -Tx * 1.5, Tx * 1.5); }
     { const lm = ced ? 350 : Tx + 30 * (1 - su); Tc = clamp(Tc, -lm, lm); } this.T += (Tc - this.T) * Math.min(1, h / (ced ? 0.008 : TM));   // col muso in giù l'avancorsa si rovescia: le braccia fanno da puntello
     // la mano che stringe (vedi SVOLTE): va con la piega che c'è, quindi da dritti è zero; lasciata la levetta se ne va in due decimi, e in aria o contro un muro non c'è
-    { const w = suolo && Q.svolte > 1 ? this.stringe(D, v, mu, a0) * (1 - this.muro) : 0; this.st_ += (w - this.st_) * Math.min(1, h * (w > this.st_ ? 8 : 12)); t.campo = suolo && this.st_ > 1e-4 ? this.st_ * G * Math.tan(clamp(phi, -0.95, 0.95)) : 0; }
+    { const w = suolo && (Q.svolte > 1 || Q.veloce > 1) ? this.stringe(D, v, mu, a0) * (1 - this.muro) : 0; this.st_ += (w - this.st_) * Math.min(1, h * (w > this.st_ ? 8 : 12)); t.campo = suolo && this.st_ > 1e-4 ? this.st_ * G * Math.tan(clamp(phi, -0.95, 0.95)) : 0; }
     t.Tst = this.T; t.cedK = 1 + clamp(Math.abs(dd) - 2.5, 0, 12) * 1.5;   // l'ammortizzatore di sterzo e le braccia: un colpo svelto trova più resistenza di uno lento
     // ---- il corpo. Da piano il busto resta in piedi e va giù la moto; forte il bacino esce verso la curva. Parte prima della moto, e il busto arriva quando può (ha la sua molla)
     const P = D.pil, di = Q.dritto * (1 - sst(18.4, 26.2, v)), sp = sst(24, 38, v) * Q.peso, lato = clamp(lerp(this.fr_, ft, 0.6) / 0.6, -1, 1), po = t.po, alza = peso < -0.3 && gas > 0.35 && v > 1.5, giuM = peso > 0.3 && (freno > 0.35 && (v > 2.5 || th < -0.1) || v < 2.5 && th < -0.5);   // giuM: quasi ferma e già in piedi sul davanti, basta il peso a finirla

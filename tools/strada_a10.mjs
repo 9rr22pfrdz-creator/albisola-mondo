@@ -1,0 +1,12 @@
+// Scrive js/strada_a10.js: il tratto di autostrada della prova su strada, dalla rete stradale del gioco (data/net.json).   node tools/strada_a10.mjs
+// Due carreggiate dell'A10 a ponente di Savona, circa cinque chilometri l'una, quasi tutte all'aperto. ANDATA va verso Savona, RITORNO torna indietro. Un punto ogni 10 metri sulla mezzeria della carreggiata: [x, z, quota]
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), net = JSON.parse(fs.readFileSync(path.join(R, 'data/net.json'))), A10 = net.edges.filter((e) => e[3] === 10 && !(e[7] & 32) && e[5] && e[6] >= 60), dopo = new Map(A10.map((e) => [e[0], e]));
+function linea(nodo) { const P = [], visti = new Set(); for (let e = dopo.get(nodo); e && !visti.has(e); e = dopo.get(e[1])) { visti.add(e); const q = e[9]; for (let k = 0; k < q.length; k += 3) P.push([q[k], q[k + 1], q[k + 2]]); } return P; }
+function passi(P, d, g) {   // un punto ogni d metri, lisciato: a 130 all'ora ogni spigolo della mappa sarebbe una sterzata
+  const Q = []; let r = 0; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let s = r; for (; s < l; s += d) Q.push(a.map((v, k) => v + (b[k] - v) * s / l)); r = s - l; }
+  for (let n = 0; n < g; n++) for (let i = 1; i + 1 < Q.length; i++) for (let k = 0; k < 3; k++) Q[i][k] = (Q[i - 1][k] + 2 * Q[i][k] + Q[i + 1][k]) / 4; return Q;
+}
+const arrivi = new Set(A10.map((e) => e[1])), inizio = (x, z) => A10.filter((e) => !arrivi.has(e[0])).sort((a, b) => Math.hypot(a[9][0] - x, a[9][1] - z) - Math.hypot(b[9][0] - x, b[9][1] - z))[0][0], vicino = (Q, p) => Q.reduce((m, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < m[1] ? [i, d] : m; }, [0, 1e9])[0];
+const a = passi(linea(inizio(-6598, 6197)), 2, 60), b = passi(linea(inizio(4309, -2793)), 2, 60), fineA = 2560, A = a.slice(90, fineA), B = b.slice(vicino(b, a[fineA]), b.length - 90), scrivi = (Q) => JSON.stringify(Q.filter((_, i) => i % 5 === 0).map((p) => p.map((v) => +v.toFixed(2))));
+fs.writeFileSync(path.join(R, 'js/strada_a10.js'), `// Scritto da tools/strada_a10.mjs: la mezzeria delle due carreggiate dell'A10 nella prova in autostrada, un punto ogni 10 metri: [x, z, quota]\nexport const ANDATA = ${scrivi(A)};\nexport const RITORNO = ${scrivi(B)};\n`); console.log('andata', A.length * 2, 'm, ritorno', B.length * 2, 'm');
