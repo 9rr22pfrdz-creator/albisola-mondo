@@ -7,7 +7,7 @@ usano e non sono stati toccati. Si monta solo quando lo dice l'utente, dopo che 
 Tutto a 480 passi al secondo. Nessuna spinta nascosta: quello che non è fisica è un aiuto dichiarato, con la sua manopola (vedi «Gli aiuti»).
 
 **Auto e furgone**: un corpo rigido su quattro ruote.
-- `js/telaio.js`: il corpo, sospensioni, gomme, motore, frizione e marce.
+- `js/telaio.js`: il corpo, sospensioni, gomme, motore, frizione (centrifuga negli scooter) e marce.
 - `js/telaio_urti.js`: muri, pali, cordoli, veicoli fra loro. La lamiera cede e resta piegata, quindi l'urto si assorbe e non si rimbalza. Una strisciata non sterza.
 - `js/telaio_dati.js`: pesi, misure, motori e gomme. Gli altri veicoli del catalogo li ricava `datiDi` in `js/telaio_mondo.js`.
 - `js/telaio_auto.js`: chi guida (levetta, volante, cambio) e gli aiuti elettronici. `TIPI_AUTO` sono i caratteri.
@@ -20,8 +20,8 @@ manubrio, la moto piega e per questo curva. Di serie il corpo aiuta a buttarla g
 
 **Il mondo**: `js/telaio_mondo.js` aggancia la mappa (suolo, muri, pali) e fa nascere le auto in sosta, che sono corpi veri. `Mondo.passo(dt, t => comandi)` muove tutti insieme.
 
-`js/telaio_moto.js` è la moto di prima. La pagina non la usa più; la usano ancora `tools/prova_telaio.mjs` e
-`tools/prova_due.mjs`, che ci confronta quella nuova.
+`js/telaio_moto.js` è la moto di prima. La pagina non la usa più: serve solo a `tools/prova_due.mjs`, che ci
+confronta quella nuova.
 
 ## Assi e comandi
 Veicolo: x a sinistra, y in alto, z avanti. Comandi: `{ gas, freno: 0…1, sterzo: -1…1 (destra +), mano, peso: -1 indietro … 1 avanti, dietro }`.
@@ -42,12 +42,16 @@ In alto nella pagina ci sono tre scelte; nel pannello ci sono tutti, e i cursori
 
 ## Gli aiuti
 - Auto: ABS, antipattinamento, stabilità (`aiuti`); raddrizzare da sé quando scappa il dietro (`controsterzo`).
+- La Generosa dell'auto fino a mezza levetta curva come la Realistica; la presa in più arriva in fondo, così coi tasti non è nervosa (`mani` 0,85; Vivace 1).
+- Con gli aiuti accesi la centralina toglie gas alle auto potenti quando, a ruote girate, il davanti si alleggerirebbe e tirerebbe dritto.
 - Urti: `REG_URTI.raddrizza` spinge giù l'auto che si alza su un fianco, `REG_URTI.inciampo` toglie forza ai cordoli presi di traverso. Di serie 0 e 1, cioè niente aiuto.
   Valgono per **tutti** i veicoli del mondo: chi cambia carattere deve riscriverli.
 - Moto: ABS e antipattinamento (`aiuti`), ginocchia e piedi da piano (`equilibrio`), il corpo che la butta giù (`corpo`), il corpo su una ruota sola e in volo. Le altre manopole sono in `DUE_R`,
   ognuna con la sua spiegazione.
   - `anticipo` («Anticipo del pollice», da 0 a 1, di serie 0,5): se la levetta si muove di scatto chi guida capisce prima dove si vuole andare, e quando la si lascia raddrizza prima. A 0 conta
     solo dov'è la levetta.
+  - `tiene` («Tenuta nelle botte»): quanto forte deve essere la botta per buttare giù. 1 di serie, 1,5 nella Generosa.
+  - Ferma contro un cordolo, chi guida spinge coi piedi e la moto sale. Impennata e stoppie si misurano dalla strada, non dall'orizzonte: in salita il gas non viene tolto.
   - La Generosa, rispetto all'Equilibrata: presa 1,2 invece di 1; aiuti 1 invece di 0,75; corpo 0,7 invece di 0,25; anticipo 1 invece di 0,5; piega massima 1,1 invece di 1. È anche più svelta a
     piegare (1,15) e a rialzarsi (1,3), ha braccia più forti (1,25) e si muove meno sotto di sé (0,3 invece di 0,5). `subito` è un po' più basso: 0,5 invece di 0,6.
   - Se l'Equilibrata risulta lenta a buttarsi giù, la prima manopola da alzare è `corpo`. Poi va rilanciata `prova_vera`: alzandola qualche misura può uscire.
@@ -61,7 +65,7 @@ numero ha fonte e tipo: misurato, letteratura, norma, calcolato, stima, utente. 
 |---|---|
 | `node tools/prova_vera.mjs [auto\|urti\|moto] [veicolo…]` | la fisica contro i numeri dei mezzi veri |
 | `node tools/prova_urti.mjs` | muri, pali, cordoli, auto in sosta, casi a caso |
-| `node tools/prova_due.mjs [sezione…]` | moto: equazioni, città, salti, cadute, giro (tutto: quasi quattro minuti) |
+| `node tools/prova_due.mjs [sezione…]` | moto: equazioni, città, salti, cadute, giro (tutto: circa otto minuti) |
 | `node tools/prova_telaio.mjs [veicolo…]` | auto: tabella delle prestazioni, ribaltamenti, sovrasterzo |
 | `node tools/prova_giro.mjs [veicolo…] [--v]` | un pilota automatico fa i due giri sulla mappa vera |
 
