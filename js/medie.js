@@ -7,7 +7,7 @@ export const mediaDi = (i) => PRONTE.get(i) || null;
 // geo: il modello vicino, appena fatto; poi(i) quando c'è il suo di mezzo
 export function chiediMedia(i, geo, poi) {
   if (rotto || PRONTE.has(i) || CHIESTE.has(i) || !geo.index) return;
-  if (!W) { try { W = new Worker(new URL('./medie_lavoro.js?v=gt99', import.meta.url), { type: 'module' }); } catch { rotto = true; return; } W.onmessage = arriva; W.onerror = () => { rotto = true; CHIESTE.clear(); }; }   // senza, resta il modello semplice
+  if (!W) { try { W = new Worker(new URL('./medie_lavoro.js?v=gt100', import.meta.url), { type: 'module' }); } catch { rotto = true; return; } W.onmessage = arriva; W.onerror = () => { rotto = true; CHIESTE.clear(); }; }   // senza, resta il modello semplice
   const A = geo.attributes, n = A.position.count, ix = geo.index.array, pm = A.pm, F = new Float32Array(n * 7), P = A.position.array.slice(), N = A.normal.array, C = A.color.array, pa = pm.array; let m = 0; const I = new Uint32Array(ix.length), vetri = [];
   for (let t = 0; t < ix.length; t += 3) { const c = pa[ix[t]]; if (c > 7.5) continue; if (c > 5.5 && c < 7) { vetri.push(ix[t], ix[t + 1], ix[t + 2]); continue; } I[m++] = ix[t]; I[m++] = ix[t + 1]; I[m++] = ix[t + 2]; }   // senza abitacolo; i vetri, poche lastre, restano interi: semplificati sparivano
   for (let v = 0, a = 0, b = 0; v < n; v++, a += 7, b += 3) { F[a] = N[b]; F[a + 1] = N[b + 1]; F[a + 2] = N[b + 2]; F[a + 3] = C[b]; F[a + 4] = C[b + 1]; F[a + 5] = C[b + 2]; F[a + 6] = pa[v]; }

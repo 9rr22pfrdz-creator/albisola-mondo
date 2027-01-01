@@ -2,19 +2,19 @@
 // main.js passa quello che serve (C) e chiama pochi agganci; il volo è in js/volo.js, i modelli in js/aerei.js, la camera in
 // js/volocam.js, i suoni in js/voloaudio.js, il paracadute in js/para.js, il mondo dall'alto in js/quota.js.
 import * as THREE from 'three';
-import { VEHICLES, VEH, AIR_VEH, vehLo } from './vehicles.js?v=gt99';
-import { formaAlbero } from './alberi.js?v=gt99';
-import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt99';
-import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt99';
-import { Car } from './car.js?v=gt99';
-import { VOLO, abbandona, startAir } from './volo.js?v=gt99';
-import { CameraVolo } from './volocam.js?v=gt99';
-import { VoloAudio } from './voloaudio.js?v=gt99';
-import { Paracadute, PARA, tetto, posaSuTetto, viaTetti } from './para.js?v=gt99';
-import { Altimetro } from './lancio.js?v=gt99';
-import { Quota } from './quota.js?v=gt99';
-import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt99';
-import { dannoCaduta } from './rotola.js?v=gt99';
+import { VEHICLES, VEH, AIR_VEH, vehLo } from './vehicles.js?v=gt100';
+import { formaAlbero } from './alberi.js?v=gt100';
+import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt100';
+import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt100';
+import { Car } from './car.js?v=gt100';
+import { VOLO, abbandona, startAir } from './volo.js?v=gt100';
+import { CameraVolo } from './volocam.js?v=gt100';
+import { VoloAudio } from './voloaudio.js?v=gt100';
+import { Paracadute, PARA, tetto, posaSuTetto, viaTetti } from './para.js?v=gt100';
+import { Altimetro } from './lancio.js?v=gt100';
+import { Quota } from './quota.js?v=gt100';
+import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt100';
+import { dannoCaduta } from './rotola.js?v=gt100';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI;
 export const isAir = (veh) => !!VEHICLES[veh].volo;            // vola (con l'idrovolante)
 export const isTerra = (veh) => !!VEHICLES[veh].air;           // vola e sta a terra, su ruote o pattini
@@ -143,7 +143,7 @@ export class Velivoli {
     if (!this.vola()) { if (this.camK) { if (this.camK === 'para') this.morbida = 2.2; this.camK = null; this.cam.reset(); } return false; }
     if (this.camK !== 'volo') { this.camK = 'volo'; this.cam.reset(); }
     // la visuale girata col dito torna da sola dietro; toccando i comandi, subito
-    if (ST.lookT > 0) ST.lookT -= dt; else { const k = Math.max(0, 1 - dt * 2.6); ST.camYaw *= k; ST.camPitch = 0.18 + (ST.camPitch - 0.18) * k; }
+    if (ST.lookT > 0) { if (car.fly || car.speed > 0.8) ST.lookT -= dt; } else { const k = Math.max(0, 1 - dt * 2.6); ST.camYaw *= k; ST.camPitch = 0.18 + (ST.camPitch - 0.18) * k; }
     this.cam.update(dt, car, st, camPos, camLook, this.C.now().occhio || { x: 0, y: 1.8, z: 0.3 }); return true;
   }
   // ogni fotogramma, dopo la fisica: parti mobili, posti, statistiche, mondo dall'alto, suoni

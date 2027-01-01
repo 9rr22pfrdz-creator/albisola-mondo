@@ -6,7 +6,7 @@
 //   walker.lancio = r;   ogni fotogramma: F.passo(dt); r.segui(dt); poi hero.pose(walker, dt)
 // Pesi delle parti: Zatsiorsky-Seluyanov corretti da de Leva (1996). Ampiezze delle articolazioni: valori clinici di riferimento (AAOS e
 // tabelle DVA), un po' oltre perché in un urto i legamenti cedono qualche grado.
-import { corpo, qper, qinv, ruota, qasse } from './fisica.js?v=gt99';
+import { corpo, qper, qinv, ruota, qasse } from './fisica.js?v=gt100';
 const RAD = Math.PI / 180, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), hyp = Math.hypot;
 // limiti in gradi: x piega avanti (-) e indietro (+) per braccia, gambe e piedi, il contrario per busto e collo; fuori: verso l'esterno; dentro:
 // verso l'altro lato; gira: attorno all'osso. La spalla è un cono attorno al braccio alzato in avanti e in fuori (da): arriva sopra la testa,

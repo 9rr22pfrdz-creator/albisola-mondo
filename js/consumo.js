@@ -4,7 +4,7 @@
 // La prima e la penultima tappa sono uguali: se la seconda volta va peggio, il telefono si è scaldato e si è frenato. L'ultima dice chi è il collo: con metà
 // risoluzione la scheda grafica ha un quarto del lavoro, il gioco lo stesso. In piazza Dante si misura quanto pesano, una
 // per una, le cose che costano di più (VOCI). La partita non ci rimette: da qui in poi non si salva più, e alla fine si ricarica.
-import { Scatti } from './scatti.js?v=gt99';
+import { Scatti } from './scatti.js?v=gt100';
 
 const CENTRO = { x: -2690, z: 3318, a: Math.atan2(-2477 + 2690, 3149 - 3318) }, MARE = { x: -86.6, z: 547.6, a: Math.atan2(-79.1 + 86.6, 566.1 - 547.6) }, PARCO = { x: -473, z: 373, a: 0 };
 const DANTE = { x: -13.5, z: 803, a: Math.atan2(-26.1 + 13.5, 779.8 - 803) };
@@ -149,9 +149,9 @@ export class Consumo {
     for (let d = 6; d < 90; d += 6) { a = b; b = this.punto(d + 6); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.5) break; const w = Math.atan2(b[0] - a[0], b[1] - a[1]), g = Math.abs(Math.atan2(Math.sin(w - y), Math.cos(w - y))); y = w; if (g > 0.03) v = Math.min(v, Math.sqrt(4.5 * 6 / g + 2 * 4.5 * Math.max(0, d - 6))); }
     if (this.verso(q[0], q[1], Math.max(12, v * 3.6))) { const p = this.corsia(16); if (p) { c.place(p[0], p[1], p[2]); this.salti++; } }   // muro o ingorgo: si riparte più avanti, così la strada fatta è sempre quella
   }
-  bersagli() { const W = this.G.world, c = this.G.car, L = []; for (const t of W.tiles.values()) for (const S of t.cars || []) for (const q of S.items) if (!q._gone) L.push([Math.hypot(q[0] - c.x, q[1] - c.z), q]); this.L = L.sort((a, b) => a[0] - b[0]).slice(0, 14).map((l) => l[1]); this.dove = 0; }
+  bersagli() { const W = this.G.world, c = this.G.car, L = []; for (const t of W.tiles.values()) for (const S of t.cars || []) for (const q of S.items) if (!q._gone) L.push([Math.hypot(q[0] - c.x, q[1] - c.z), q]); this.auto = L.sort((a, b) => a[0] - b[0]).slice(0, 14).map((l) => l[1]); this.dove = 0; }   // (gt100) non this.L: quello è l'elenco delle tappe, e la prova si piantava alla sesta
   urta(dt) {
-    const c = this.G.car, L = this.L, q = L[this.dove % (L.length || 1)]; if (!q) return; this.dove0 = (this.dove0 || 0) + dt; const fermo = this.verso(q[0], q[1], 40); if (!fermo && this.dove0 < 5 && Math.hypot(q[0] - c.x, q[1] - c.z) > 2.6) return;
+    const c = this.G.car, L = this.auto, q = L[this.dove % (L.length || 1)]; if (!q) return; this.dove0 = (this.dove0 || 0) + dt; const fermo = this.verso(q[0], q[1], 40); if (!fermo && this.dove0 < 5 && Math.hypot(q[0] - c.x, q[1] - c.z) > 2.6) return;
     this.dove++; this.dove0 = 0; const n = L[this.dove % L.length]; if (fermo) { c.place(PARCO.x, PARCO.z, Math.atan2(n[0] - PARCO.x, n[1] - PARCO.z)); this.salti++; }   // incastrati fra le auto: si riprende la rincorsa dalla corsia
   }
   // ---- fine: il resoconto, da copiare. Di qui si esce solo ricaricando: il gioco torna com'era prima della prova

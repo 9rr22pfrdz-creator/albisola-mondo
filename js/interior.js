@@ -7,16 +7,16 @@
 //   'load'   nero pieno: stanza costruita, eroe dentro (almeno MINBLACK)       'in'  il nero si alza
 //   'inside' dentro                      'exit'  nero che scende; poi si smonta tutto e l'eroe è sul marciapiede
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt99';
-import { DOORH } from './garages.js?v=gt99';
-import { Geo } from './workshop.js?v=gt99';
-import { rng } from './rooms.js?v=gt99';
-import { buildArmi } from './gunshop.js?v=gt99';
-import { buildFood } from './bars.js?v=gt99';
-import { buildAuto } from './dealer.js?v=gt99';
-import { buildModa } from './clothes.js?v=gt99';
-import { buildCura } from './salon.js?v=gt99';
-import { buildCasa } from './home.js?v=gt99';
+import { DN } from './daynight.js?v=gt100';
+import { DOORH } from './garages.js?v=gt100';
+import { Geo } from './workshop.js?v=gt100';
+import { rng } from './rooms.js?v=gt100';
+import { buildArmi } from './gunshop.js?v=gt100';
+import { buildFood } from './bars.js?v=gt100';
+import { buildAuto } from './dealer.js?v=gt100';
+import { buildModa } from './clothes.js?v=gt100';
+import { buildCura } from './salon.js?v=gt100';
+import { buildCasa } from './home.js?v=gt100';
 
 // i costruttori per categoria: aggiungere una categoria = un costruttore qui e un menu in js/menus.js
 // (js/rooms.js buildBasic è la stanza semplice per chi non ce l'ha ancora)

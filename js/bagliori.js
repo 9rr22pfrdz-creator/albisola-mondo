@@ -6,7 +6,7 @@
 //  - Coni: stanno nella scena, a misura piena, perché devono finire dietro ai palazzi; sono un disegno solo e coprono pochi punti.
 // Di giorno, col sole fuori vista, qui non si fa niente: né copia né passate. Con la qualità bassa non si crea nemmeno una tela.
 import * as THREE from 'three';
-import { DN, ALONE } from './daynight.js?v=gt99';
+import { DN, ALONE } from './daynight.js?v=gt100';
 
 // misure: quante tele di riduzione (1/4, 1/8, …), da quale si fanno i raggi (1: un ottavo, 2: un sedicesimo), fin dove arrivano i coni; pesi: dal bagliore stretto a quello largo
 const LIVELLI = {

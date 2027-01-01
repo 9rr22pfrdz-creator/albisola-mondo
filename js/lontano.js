@@ -7,13 +7,13 @@
 // Passaggio: segna(i, j, true) fa sparire il riquadro lontano a retino in mezzo secondo sopra quello vero già pronto (this.data, un byte per
 // riquadro: 0 si vede, 255 non c'è più). Le mesh gemelle che sfumano si disegnano solo in quel mezzo secondo: il resto del tempo niente discard.
 import * as THREE from 'three';
-import { ARIA, ARIA_VELO } from './aria.js?v=gt99';
-import { DN } from './daynight.js?v=gt99';
-import { soloScheda } from './leggera.js?v=gt99';
-import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt99';
-import { chiomaDi, SPECIE } from './alberi.js?v=gt99';
-import { seme } from './facciate.js?v=gt99';
-import { scomprimi } from './comprimi.js?v=gt99';
+import { ARIA, ARIA_VELO } from './aria.js?v=gt100';
+import { DN } from './daynight.js?v=gt100';
+import { soloScheda } from './leggera.js?v=gt100';
+import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt100';
+import { chiomaDi, SPECIE } from './alberi.js?v=gt100';
+import { seme } from './facciate.js?v=gt100';
+import { scomprimi } from './comprimi.js?v=gt100';
 
 const SFUMA = 450, PX = 10, PZ = 9, AP = 5;   // ms di passaggio; riquadri per pezzo (terreno e palazzi, alberi)
 const crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();

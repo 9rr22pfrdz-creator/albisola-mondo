@@ -6,8 +6,8 @@
 // Il peso avanti e indietro resta: si siede indietro per impennare, si butta avanti e si puntella per gli stoppie.
 //   come HeroMoto di js/sella.js: ride(dt, car, gas, posa, forma, z), off(). È solo da vedere: la strada della moto non cambia
 import { Quaternion, Vector3, Euler, Matrix4 } from 'three';
-import { HeroMoto } from './sella.js?v=gt99';
-import { manopole } from './bikes.js?v=gt99';
+import { HeroMoto } from './sella.js?v=gt100';
+import { manopole } from './bikes.js?v=gt100';
 export const PILOTA = {   // valori scelti dall'utente il 31-12-2026
   dritto: 0.85,     // andando piano, quanta della piega della moto il busto non segue (1: resta del tutto verticale)
   piano: 75,        // km/h oltre cui non resta più dritto (lo è del tutto sotto metà)

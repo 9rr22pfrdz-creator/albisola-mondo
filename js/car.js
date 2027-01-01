@@ -1,8 +1,8 @@
-import { stepVolo, placeVolo } from './volo.js?v=gt99';   // velivoli (gt59)
-import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt99';   // guida nuova (gt63)
-import { molle } from './molle.js?v=gt99';   // quanto è rigida la scocca (gt72)
-import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt99';   // scarpate che fanno da muro (gt63)
-import { passo, togli, urtato, guarda, inciampo, alzata, atterra, ciglio, RIB } from './ribalta.js?v=gt99';   // ribaltamento (gt72)
+import { stepVolo, placeVolo } from './volo.js?v=gt100';   // velivoli (gt59)
+import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt100';   // guida nuova (gt63)
+import { molle } from './molle.js?v=gt100';   // quanto è rigida la scocca (gt72)
+import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt100';   // scarpate che fanno da muro (gt63)
+import { passo, togli, urtato, guarda, inciampo, alzata, atterra, ciglio, RIB } from './ribalta.js?v=gt100';   // ribaltamento (gt72)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
@@ -104,6 +104,7 @@ export class Car {
     if (ng < -1 || ng > this.S.gears.length) return;
     if (ng === -1 && this.u > 1.5) return;
     if (this.gear === -1 && ng === 0 && this.u < -1.5) return;
+    this.pedR = false;
     this.gear = ng === 0 ? (d > 0 ? 1 : -1) : ng;
     if (this.gear === -1 && this.u > 1.5) { this.gear = 1; return; }
     this.shiftT = this.S.shiftTime; this.events.push({ t: 'shift', up: d > 0 });
@@ -217,12 +218,14 @@ export class Car {
     const nu = !!this.drive.nuova, D = S.two ? DRIVE.gt50 : this.drive;   // nu: guida nuova (gt63), anche in sella. D: la coppia del motore, sui due ruote sempre quella
     if (S.two && inp.wh && thr > 0.2 && !(nu && sgommaMoto(this, brk))) brk = 0;   // gas e freno insieme su un due ruote: non frena, ci si tira indietro per impennare
     // --- logica arcade di retromarcia: freno da fermo = retro, gas da fermo = prima
-    if (this.auto) {
-      if (this.gear > 0 && brk > 0.5 && thr < 0.1 && this.u < 0.6) { this.reverseHold += dt; if (this.reverseHold > 0.25) { this.gear = -1; this.reverseHold = 0; this.events.push({ t: 'shift', up: false }); } }
-      else if (this.gear === -1 && thr > 0.3 && this.u > -0.6) { this.gear = 1; this.events.push({ t: 'shift', up: true }); }
+    // (gt100) anche col cambio manuale. pedR: in retro ci si è entrati col freno, e allora i pedali sono scambiati; scelta a mano (Q) la retro va col gas come sempre
+    const pedR = this.auto || this.pedR;
+    {
+      if ((this.gear > 0 || !pedR) && brk > 0.5 && thr < 0.1 && (this.gear > 0 ? this.u : Math.abs(this.u)) < 0.6) { this.reverseHold += dt; if (this.reverseHold > 0.25) { const g = this.gear; this.gear = -1; this.pedR = true; this.reverseHold = 0; if (g > 0) this.events.push({ t: 'shift', up: false }); } }
+      else if (this.gear === -1 && pedR && thr > 0.3 && this.u > -0.6) { this.gear = 1; this.events.push({ t: 'shift', up: true }); }
       else this.reverseHold = 0;
     }
-    if (this.gear === -1 && this.auto) { const t = thr; thr = brk; brk = t; }   // in retro: freno = gas
+    if (this.gear === -1 && (this.auto || this.pedR)) { const t = thr; thr = brk; brk = t; }   // in retro: freno = gas
     if (nu) { sgommata(this, dt, inp, thr, brk); sterza(this, dt, inp); }
     // --- sterzo sensibile alla velocità
     const sp = Math.abs(this.u);

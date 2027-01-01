@@ -3,7 +3,7 @@
 // (accostare, aggirare, sorpassare: c.latP, che si sposta con dolcezza verso c.latT); guarda dov'è e come è girato, sterza (angolo e
 // rapidità hanno un massimo) e l'asse dietro segue senza mai scivolare. Il posto lungo la strada (c.s, c.u) e lo scarto di lato (c.lat) non
 // si impongono più: si leggono da dove l'auto è arrivata davvero. Da fermi, quindi, non ci si sposta.
-import { VEHICLES } from './vehicles.js?v=gt99';
+import { VEHICLES } from './vehicles.js?v=gt100';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), o = {}, w = {};
 export const VOLANTE = { giro: 0.76, grande: 0.78, due: 0.76, svelto: 1.6 };   // angolo massimo delle ruote davanti (rad), auto, mezzi lunghi, due ruote; rapidità massima (rad/s)
 

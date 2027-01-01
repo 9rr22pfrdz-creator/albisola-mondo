@@ -3,10 +3,10 @@
 // le auto che la camera può vedere, e solo quelle si disegnano; le altre seguono, per chi guarda da un altro posto (specchi, finestre di casa).
 // Chi è in vista si ricalcola quando la camera si è spostata o girata un po': le auto entrano con un margine largo quanto quel poco
 import * as THREE from 'three';
-import { VEHICLES, vehLo, loKey } from './vehicles.js?v=gt99';
-import { tintaIstanza } from './tinte.js?v=gt99';
-import { gemella, viaGemella, ombraDi } from './uniti.js?v=gt99';
-import { mediaDi } from './medie.js?v=gt99';
+import { VEHICLES, vehLo, loKey } from './vehicles.js?v=gt100';
+import { tintaIstanza } from './tinte.js?v=gt100';
+import { gemella, viaGemella, ombraDi } from './uniti.js?v=gt100';
+import { mediaDi } from './medie.js?v=gt100';
 
 const PASSO = 3, GIRO = 0.07;   // metri e radianti prima di rifare il conto
 const _p = new THREE.Vector3(), _d = new THREE.Quaternion(), _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _c = new THREE.Color(), _o = new THREE.Object3D();
