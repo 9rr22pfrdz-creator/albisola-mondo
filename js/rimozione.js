@@ -206,6 +206,7 @@ export class Rimozione {
     if (lz > 2) {   // il veicolo è davanti al muso: ci si gira attorno, dalla parte più stretta che è libera
       const o = m.o, co = Math.abs(Math.cos(o.yaw - D.yaw)), si = Math.abs(Math.sin(o.yaw - D.yaw)), lar = (o.W * co + o.L * si) / 2, lun = (o.L * co + o.W * si) / 2, ox = o.x - D.x, oz = o.z - D.z, os = ox * fx + oz * fz, ol = ox * fz - oz * fx; let best = null;
       for (const s of [1, -1]) { const l = ol + s * (lar + this.V.W / 2 + (m.sp ? 0.15 : 0.45)); let ok = true; for (let q = -lun - 3; q <= lun + 4 && ok; q += 1.5) { const x = D.x + fx * (os + q) + fz * l, z = D.z + fz * (os + q) - fx * l; if (this.traffic.solid(x, z, c.y, this.V.W / 2 + 0.1, this.world.nearColliders(x, z, 2, []).filter((w) => !w.veh)) || Math.abs(this.world.surfaceAt(x, z, c.y + 0.6) - c.y) > 0.9) ok = false; } if (ok && (!best || Math.abs(l) < Math.abs(best))) best = l; }
+      if (best !== null && !m.sp && !m.dr) { const x = D.x + fx * os + fz * best, z = D.z + fz * os - fx * best, N = this.traffic.net.nearestLane(x, z, c.y, 20); if (N && Math.abs(N.lat) + this.V.W / 2 > N.A.hw + 0.5) { m.dr = 1; if (this.dritto(m)) return; } }   // ci passerebbe solo sul marciapiede: meglio raddrizzarlo
       if (best === null) { if (m.sp || !this.dritto(m)) this.fine(m, 'stretto'); return; }
       for (const q of [-lun - 3, 0, lun + 1.5]) L.push([D.x + fx * (os + q) + fz * best, D.z + fz * (os + q) - fx * best]);
     }

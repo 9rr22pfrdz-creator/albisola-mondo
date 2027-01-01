@@ -38,7 +38,7 @@ export class Corpo {
     for (const m of L) {   // quali vertici servono: quelli uguali si contano una volta, come nella geometria intera da cui il pezzo viene
       const g = m.geometry, A = g.attributes, I = g.index ? g.index.array : null, n = quanti(g), V = I || g.userData.v || null, da = [], id = ID.subarray(i0, i0 += n), T = [A.position, A.normal, A.color, A.pm, A.colpo].filter(Boolean).map((a) => [a.array, a.itemSize]);
       const e = { m, g, v: versioni(g), mat: [].concat(m.material), ombra: m.castShadow, nodi: [], n0: nv, da, r: [], dentro: false, via: false }; if (A.colpo) colpo = true;
-      for (let o = m; o !== G; o = o.parent) { const q = this.nodo(o); q.p = o.parent; e.nodi.push(q); }
+      for (let o = m; o !== G; o = o.parent) { if (!o) { this.quieto = 1; return; } const q = this.nodo(o); q.p = o.parent; e.nodi.push(q); }   // (gt101) staccato fra una tappa e l'altra: si ricomincia quando l'auto è di nuovo ferma
       if (V) { const N = 1 + massimo(V); if (PRIMO.length < N) PRIMO = new Int32Array(N); PRIMO.fill(-1, 0, N); }
       const diverso = (a, b) => { for (const [X, z] of T) for (let k = 0; k < z; k++) if (X[a * z + k] !== X[b * z + k]) return true; return false; };
       for (let k = 0; k < n; k++) { if (k % TAPPA === TAPPA - 1) yield; const s = I ? I[k] : k, q = V ? PRIMO[V[k]] : -1; if (q >= 0 && (I || !diverso(da[q], s))) { id[k] = q; continue; } if (V) PRIMO[V[k]] = da.length; id[k] = da.length; da.push(s); }
