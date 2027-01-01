@@ -4,7 +4,7 @@ export const MEZZI = { ponente: ['Berlina', 0x2f6fae], pulce: ['Citycar', 0xe8b6
 export const AUTO_R = [
   'Gomme e aiuti',
   ['presa', 'Presa delle gomme', 0.5, 1.8, 0.05, '', 2, 'A 1 tengono come quelle vere. Più alta: curve più veloci e frenate più corte, come nei giochi.'],
-  ['aiuti', 'Aiuti elettronici', 0, 1, 0.05, '', 2, 'ABS, antipattinamento e stabilità insieme. A 0 fai tutto tu: le ruote si bloccano e pattinano.'],
+  ['aiuti', 'Forza dei controlli accesi', 0.3, 1, 0.05, '', 2, 'Quanto presto e quanto forte intervengono quelli accesi qui sopra. Su quelli spenti non conta.'],
   ['controsterzo', 'Controsterzo da solo', 0, 1.2, 0.05, '', 2, 'Se il dietro scappa, quanto le ruote davanti si girano da sole per raddrizzare. A 0 devi farlo tu.'],
   'Lo sterzo',
   ['dolce', 'Dolcezza al centro', 1, 3, 0.05, '', 2, 'A 1 la levetta è diretta. Più alta: i piccoli tocchi sterzano poco, a fondo corsa non cambia niente.'],
@@ -15,11 +15,27 @@ export const AUTO_R = [
   'Ribaltarsi',
   ['raddrizza', 'Aiuto a non ribaltarsi', 0, 1, 0.05, '', 2, 'A 0 niente: è la fisica vera. Più alto: se l’auto si alza su un fianco qualcosa la spinge giù.'],
   ['inciampo', 'Cordoli presi di traverso', 0, 1, 0.05, '', 2, 'A 1 le ruote che ci sbattono di fianco inciampano come quelle vere. A 0 non ci si ribalta mai su un cordolo.']];
+// I controlli elettronici, uno per uno: chiave (la stessa di REG_AUTO e REG_DUE), sigla per il cruscotto (vuota: sta solo nel pannello), nome, che cosa succede a spegnerlo, e la riga breve
+// che esce mentre si guida. D: i dati del mezzo, V: i valori di adesso. L'ordine è quello dei tasti 1, 2, 3, 4
+const dietro = (D) => D.traz === 'post';
+// TIENE: fino a che presa, con TC ed ESP spenti, la coda resta fuori col gas (misurato, tools/prova_telaio.mjs lo ricontrolla in ogni carattere). Oltre, l'auto allarga o fa testacoda
+export const TIENE = { falesia: 1.22, lampo: 1.02 };
+const diTraverso = (D, V) => (V.presa > (TIENE[D.k] || 1) ? 'ma con questa presa di traverso non si tiene' : V.controsterzo < 0.3 ? 'il dietro scappa col gas, e lo riprendi tutto tu' : 'col gas va di traverso, appena parte controsterza');
+export const AIUTI = {
+  auto: [
+    ['abs', 'ABS', 'ABS', () => 'Da spento, se freni a fondo le ruote si bloccano. Ti fermi molto più lungo, e intanto l’auto non sterza.', () => 'le ruote si bloccano'],
+    ['tc', 'TC', 'Antipattinamento', (D) => (dietro(D) ? 'Da spento, col gas slittano le ruote dietro. Per tenerla di traverso spegni anche l’ESP, se no la raddrizza lui. ' + (D.k === 'lampo' ? 'Questa si tiene solo con la Realistica: con più presa allarga, o fa testacoda.' : 'Si tiene con la Realistica e con la Vivace. Con la Generosa le gomme tengono troppo.') : D.traz === 'ant' ? 'Da spento, col gas slittano le ruote davanti e l’auto tira dritto. Questa di traverso ci va solo col freno a mano.' : 'Da spento, il gas arriva tutto alle quattro ruote. In curva a tutto gas si allarga. Di traverso ci va solo col freno a mano, e così ci resta di più.'), (D, V) => (dietro(D) ? (V.esp ? 'per andare di traverso spegni anche l’ESP' : diTraverso(D, V)) : D.traz === 'ant' ? 'slittano le ruote davanti' : 'a tutto gas si allarga')],
+    ['esp', 'ESP', 'Stabilità', (D) => 'Da spento, se il dietro scappa nessuno frena una ruota per raddrizzarla, devi riprenderla tu.' + (dietro(D) ? ' Con il TC spento basta il gas per farlo scappare: appena parte gira dalla parte opposta, se no fai un testacoda.' : ''), (D, V) => (dietro(D) ? (V.tc ? 'per andare di traverso spegni anche il TC' : diTraverso(D, V)) : 'se scappa la riprendi tu')],
+    ['rib', '', 'Antiribaltamento', () => 'Se un fianco sta per alzarsi frena le ruote di fuori. A spegnerlo cambia poco: serve alle auto alte, e sui cordoli.', () => 'occhio ai cordoli']],
+  moto: [
+    ['abs', 'ABS', 'ABS', () => 'Da spento, se freni a fondo la ruota davanti si blocca. Dritti si riesce a riprenderla, in piega si cade.', () => 'freno a fondo in piega, e si cade'],
+    ['tc', 'TC', 'Antipattinamento', (D) => (D.cvt ? 'Da spento, con così pochi cavalli non cambia quasi niente.' : 'Da spento, il gas dato di colpo in piega fa scappare il dietro, e si può cadere. Ancora di più su erba e terra' + (D.k === 'stambecco' ? ', e anche dritti se parti a tutto gas in una salita molto ripida.' : '.')), (D) => (D.cvt ? 'qui cambia poco' : 'gas piano in piega')],
+    ['imp', 'IMP', 'Antimpennata', (D) => (D.k === 'saetta' ? 'Da spento, a tutto gas si alza da sola, anche senza spostare il peso. Se non chiudi entro un secondo ti ribalti.' : 'Da spento, il gas non viene più tolto quando il davanti si alleggerisce. Questa col solo gas non si alza lo stesso: serve il peso indietro.'), (D) => (D.k === 'saetta' ? 'a tutto gas si alza da sola' : 'qui cambia poco')]] };
 // I caratteri dell'auto stanno in js/telaio_auto.js (TIPI_AUTO), quelli delle moto in js/telaio_due_guida.js (TIPI_DUE)
 export const VERI = { raddrizza: 0, inciampo: 1 };   // gli urti come sono davvero
 export const interi = (base, v) => { const { urti, ...w } = v; return { ...base, ...w, ...urti }; };   // tutti i valori in fila, per cursori e confronti
 // la scelta in alto: la riga che la spiega
-export const CARATTERE = { auto: 'La simulazione: gomme, peso e freni come le auto vere.', moto: 'La simulazione: peso e gomme come le moto vere.', Generosa: 'La stessa fisica, ma tiene di più e perdona gli errori.', gioco: 'Com’è adesso nel gioco, per confrontare.', tuoi: 'Valori tuoi, regolati a mano.' };
+export const CARATTERE = { auto: 'La simulazione: gomme e peso come le auto vere.', moto: 'La simulazione: peso e gomme come le moto vere.', Generosa: 'La stessa fisica, ma tiene di più e perdona gli errori.', Vivace: 'La stessa fisica, con un quinto di presa in più.', Reale: 'Pochi aiuti: va accompagnata, e piega con calma.', 'Senza aiuti': 'Controlli elettronici spenti: se scappa la riprendi tu.', gioco: 'Com’è adesso nel gioco, per confrontare.', tuoi: 'Valori tuoi, regolati a mano.' };
 // comandi e camera: valgono per la pagina, non per la fisica
 export const COM0 = { zona: 0.1, dist: 1, rollio: 0.28, rollioCasco: 0.4, cede: 6, trema: 1, testa: 0.75, sguardo: 1, sobbalzi: 1 };
 export const COM_A = [

@@ -12,12 +12,14 @@ const G = 9.81, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, 
 // subito: quanta parte della curva risponde già al primo tocco · dolce: quanto è progressivo il resto · pronta, torna: quanto in fretta va giù e si rialza · corpo: quanto il corpo aiuta a buttarla giù
 // anticipo: quanto conta la sveltezza del pollice, oltre a dov'è la levetta · mani: forza delle braccia (1 = 100 Nm)
 // sciolta: quanto la lascia muovere sotto di sé (0 la tiene ferma, 1 la segue) · equilibrio: aiuto da piano · dritto: busto in piedi da piano
-export const REG_DUE = { presa: 1, aiuti: 0.75, subito: 0.6, dolce: 1.7, pronta: 1, torna: 1, mani: 1, sciolta: 0.5, equilibrio: 0.7, corpo: 0.25, anticipo: 0.5, piega: 1, peso: 1, dritto: 0.85, impenna: 1, stoppa: 1, regge: 0.9, motore: 1, freni: 1, tiene: 1 };
+// aiuti: quanto intervengono i controlli accesi (a 0 è come spegnerli tutti). Gli interruttori, 1 acceso e 0 spento. abs: le ruote non si bloccano e il dietro non si alza, e in piega si frena
+// con la presa che resta · tc: il gas non fa partire il dietro · imp: antimpennata, il gas da solo non alza la ruota davanti (col peso indietro si impenna lo stesso)
+export const REG_DUE = { presa: 1, aiuti: 0.75, abs: 1, tc: 1, imp: 1, subito: 0.6, dolce: 1.7, pronta: 1, torna: 1, mani: 1, sciolta: 0.5, equilibrio: 0.7, corpo: 0.25, anticipo: 0.5, piega: 1, peso: 1, dritto: 0.85, impenna: 1, stoppa: 1, regge: 0.9, motore: 1, freni: 1, tiene: 1 };
 export const TIPI_DUE = [
   ['Equilibrata', {}, 'Una moto vera con chi la sa guidare: risponde subito e perdona il giusto.'],
   ['Reale', { aiuti: 0.45, subito: 0.5, dolce: 1.7, pronta: 0.82, torna: 0.85, mani: 0.75, sciolta: 0.8, equilibrio: 0.4, corpo: 0, anticipo: 0.2 }, 'Braccia normali e pochi aiuti: va accompagnata, e forte ci mette di più a piegarsi.'],
   ['Generosa', { presa: 1.2, aiuti: 1, subito: 0.5, dolce: 1.7, pronta: 1.15, torna: 1.3, mani: 1.25, sciolta: 0.3, equilibrio: 1, corpo: 0.7, anticipo: 1, piega: 1.1, peso: 1.15, regge: 1.3, freni: 1, tiene: 1.5 }, 'Più svelta e più ferma sotto di te: il corpo la butta giù, e perdona gas e freno in curva.'],
-  ['Senza aiuti', { aiuti: 0, equilibrio: 0.3, sciolta: 0.8 }, 'Né ABS né antipattinamento: gas e freno in piega vanno dosati.']];
+  ['Senza aiuti', { abs: 0, tc: 0, imp: 0, equilibrio: 0.3, sciolta: 0.8 }, 'Controlli elettronici spenti: gas e freno in piega vanno dosati, e la sportiva a tutto gas si alza da sola.']];
 // chiave, titolo, da, a, passo, unità, decimali, spiegazione (come MOTO_R in js/strada_voci.js)
 export const DUE_R = [
   'La levetta',
@@ -36,7 +38,7 @@ export const DUE_R = [
   'Piega e presa',
   ['piega', 'Piega massima', 0.5, 1.2, 0.05, '', 2, 'A 1 è quella di quel tipo di moto: 47 gradi la naked, di più la sportiva, meno gli scooter.'],
   ['presa', 'Presa delle gomme', 0.6, 1.5, 0.05, '', 2, 'A 1 è una gomma stradale vera. Più alta: perdona di più gas e freno in piega.'],
-  ['aiuti', 'Aiuti elettronici', 0, 1, 0.05, '', 2, 'ABS e antipattinamento anche in curva. A 0 un colpo di freno, o di gas se ha tanti cavalli, in piega ti butta giù.'],
+  ['aiuti', 'Forza dei controlli accesi', 0.3, 1, 0.05, '', 2, 'Quanto presto e quanto forte intervengono quelli accesi qui sopra. Su quelli spenti non conta.'],
   'Impennata e stoppie',
   ['impenna', 'Impennata: quanto si alza', 0, 2, 0.05, '', 2, 'Col peso indietro e il gas. A 0 resta solo quello che fa il motore.'],
   ['stoppa', 'Stoppie: quanto si alza', 0, 2, 0.05, '', 2, 'Col peso avanti e il freno.'],
@@ -53,7 +55,7 @@ export class GuidaDue {
     // un campo alla volta, e non tutti insieme con Object.assign: così il motore di JavaScript li tiene come numeri veri e a ogni passetto non crea memoria
     this.s = this.ay = this.fr_ = this.pr = this.ar = this.int = this.T = this.fr = this.fd = this.fL = this.pL = this.sale = this.imp = this.impT = this.iT = this.tA = this.tB = this.sto = this.stoT = this.fw = this.pw = this.lat = this.lon = this.bR = this.sl = this.arB = this.be = this.mossa = 0;
     this.botta = this.sch = this.rum = this.ru1 = this.ru2 = this.suV = this.avV = this.av = this.suX = this.muro = this.uso = this.usL = this.foga = this.salta = this.pen = this.spi = this.n = 0; this.tcg = this.aw = this.sb = this.piede = this.schS = this.re = 1;
-    this.nA = t ? t.ruote[0].W : 0; this.nB = t ? t.ruote[1].W : 0; this.retroM = false; this.caduto = null; this.rs = 1234567; this.att = { abs: false, tc: false }; this.aF = [0, 0];
+    this.nA = t ? t.ruote[0].W : 0; this.nB = t ? t.ruote[1].W : 0; this.retroM = false; this.caduto = null; this.rs = 1234567; this.att = { abs: false, tc: false, imp: false }; this.aF = [0, 0];
     if (t && t.due13) { this.fr_ = 0; t.Mas = t.Mal = t.Mim = 0; }
   }
   // la riga delle tabelle a questa velocità
@@ -112,22 +114,22 @@ export class GuidaDue {
   }
   // gas, freni, cambio, impennata e stoppie, retromarcia a piedi
   pedali(t, h, inp, o) {
-    const D = t.D, Q = this.reg, A = t.ruote[0], B = t.ruote[1], m = t.m, c = t.com, { gas, freno, u, v, phi, th, q, mu, alza, giuM, ruota, ced, inAria, mgh, f, p } = o, at = this.att, ai = Q.aiuti, aph = Math.abs(phi);
-    this.cambia(t, h, gas, v); c.gas = gas; this.fr += (freno - this.fr) * Math.min(1, h * 16); this.fd += ((inp ? clamp(inp.dietro || 0, 0, 1) : 0) - this.fd) * Math.min(1, h * 12); at.abs = at.tc = false;
+    const D = t.D, Q = this.reg, A = t.ruote[0], B = t.ruote[1], m = t.m, c = t.com, { gas, freno, u, v, phi, th, q, mu, alza, giuM, ruota, ced, inAria, mgh, f, p } = o, at = this.att, ai = Q.aiuti > 0.05 ? Q.aiuti : 0, kA = Q.abs ? ai : 0, kT = Q.tc ? ai : 0, kI = Q.imp ? ai : 0, aph = Math.abs(phi);
+    this.cambia(t, h, gas, v); c.gas = gas; this.fr += (freno - this.fr) * Math.min(1, h * 16); this.fd += ((inp ? clamp(inp.dietro || 0, 0, 1) : 0) - this.fd) * Math.min(1, h * 12); at.abs = at.tc = at.imp = false;
     const ell = (r) => Math.sqrt(Math.max(0.05, 1 - (r.Fy / Math.max(1, (r.mu || mu) * r.N * 0.97)) ** 2));   // quel che resta della presa per spingere o frenare
-    if (ai > 0.05) { const sk = (B.k - 0.02) / (0.09 + 0.12 * (1 - ai) + 0.25 / Math.max(1, v)) * (1 + 1.3 * aph); this.tcg = sk > 1 ? Math.max(0.05, this.tcg - h * 9 * (sk - 0.8)) : Math.min(1, this.tcg + h * 2.5); if (this.tcg < 0.96) at.tc = true; } else this.tcg = 1; const gp = ruota ? 1 : lerp(1, Math.min(1, 0.25 + ell(B)), ai);
-    this.aw = !alza && (this.nA < A.W * (0.12 + 0.35 * Math.min(0.6, aph) + 0.12 * Math.min(1.5, Math.abs(p))) || th > 0.06 || Math.abs(A.b) > 0.16) && q > -0.3 && !inAria ? Math.max(0.1, this.aw - h * 8 * ai) : Math.min(1, this.aw + h * 2.5); t.tc = this.tcg * this.aw * gp; if (th > 0.1 && ruota) t.tc *= alza && this.imp < 1.5 ? clamp(0.6 + (this.imp - th) * 5 - q * 1.1, 0, 1) : alza ? 1 : clamp(1 - (th - 0.08) * 8, 0, 1);   // in impennata la mano destra regge la ruota dove la si vuole
-    { const g = giuM ? th < -0.1 && this.sto < 1.5 ? clamp(0.75 + (this.sto + th) * 5 + q * 1.1, 0, 1) : 1 : clamp(Math.min(0.62 + 0.8 * (this.nB / B.W - 0.55 * Math.min(0.6, aph) - 0.1 * Math.min(1.5, Math.abs(p))) + 0.5 * q, 1 + (th + 0.13) * 8), th < -0.25 ? 0 : 0.35, 1); this.sb += (lerp(1, g, Math.min(1, ai * 1.5)) - this.sb) * Math.min(1, h * (g < this.sb ? 25 : 12)); }
+    if (kT) { const sk = (B.k - 0.02) / (0.09 + 0.12 * (1 - ai) + 0.25 / Math.max(1, v)) * (1 + 1.3 * aph); this.tcg = sk > 1 ? Math.max(0.05, this.tcg - h * 9 * (sk - 0.8)) : Math.min(1, this.tcg + h * 2.5); if (this.tcg < 0.96) at.tc = true; } else this.tcg = 1; const gp = ruota ? 1 : lerp(1, Math.min(1, 0.25 + ell(B)), kT);
+    this.aw = !alza && (this.nA < A.W * (0.12 + 0.35 * Math.min(0.6, aph) + 0.12 * Math.min(1.5, Math.abs(p))) || th > 0.06 || Math.abs(A.b) > 0.16) && q > -0.3 && !inAria ? Math.max(0.1, this.aw - h * 8 * kI) : Math.min(1, this.aw + h * 2.5); t.tc = this.tcg * this.aw * gp; if (this.aw < 0.96 && gas > 0.1) at.imp = true; if (th > 0.1 && ruota && (alza || kI)) t.tc *= alza && this.imp < 1.5 ? clamp(0.6 + (this.imp - th) * 5 - q * 1.1, 0, 1) : alza ? 1 : clamp(1 - (th - 0.08) * 8, 0, 1);   // in impennata la mano destra regge la ruota dove la si vuole
+    { const g = giuM ? th < -0.1 && this.sto < 1.5 ? clamp(0.75 + (this.sto + th) * 5 + q * 1.1, 0, 1) : 1 : clamp(Math.min(0.62 + 0.8 * (this.nB / B.W - 0.55 * Math.min(0.6, aph) - 0.1 * Math.min(1.5, Math.abs(p))) + 0.5 * q, 1 + (th + 0.13) * 8), th < -0.25 ? 0 : 0.35, 1); this.sb += (lerp(1, g, Math.min(1, kA * 1.5)) - this.sb) * Math.min(1, h * (g < this.sb ? 25 : 12)); }
     // in piega servono tutte e due le ruote appoggiate: chi guida non frena e non accelera tanto da alzarne una
-    const aM = Math.min(1, ai * 1.35), Ff = giuM ? 1e9 : m * G * t.a / D.h * (1 - aM * lerp(0.05, 0.55, sst(0.05, 0.35, o.pi))), Fg = alza || ruota ? 1e9 : m * G * t.b / D.h * (1 - aM * lerp(0, 0.45, sst(0.05, 0.4, o.pi))) * (1 - 0.4 * aM * sst(0.45, 0.85, o.pi));
+    const aA = Math.min(1, kA * 1.35), aT = Math.min(1, kT * 1.35), Ff = giuM ? 1e9 : m * G * t.a / D.h * (1 - aA * lerp(0.05, 0.55, sst(0.05, 0.35, o.pi))), q1 = 1 - aT * lerp(0, 0.45, sst(0.05, 0.4, o.pi)), q2 = 1 - 0.4 * aT * sst(0.45, 0.85, o.pi), Fg = alza || ruota || !kI && !kT ? 1e9 : m * G * t.b / D.h * q1 * q2 * (kI ? 1 : 1 + 200 * (1 - sst(0.05, 0.25, o.pi)));   // dritti è l'antimpennata, in piega l'antipattinamento
     // una ruota ferma contro un marciapiede non ha la spinta per salirci (sopra i 9 cm nessuna gomma ci riesce): a passo d'uomo chi guida mette i piedi e spinge, finché c'è gas
     { let g = 0; if (gas > 0.1 && Math.abs(u) < 1.6 && !inAria) for (const r of t.ruote) if (r.N > 1) g = Math.max(g, r.gx * o.fx + r.gz * o.fz); this.spi += ((g > 0.3 ? 1 : 0) - this.spi) * Math.min(1, h * (g > 0.3 ? 6 : 12)); if (this.spi > 0.02 && u < 1.6) { const F = this.aF, f = m * G * this.spi * sst(0.1, 0.45, gas) * clamp((1.3 - u) * 1.6, 0, 1); F[0] = o.fx * f; F[1] = o.fz * f; t.aFx = F; } }
-    { const F = t.coppia(t.rpm) * Q.motore * Math.abs(t.rapporto()) * D.resa / B.r, Fp = (B.mu || mu) * Math.max(B.N, 100) * 0.8 * ell(B); if (F > Fg) t.tc = Math.min(t.tc, Fg / F);
-      if (ai > 0.5 && B.presa < 0.9 && F > Fp && !inAria) t.tc = Math.min(t.tc, lerp(1, Fp / F, Math.min(1, (ai - 0.5) * 4) * (1 - sst(0.75, 0.9, B.presa)))); }   // su erba, terra e sabbia il gas a fondo non fa partire la ruota dietro
+    { const F = t.coppia(t.rpm) * Q.motore * Math.abs(t.rapporto()) * D.resa / B.r, Fp = (B.mu || mu) * Math.max(B.N, 100) * 0.8 * ell(B); if (F > Fg) { t.tc = Math.min(t.tc, Fg / F); if (F * gas > Fg) { if (q1 * q2 < 0.9) at.tc = true; else at.imp = true; } }
+      if (kT > 0.5 && B.presa < 0.9 && F > Fp && !inAria) t.tc = Math.min(t.tc, lerp(1, Fp / F, Math.min(1, (kT - 0.5) * 4) * (1 - sst(0.75, 0.9, B.presa)))); }   // su erba, terra e sabbia il gas a fondo non fa partire la ruota dietro
     const kf = Q.freni * Math.max(1, Q.presa) * this.sb; let Fr = Ff; for (const w of t.ruote) {
-      let T = D.fre[w.ant ? 0 : 1] * kf * Math.max(this.fr, w.ant ? 0 : this.fd); if (!w.ant && !this.fd) T *= clamp(w.N / w.W, 0.2, 1); if (T > 0 && aM > 0.05) { const c = Math.max(0, Fr * (w.ant ? 0.85 : 1)) * w.r; T = Math.min(T, c); Fr -= T / w.r; } if (T > 0 && ai > 0.05 && v > 1.5) {
+      let T = D.fre[w.ant ? 0 : 1] * kf * Math.max(this.fr, w.ant ? 0 : this.fd); if (!w.ant && !this.fd) T *= clamp(w.N / w.W, 0.2, 1); if (T > 0 && aA > 0.05) { const c = Math.max(0, Fr * (w.ant ? 0.85 : 1)) * w.r; if (T > c * 1.15) at.abs = true; T = Math.min(T, c); Fr -= T / w.r; } if (T > 0 && kA && v > 1.5) {
         const lim = 0.1 + 0.06 * (1 - ai) - 0.03 * Math.min(1, aph), sl = -w.k; w.abs = sl > lim ? Math.max(0.05, w.abs - h * 40 * clamp(sl / lim - 0.6, 0.3, 2.5)) : Math.min(1, w.abs + h * 10); if (w.abs < 0.97) at.abs = true;
-        const pr = (w.mu || mu) * w.N * ell(w) * (w.ant ? 0.9 - 0.25 * sst(0.25, 0.75, aph) : 0.85) * w.r; T = lerp(T, Math.min(T, pr), Math.min(1, ai * 1.3)); } else w.abs = 1; w.Tb = T * w.abs; }   // piegati si frena con quel che resta della presa (ABS in curva)
+        const pr = (w.mu || mu) * w.N * ell(w) * (w.ant ? 0.9 - 0.25 * sst(0.25, 0.75, aph) : 0.85) * w.r; if (T > pr * 1.15) at.abs = true; T = lerp(T, Math.min(T, pr), Math.min(1, kA * 1.3)); } else w.abs = 1; w.Tb = T * w.abs; }   // piegati si frena con quel che resta della presa (ABS in curva)
     if (!alza && th > 0.35 && ruota) B.Tb += m * 1.2;   // se si lascia, un filo di freno dietro la riporta giù
     // ---- impennata e stoppie. Chi guida tira o spinge col corpo: la ruota sale fino all'equilibrio, ci resta un po', e se si insiste va oltre
     // più a lungo si insiste più chi guida ci mette tutto il peso: prima o poi si alzano tutte, anche uno scooter piccolo lanciato
@@ -135,11 +137,12 @@ export class GuidaDue {
     this.imp = go ? Math.min(this.imp + h * (0.5 + 0.33 * Q.impenna), this.impT > Q.regge ? 2 : Math.max(eq, this.imp > eq ? this.imp : 0)) : Math.max(0, this.imp - h * 2.2); this.impT = go && (th > eq * 0.75 || this.iT > 2.6) ? this.impT + h : go ? this.impT : 0;
     this.sto = gs ? Math.min(this.sto + h * (0.75 + 0.5 * Q.stoppa) * lerp(1, 1.4, pi), this.stoT > lerp(0.7 * Q.regge, Math.min(0.6 * Q.regge, 0.55), pi) ? 2 : Math.max(e2, this.sto > e2 ? this.sto : 0)) : Math.max(0, this.sto - h * 2.2); this.stoT = gs && th < -e2 * 0.75 ? this.stoT + h : gs ? this.stoT : 0;
     const ie = t.I[0] + m * (t.b * t.b + D.h * D.h) * 0.8, lim = m * G * t.b * (go ? 0.6 * Math.max(0.5, Q.impenna) + 0.55 * sst(0.8, 2.6, this.iT) : 0.28), is = t.I[0] + m * (t.a * t.a + D.h * D.h) * 0.8, ls = m * G * t.a * (gs ? (0.75 + 0.35 * pi) * Math.max(0.5, Q.stoppa) : 0.28);
-    const tt = this.imp - this.sto; if (go || gs || ((ruota || ced) && Math.abs(th) > 0.05)) { const on = tt >= 0 && th > -0.05, kk = on ? ie : is, li = on ? lim : ls; t.Mal = -clamp(((tt - th) * 20 - q * 7) * kk, -li, li); } else if (inAria) t.Mal = -clamp((0.02 - o.peso * 0.25 - th) * (6 + 8 * ai) - q * (2.5 + 2 * ai), -3 - 4 * ai, 3 + 4 * ai) * t.I[0];
+    const av = kA || kT || kI;   // in volo è il corpo, non la centralina: si sbraccia di meno solo a controlli tutti spenti
+    const tt = this.imp - this.sto; if (go || gs || ((ruota || ced) && Math.abs(th) > 0.05)) { const on = tt >= 0 && th > -0.05, kk = on ? ie : is, li = on ? lim : ls; t.Mal = -clamp(((tt - th) * 20 - q * 7) * kk, -li, li); } else if (inAria) t.Mal = -clamp((0.02 - o.peso * 0.25 - th) * (6 + 8 * av) - q * (2.5 + 2 * av), -3 - 4 * av, 3 + 4 * av) * t.I[0];
     // su una ruota sola non c'è niente che sterzi: si tiene in equilibrio col corpo, e a chiederlo un po' curva. All'inizio fa resistenza, poi si lascia andare; così anche a raddrizzarla
     if ((ruota && th > 0.06) || (ced && th < -0.06)) {
       const du = lerp(3.4, 1.5, sst(6, 30, v)), X = f * lerp(0.24, 0.13, sst(6, 35, v)) * (ced ? 0.4 : 1); this.pw += ((X - this.fw) * du * du - 2 * du * 0.8 * this.pw) * h; this.fw += this.pw * h; t.Mas = -clamp(mgh * (1.9 * (phi - this.fw) + 0.55 * (p - this.pw)), -(ced ? 0.6 : 0.4) * mgh, (ced ? 0.6 : 0.4) * mgh); t.Mim = ced ? clamp((6 * Math.atan2(t.vl, Math.max(v, 2)) - t.om[1]) * t.I[1] * 14, -m * 4, m * 4) : clamp((G * Math.tan(clamp(phi, -0.5, 0.5)) / Math.max(v, 4) - t.om[1]) * t.I[1] * 8, -m * 2.2, m * 2.2); this.fr_ = phi; this.pr = p * 0.5;
-    } else { this.fw *= 1 - Math.min(1, h * 4); this.pw = 0; if (inAria) { const X = clamp(this.fr_, -0.4, 0.4) * 0.4, l = (0.1 + 0.22 * ai) * mgh; t.Mas = -clamp(t.I[2] * (26 * (phi - X) + 8 * p), -l, l); if (v > 3) t.Mim = clamp((3.5 * Math.atan2(t.vl, Math.max(u, 3)) - t.om[1]) * t.I[1] * 6, -l * 0.7, l * 0.7); } }   // in volo ci si rimette dritti e si punta il muso dove si va
+    } else { this.fw *= 1 - Math.min(1, h * 4); this.pw = 0; if (inAria) { const X = clamp(this.fr_, -0.4, 0.4) * 0.4, l = (0.1 + 0.22 * av) * mgh; t.Mas = -clamp(t.I[2] * (26 * (phi - X) + 8 * p), -l, l); if (v > 3) t.Mim = clamp((3.5 * Math.atan2(t.vl, Math.max(u, 3)) - t.om[1]) * t.I[1] * 6, -l * 0.7, l * 0.7); } }   // in volo ci si rimette dritti e si punta il muso dove si va
     // ---- da fermi: piedi per terra, e all'indietro si spinge a piedi
     if (v < 0.5 && gas < 0.03 && freno < 0.05) { A.Tb = Math.max(A.Tb, 60); B.Tb = Math.max(B.Tb, 80); } if (!inp) { A.Tb = B.Tb = 200; } this.retroM = false;
     if (u < 0.6 && freno > 0.3 && gas < 0.05 && !inAria && Math.abs(th) < 0.15) { A.Tb = B.Tb = 0; this.retroM = u < -0.15; const g = clamp((-1.1 - u) * m * 3, -m * 1.5, 0), F = this.aF; F[0] = o.fx * g; F[1] = o.fz * g; t.aFx = F; }

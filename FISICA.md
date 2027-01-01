@@ -41,12 +41,13 @@ In alto nella pagina ci sono tre scelte; nel pannello ci sono tutti, e i cursori
 | Del gioco | `js/car.js` com'è adesso | `js/duerote.js` com'è adesso |
 
 ## Gli aiuti
-- Auto: ABS, antipattinamento, stabilità (`aiuti`); raddrizzare da sé quando scappa il dietro (`controsterzo`).
+- I controlli elettronici si spengono uno per uno: vedi «Gli interruttori». `aiuti` è quanto intervengono quelli accesi.
+- Auto: raddrizzare da sé quando scappa il dietro (`controsterzo`).
 - La Generosa dell'auto fino a mezza levetta curva come la Realistica; la presa in più arriva in fondo, così coi tasti non è nervosa (`mani` 0,85; Vivace 1).
 - Con gli aiuti accesi la centralina toglie gas alle auto potenti quando, a ruote girate, il davanti si alleggerirebbe e tirerebbe dritto.
 - Urti: `REG_URTI.raddrizza` spinge giù l'auto che si alza su un fianco, `REG_URTI.inciampo` toglie forza ai cordoli presi di traverso. Di serie 0 e 1, cioè niente aiuto.
   Valgono per **tutti** i veicoli del mondo: chi cambia carattere deve riscriverli.
-- Moto: ABS e antipattinamento (`aiuti`), ginocchia e piedi da piano (`equilibrio`), il corpo che la butta giù (`corpo`), il corpo su una ruota sola e in volo. Le altre manopole sono in `DUE_R`,
+- Moto: ginocchia e piedi da piano (`equilibrio`), il corpo che la butta giù (`corpo`), il corpo su una ruota sola e in volo. Le altre manopole sono in `DUE_R`,
   ognuna con la sua spiegazione.
   - `anticipo` («Anticipo del pollice», da 0 a 1, di serie 0,5): se la levetta si muove di scatto chi guida capisce prima dove si vuole andare, e quando la si lascia raddrizza prima. A 0 conta
     solo dov'è la levetta.
@@ -55,6 +56,29 @@ In alto nella pagina ci sono tre scelte; nel pannello ci sono tutti, e i cursori
   - La Generosa, rispetto all'Equilibrata: presa 1,2 invece di 1; aiuti 1 invece di 0,75; corpo 0,7 invece di 0,25; anticipo 1 invece di 0,5; piega massima 1,1 invece di 1. È anche più svelta a
     piegare (1,15) e a rialzarsi (1,3), ha braccia più forti (1,25) e si muove meno sotto di sé (0,3 invece di 0,5). `subito` è un po' più basso: 0,5 invece di 0,6.
   - Se l'Equilibrata risulta lenta a buttarsi giù, la prima manopola da alzare è `corpo`. Poi va rilanciata `prova_vera`: alzandola qualche misura può uscire.
+
+### Gli interruttori
+Sono valori di `REG_AUTO` e `REG_DUE`, 1 acceso e 0 spento. Accesi tutti, la guida è quella di prima bit per bit.
+
+| | che cosa fa | a spegnerlo |
+|---|---|---|
+| auto `abs` | ruote che non si bloccano, freno dietro che cala se il dietro si alleggerisce | bloccate per il 95% della frenata; da 80 km/h ci vuole il 37–50% di strada in più, e non si sterza |
+| auto `tc` | toglie gas e frena la ruota che slitta; in curva toglie la spinta che porterebbe larghi | slittano le ruote che tirano: dietro, davanti, o tutte |
+| auto `esp` | frena una ruota sola e toglie gas quando l'auto gira troppo o troppo poco | il dietro che scappa lo riprende chi guida |
+| auto `rib` | frena di fuori se un fianco sta per alzarsi | poco: sul piano nessuna differenza misurata, sui cordoli piccola |
+| moto `abs` | ruote che non si bloccano, dietro che non si alza, in piega solo la presa che resta | davanti si blocca: in piega si cade |
+| moto `tc` | il gas non fa partire il dietro, e in piega è limitato | la sportiva cade col gas a fondo in piega; gli scooter non cambiano |
+| moto `imp` | dritti, il gas da solo non alza la ruota davanti | la sportiva si alza a tutto gas e dopo circa un secondo si ribalta; le altre no |
+
+- **Di traverso col gas**: ci vanno le auto a trazione posteriore, spegnendo TC **e** ESP. Col solo TC spento l'ESP le raddrizza (fino a 15°). Nella svolta a 30–45 km/h Coupé e Sportiva scappano da sole col gas a
+  fondo; dai 60 la Sportiva va larga, e la fa partire mezzo secondo di freno a mano. A sterzo tenuto finiscono in testacoda: appena partono bisogna controsterzare.
+- Quanta presa reggono sta in `TIENE` (`js/strada_voci.js`), e da lì vengono le scritte: la Coupé si tiene fino a 1,2 (Realistica e Vivace), la Sportiva solo con la Realistica (a 1,05 è già incerta, a 1,1 mai).
+  `prova_telaio` lo ricontrolla in ogni carattere: **se cambia la presa, va rifatto**. In «Senza aiuti», dove manca anche il controsterzo da solo, lo stesso pilota le tiene solo il 15–24% del tempo.
+- **Di traverso col freno a mano** ci vanno tutte, anche a controlli accesi: mentre è tirato l'ESP non interviene. Supercar e Fuoristrada a TC spento ci restano di più (Supercar da 50 km/h: 2,5 s invece di 1).
+- Ad ABS spento l'ESP continua a non bloccare la ruota che frena lui.
+- «Senza aiuti» è il carattere che li spegne tutti. Le scelte stanno in `strada.v2`, in `spenti`, e valgono per ogni carattere; `prima` tiene com'erano mentre si usa «Senza aiuti», e cambiando carattere tornano così. «Riaccendi tutti», nel pannello, si vede solo se ce n'è uno spento.
+- La riga in alto deve stare in due righe sul telefono, se no il cruscotto copre il cronometro: per questo, se qualcosa è spento, dice solo quello. Le frasi corte sono in `CARATTERE`.
+- Nella pagina: le spie del cruscotto si toccano (vale quando il dito si alza: il telefono non manda il clic se un altro dito tiene gas o levetta), tasti 1–4 (non con Ctrl, Alt o Cmd, che sono del browser), e gli interruttori nel pannello Regola. Testi in `AIUTI` (`js/strada_voci.js`). Con la fisica del gioco le spie non si vedono.
 
 ## Da dove vengono i numeri
 Le ricerche sono in `ricerca/fisica/`: gomme, assetto, massa, urti, chrono, moto_teoria, moto_giochi, e i due audit. I bersagli delle prove stanno in `tools/bersagli_veri.mjs`; ogni
@@ -71,7 +95,7 @@ numero ha fonte e tipo: misurato, letteratura, norma, calcolato, stima, utente. 
 
 `prova_due` ha anche una sezione per ogni difetto trovato guidando: `subito` (va dalla parte giusta appena si tocca la levetta), `tasti` (tastiera), `piega` (gas e freno in piega), `cursori`
 (ogni manopola ai due estremi), `ritardo` (un pilota che arriva tardi), `gas` (chiuso e riaperto), `stoppie` (in città), `scatti` (levetta da un capo all'altro, forte), `striscio` (cordoli
-presi di striscio in piega). Si possono lanciare una alla volta.
+presi di striscio in piega), `controlli` (gli interruttori). Si possono lanciare una alla volta. In `prova_telaio` gli interruttori delle auto sono in `controlli(k)`.
 
 Ultimo giro di prove, fatto sul computer:
 
@@ -81,7 +105,8 @@ Ultimo giro di prove, fatto sul computer:
 | urti contro le prove vere | 107 su 108: moto contro auto, l'1,89% di quantità di moto non torna (massimo 1) |
 | urti, prove proprie | 2237 su 2237 |
 | moto contro i mezzi veri | 222 su 222 |
-| moto, prove proprie | 370 su 370. Quella del costo esce se intanto il computer fa altro: da sola passa |
+| auto, prove proprie (`prova_telaio`) | tutte a posto, con gli interruttori |
+| moto, prove proprie | 466 su 466, lanciate a sezioni; 31 sono degli interruttori. Quella del costo esce se intanto il computer fa altro: da sola passa |
 | giro di piazza, 12 mezzi, lungo e corto | tutti finiti senza cadere, al massimo 1,7 m fuori linea; una toccata, la Berlina sul lungo |
 
 Costo in Node, nei giri: 0,1–0,5 millesimi di secondo a fotogramma, con altri programmi accesi.

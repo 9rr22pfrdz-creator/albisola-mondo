@@ -178,6 +178,16 @@ await sezione('cade', 'CADUTE: davanti, dietro, sbalzato; poi è un corpo rigido
   P(`a terra, su ${n}: ferma entro 8 s`, fermi, n, n, 'striscia fino a ' + lungo.toFixed(0) + ' m'); P('…coricata su un fianco', giu, n - 1, n); P('…numeri impazziti', rotti, 0, 0);
 });
 
+await sezione('controlli', 'GLI INTERRUTTORI: ABS, antipattinamento e antimpennata, spenti uno per uno', () => {
+  const V = (k) => (k === 'zanzara' ? [6, 9, 12] : [8, 12, 15, 20, 26]), giu = (k, reg, dopo) => { let c = 0; for (const v of V(k)) for (const st of [0.5, 1]) { const t = nuovo(k, v, reg), g = tieni(v); fai(t, 2.5, () => ({ gas: g(t), sterzo: -st })); fai(t, 3, () => ({ sterzo: -st, ...dopo })); if (t.guida.caduto) c++; } return c; }, su = (k, reg, v, chiude = 99) => { const t = nuovo(k, v, reg); let m = 0, g = 1; fai(t, 7, () => ({ gas: g }), () => { const a = Math.asin(clamp(t.R[7], -1, 1)) * GR; m = Math.max(m, a); if (a > chiude) g = 0; }); return [m, t.guida.caduto]; };
+  { let d = 0; for (const k of K) { const f = (reg) => { const t = nuovo(k, 9, reg); fai(t, 5, (s) => ({ gas: s % 2 < 1 ? 0.6 : 0, freno: s % 2 > 1.4 ? 0.4 : 0, sterzo: 0.5 * Math.sin(s * 2) })); return t.p; }, a = f({ aiuti: 0 }), b = f({ abs: 0, tc: 0, imp: 0 }); d = Math.max(d, Math.hypot(a[0] - b[0], a[2] - b[2])); } P('spenti uno per uno = forza a zero: differenza', d, 0, 0, 'm'); }
+  for (const k of K) {
+    const b = (reg) => { const t = nuovo(k, k === 'zanzara' ? 12 : 17, reg); let n = 0, f = 0; fai(t, 4, () => ({ freno: 1 }), () => { if (t.vel > 3) { n++; if (Math.abs(t.ruote[0].om) < 1) f++; } return t.vel > 1; }); return f / n; }; P(k + ': ABS spento, freno a fondo dritti: la ruota davanti è ferma, parte del tempo', b({ abs: 0 }), 0.7, 1); P(k + ': …solo ABS acceso: mai', b({ tc: 0, imp: 0 }), 0, 0); const n = V(k).length * 2; P(k + `: ABS spento, freno a fondo in piega: cadute su ${n}`, giu(k, { abs: 0 }, { freno: 1 }), n / 2, n); P(k + ': …solo ABS acceso', giu(k, { tc: 0, imp: 0 }, { freno: 1 }), 0, 0); P(k + ': gas a fondo in piega, solo antipattinamento acceso: cadute', giu(k, { abs: 0, imp: 0 }, { gas: 1 }), 0, 0);
+  }
+  P('saetta: antipattinamento spento, gas a fondo in piega: cadute su 10', giu('saetta', { tc: 0 }, { gas: 1 }), 1, 10); { const d = Math.max(...['falco', 'saetta', 'stambecco'].map((k) => giu(k, { tc: 0, presa: 0.7 }, { gas: 1 }))); P('…con poca presa (0,7), la peggiore delle tre moto', d, 4, 10); }
+  P('saetta: antimpennata spenta, gas a fondo da 30 all’ora: si alza', su('saetta', { imp: 0 }, 8)[0], 45, 180, 'gradi'); { const [m, c] = su('saetta', { imp: 0 }, 8, 30); P('…se si chiude a 30 gradi torna giù: cadute', c ? 1 : 0, 0, 0, 'arriva a ' + m.toFixed(0) + ' gradi'); } P('…accesa', Math.max(...K.map((k) => su(k, { abs: 0, tc: 0 }, 8)[0])), 0, 6, 'gradi, tutti e cinque i mezzi');
+});
+
 await sezione('caso', 'A CASO: comandi violenti per 25 s, e guida normale su strada rovinata', () => {
   const su = (am, ph) => (x, z) => am * Math.max(0, Math.sin(z * 0.9 + ph) * Math.sin(x * 0.7 + z * 0.13 + ph)) ** 2;
   for (const k of K) for (const ti of [0, 1, 2]) {
