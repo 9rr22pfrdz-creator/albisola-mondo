@@ -70,7 +70,8 @@ export class Telaio {
       const hx = p[0] + R[0] * r.x + R[3] * r.y0 + R[6] * (r.z - this.d[2]), hy = p[1] + R[1] * r.x + R[4] * r.y0 + R[7] * (r.z - this.d[2]), hz = p[2] + R[2] * r.x + R[5] * r.y0 + R[8] * (r.z - this.d[2]); let fx = R[6] * Math.cos(r.del) + R[0] * Math.sin(r.del), fz = R[8] * Math.cos(r.del) + R[2] * Math.sin(r.del); const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l;
       const lim = hy - r.r + 0.42, H = (a, b) => this.w.suolo(hx + fx * a + fz * b, hz + fz * a - fx * b, lim), q = r.r, h0 = H(0, 0), a1 = H(0.45 * q, 0), a2 = H(0.8 * q, 0), b1 = H(-0.45 * q, 0), b2 = H(-0.8 * q, 0), L = this.due ? 0.05 : 0.09, c1 = H(0, L), c2 = H(0, -L);
       const e1 = q * 0.107, e2 = q * 0.4, su = Math.max(h0, a1 - e1, a2 - e2, b1 - e1, b2 - e2, (c1 + c2) / 2), da = Math.max(a1, a2 - (e2 - e1)) - Math.max(b1, b2 - (e2 - e1)); let gx = clamp(da / (0.9 * q), -0.9, 0.9), gy = clamp((c1 - c2) / (2 * L), -0.6, 0.6); if (Math.abs(a1 + b1 - 2 * h0) > 0.05) gy *= 0.3;
-      r.g0 = su; r.gX = hx; r.gZ = hz; r.gx = gx * fx + gy * fz; r.gz = gx * fz - gy * fx; r.presa = this.w.presa ? this.w.presa(hx, hz, h0) : 1;
+      const sal = (this.due ? 2.4 : 5) * 4 / PASSI; r.g0 = this.n < 2 || Math.abs(su - r.g0) > 0.6 || su < r.g0 + sal ? su : r.g0 + sal; r.gX = hx;   // la gomma si deforma sullo spigolo: il gradino la alza svelto, ma non di colpo
+      r.gZ = hz; r.gx = gx * fx + gy * fz; r.gz = gx * fz - gy * fx; r.presa = this.w.presa ? this.w.presa(hx, hz, h0) : 1;
     }
   }
   // un fotogramma
@@ -186,7 +187,7 @@ export class Telaio {
   cede(i, x, nx, nz, X, Y, Z, h, pun = 1, altro = null) {
     const o = this.P[i], K = o.k * (altro ? 0.6 : 1), ke = Math.min(30 * K, this.m * 9000), a = X - this.p[0], b = Y - this.p[1], c = Z - this.p[2]; let vx = this.v[0] + this.om[1] * c - this.om[2] * b, vz = this.v[2] + this.om[0] * b - this.om[1] * a; if (altro) { const a = X - altro.p[0], b = Y - altro.p[1], c = Z - altro.p[2]; vx -= altro.v[0] + altro.om[1] * c - altro.om[2] * b; vz -= altro.v[2] + altro.om[0] * b - altro.om[1] * a; }
     const el = x - this.perm[i], vn = vx * nx + vz * nz; this.toc[i] = 1; if (el <= 0) return 0; const du = x > 0.75 ? 1 + (x - 0.75) * 12 : 1, max = (this.m * 7 + K * x * du) / pun; let F = ke * el; if (F > max) { F = max; this.perm[i] = Math.min(1.5, x - F / ke); } if (vn > 0) F *= 0.1; else F -= vn * this.m * 6 * Math.min(1, el * 60) * clamp(1 + vn / 3, 0, 1);
-    const tx = vx - vn * nx, tz = vz - vn * nz, vt = Math.hypot(tx, tz), f = Math.min((this.attr ?? 0.3) * F, vt * this.m * 14) / (vt || 1), yy = Math.min(Y, this.p[1] - this.h * 0.1); let Gx = nx * F - tx * f, Gz = nz * F - tz * f; this.forza(Gx, 0, Gz, X, yy, Z); if (altro) { altro.sveglia(); altro.forza2(-Gx, -Gz, X, yy, Z, h); }
+    F = Math.min(F, this.m * 800); const tx = vx - vn * nx, tz = vz - vn * nz, vt = Math.hypot(tx, tz), f = Math.min((this.attr ?? 0.3) * F, vt * this.m * 14) / (vt || 1), yy = Math.min(Y, this.p[1] - this.h * 0.1); let Gx = nx * F - tx * f, Gz = nz * F - tz * f; this.forza(Gx, 0, Gz, X, yy, Z); if (altro) { altro.sveglia(); altro.forza2(-Gx, -Gz, X, yy, Z, h); }
     this.bF = (this.bF || 0) + F * h; if (F > (this.bM || 0)) { this.bM = F; this.bP = [X, Y, Z, nx, nz, vt]; } return F;
   }
   // una spinta all'altro veicolo: subito, perché il suo passo lo fa per conto suo
