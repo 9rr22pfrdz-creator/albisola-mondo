@@ -1,7 +1,7 @@
 // Luoghi di Albisola fra la ferrovia e il centro di Superiore disegnati a mano dai video (gt86): il muro di pietra con gli archetti di via Papa Sisto Quarto, le tre rotonde di corso Mazzini alto,
 // la bocca del sottopasso pedonale, il passaggio voltato di via Spotorno, i tabelloni di via Saettone.
-import { asse } from './luoghi_centro.js?v=gt100';
-import { TR } from './trame.js?v=gt100';
+import { asse } from './luoghi_centro.js?v=gt101';
+import { TR } from './trame.js?v=gt101';
 
 const PI = Math.PI, caso = (a) => { const s = Math.sin(a * 127.1) * 43758.5453; return s - Math.floor(s); };
 function giro(S, x, z, r0, y0, r1, y1, c, n = 16) { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, b = (i + 1) / n * 2 * PI, P = (r, t, y) => [x + Math.cos(t) * r, y, z + Math.sin(t) * r]; if (r1 < .001) S.tri(P(r0, b, y0), P(r0, a, y0), P(0, 0, y1), c); else S.quad(P(r0, b, y0), P(r0, a, y0), P(r1, a, y1), P(r1, b, y1), c); } }

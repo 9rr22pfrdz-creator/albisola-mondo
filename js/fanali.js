@@ -5,7 +5,7 @@
 // Un quadrato per faro, girato verso chi guarda, tutti in un disegno solo; quelli girati dall'altra parte non costano nemmeno un punto. Da lontano restano larghi
 // qualche pixel: una fila d'auto di notte si legge dai fari. I muri li coprono
 import * as THREE from 'three';
-import { ARIA, ARIA_VELO } from './aria.js?v=gt100';
+import { ARIA, ARIA_VELO } from './aria.js?v=gt101';
 const TANTI = 160, _v = new THREE.Vector3(), FORME = new WeakMap();
 
 // dove sono i fari di un modello già in scena (una geometria o un gruppo): [x (0 = uno solo in mezzo), y, z]. Le lenti dei proiettori (2.1-2.4) contano più delle

@@ -5,15 +5,15 @@
 //   avviso(t)  una riga sopra la mappa: lo schermo di gioco, coi suoi avvisi, qui è nascosto
 //   rot        rotazione (gt75), in radianti: da lontano niente, più in là di metà ingrandimento un po', da vicino tutta (giro); allontanandosi si raddrizza da sola
 //   passo(dt)  a ogni fotogramma a mappa aperta: sposta, scivola, ingrandisce; ridisegna solo se qualcosa è cambiato
-import { euro } from './hud.js?v=gt100';
-import { icona } from './icone.js?v=gt100';
-import { tipo, ORDINE, bollo, stile } from './simboli.js?v=gt100';
-import { foodList } from './menus.js?v=gt100';
-import { stock as salone } from './dealer.js?v=gt100';
-import { stock as capi, price } from './clothes.js?v=gt100';
-import { salonOffer } from './salon.js?v=gt100';
-import { SIZEN } from './home.js?v=gt100';
-import { fmtDist } from './nav.js?v=gt100';
+import { euro } from './hud.js?v=gt101';
+import { icona } from './icone.js?v=gt101';
+import { tipo, ORDINE, bollo, stile } from './simboli.js?v=gt101';
+import { foodList } from './menus.js?v=gt101';
+import { stock as salone } from './dealer.js?v=gt101';
+import { stock as capi, price } from './clothes.js?v=gt101';
+import { salonOffer } from './salon.js?v=gt101';
+import { SIZEN } from './home.js?v=gt101';
+import { fmtDist } from './nav.js?v=gt101';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const testo = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

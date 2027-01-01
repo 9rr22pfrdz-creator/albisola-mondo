@@ -1,9 +1,9 @@
 // Deposito dei veicoli rimossi (gt101), alla Pace, sulla destra salendo, dove finisce la mappa: piazzale di cemento scavato nel pendio, recinto di
 // lamiera, due cancelli sempre aperti (si entra da sotto, si esce da sopra), otto posti in fila, il casotto e due lampioni.
 // Riferimento del posto: a = metri lungo la strada (in salita), c = metri verso destra dalla mezzeria. Chi ci porta i veicoli è js/rimozione.js.
-import { asse } from './luoghi_centro.js?v=gt100';
-import { scritta } from './luoghi_capo.js?v=gt100';
-import { TR } from './trame.js?v=gt100';
+import { asse } from './luoghi_centro.js?v=gt101';
+import { scritta } from './luoghi_capo.js?v=gt101';
+import { TR } from './trame.js?v=gt101';
 
 const OX = -591.9, OZ = -2435.7, AX = -0.5, AZ = -0.866, CX = 0.866, CZ = -0.5;
 export const qua = (a, c) => [OX + AX * a + CX * c, OZ + AZ * a + CZ * c];

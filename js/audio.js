@@ -1,6 +1,6 @@
 // Suono sintetizzato con Web Audio (nessun campione registrato): motore 4 cilindri che segue i giri,
 // aspirazione/scarico col gas, scoppiettii in rilascio, cambio marcia, stridio gomme, vento, urti, clacson.
-import { Strada } from './suoni.js?v=gt100';
+import { Strada } from './suoni.js?v=gt101';
 // voci delle elettriche: tre toni [forma, quante volte i giri, Hz da fermo, volume andando, volume in più tirando], avviso a passo d'uomo
 const VOCI_EV = [
   { vol: 1, avviso: 1, filtro: 3600, toni: [['triangle', 6, 60, 0.035, 0.07], ['sine', 14.5, 90, 0.014, 0.03], ['sine', 2, 42, 0.03, 0.05]] },

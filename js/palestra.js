@@ -1,15 +1,15 @@
 // Palestra: campo di prova del movimento (palestra.html). Usa i file veri del gioco (js/foot.js, js/persona.js) con js/moto.js al posto di
 // js/andatura.js. Il mondo qui è finto e piccolo: un piano coi metri segnati, una rampa, una scala, un terrazzo e qualche muretto.
-import { PILOTA } from './pilota.js?v=gt100';
-import { PIEDI, SALTI, URTI, MOTO_, AUTO_, CORPO_, voci, barre, segna } from './palestra_barre.js?v=gt100';
+import { PILOTA } from './pilota.js?v=gt101';
+import { PIEDI, SALTI, URTI, MOTO_, AUTO_, CORPO_, voci, barre, segna } from './palestra_barre.js?v=gt101';
 import * as THREE from 'three';
 import { Walker, makeHero, FOOT } from 'palestra:foot';
 import { loadPersona } from 'palestra:persona';
 import { telaOmbra } from 'palestra:daynight';
 import { MOTO, DI_PARTENZA, caricaMoto } from 'palestra:moto';
 import { SALTO, montaSalto } from 'palestra:salto';
-import { Urti, SCENE, SCHIANTO, IMPATTO, DUE, AUTO } from './palestra_urti.js?v=gt100';
-import { Campo, MEZZI, LUOGHI } from './palestra_guida.js?v=gt100';
+import { Urti, SCENE, SCHIANTO, IMPATTO, DUE, AUTO } from './palestra_urti.js?v=gt101';
+import { Campo, MEZZI, LUOGHI } from './palestra_guida.js?v=gt101';
 const $ = (i) => document.getElementById(i), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, d = 1) => v.toFixed(d).replace('.', ',');
 
 // ---------------------------------------------------------------- il campo
