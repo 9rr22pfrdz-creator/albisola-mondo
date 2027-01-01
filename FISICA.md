@@ -235,11 +235,32 @@ Nel pacchetto (`tools/strada.mjs`) tutto ciò che serve solo in autostrada sta i
 
 Prova: `node tools/prova_a10.mjs [strada|sorpassi|botte] [mezzo…]` (gradini sulle corsie, sorpassi col pilota automatico su tutte e due le carreggiate, tamponamenti).
 
+## Moto salda e fuoristrada
+L'utente: la moto è «quasi perfetta», ma molliccia e traballante all'uscita dalle curve, in velocità si viene sbalzati senza motivo, e deve reggere chi zigzaga e chi va fuoristrada.
+Cause trovate: la levetta che zigzagando va anche un po' avanti o indietro era presa per uno stoppie o un'impennata; dopo una strisciata sul guard-rail la moto si staccava da terra piegata e in quell'attimo si coricava; su dossi ripetuti la ruota dietro la capovolgeva.
+- Cursore «Quanto è salda» (`salda`, costanti `SALDA` in `js/telaio_due_guida.js`): 1 in Equilibrata e Generosa, 0 in Reale e Senza aiuti, dove i conti sono quelli di prima. Margine da 0 a 3.
+- È una rete: sotto `SALDA.soglia` (0,03 rad di scarto dalla piega voluta) non fa niente, così la prontezza resta quella. Lavora in `tieni()`.
+- Levetta tenuta indietro col gas, o avanti col freno: ci si ribalta sempre, negli stessi tempi, a qualunque valore.
+- Chi guida sta composto solo in quel che si vede (`SALDA.busto`, in `figura()`; molle di `js/due_pilota.js`). Irrigidire il busto nella fisica fa serpeggiare la moto: provato e tolto.
+
+| cadute, valori dell'utente | `salda` 0 | `salda` 1 |
+|---|---|---|
+| zigzag, gas e freno a caso con la levetta storta, 70–130 km/h | 28 su 360 | 0 su 480 |
+| dopo un contatto col guard-rail, guidando a caso | 231 su 360 | 7 su 120 |
+| guard-rail preso fra 4 e 18 gradi, 60–130 km/h | 34 su 288 | 0 su 288 |
+| otto terreni finti (sterrato, buche, sassi, dossi, salti, gradoni, pendio, colline) | 24 su 480 | 0 su 480 |
+
+Contro il guard-rail oltre i 25 gradi a 130 km/h si cade ancora: è un incidente.
+
+**Il campo sterrato** (`js/strada_sterrato.js`), quarto posto dove guidare: giro di 720 m con onde, due salti, dossi, buche, collina e curve in sponda, e altri dossi in mezzo. È finto e sta al largo, dove la mappa è vuota: `strada.js` aggiunge il suo terreno a `world.surfaceAt`, `world.groundAt` e `MO.presa` solo lì. Nel gioco non c'è.
+
+Prove: `node tools/prova_scemo.mjs`, `node tools/prova_guardrail.mjs`, `node tools/prova_sterrato.mjs [terreno|campo]` (le istruzioni sono in cima ai file).
+
 ## La pagina
 `strada.html`, `js/strada.js`, `js/strada_voci.js` (testi e cursori delle auto), `js/strada_barre.js` (come si disegna un cursore), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`.
 La fisica del gioco e la tabella di confronto sono state tolte: l'utente ha detto che la nuova le batte e che voleva ordine.
 
-**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 15 per le moto (`DUE_R`) e 10 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
+**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 16 per le moto (`DUE_R`) e 10 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
 larghi, la tacca del valore di partenza e il tasto per rimetterlo. Tutti gli altri valori di `REG_DUE` e `REG_AUTO` li decide il carattere.
 - `agile` («Agilità») vale per quattro valori insieme: moltiplica `pronta`, `torna`, `mani` e `corpo`.
 - Ai due estremi, uno alla volta, le moto non cadono e le auto non si ribaltano in piano. Fa eccezione la presa a 0,6: 1 caduta su 198, a tutto gas.
@@ -272,4 +293,4 @@ Da pubblicare: `ESBUILD=<cartella con esbuild> node tools/strada.mjs <cartella v
 - I suoni: si è visto che partono, nessuno li ha ascoltati.
 - Come si sente alla guida: nessuna prova automatica lo dice.
 - Le due finzioni: i valori di serie (0,5) li ha scelti il conto, non chi guida. Il rumore delle gomme delle auto urtate nessuno l'ha ascoltato.
-- Il traffico, la pioggia, lo sterrato lungo, le vie fuori dai riquadri attorno alla piazza.
+- Le auto sullo sterrato: provate poco. La pioggia, le vie fuori dai riquadri attorno alla piazza.
