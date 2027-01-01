@@ -1,0 +1,4 @@
+// Scrive js/strada_giri.js: i punti dei due giri (ogni 2 m) presi dalla rete stradale. Da rilanciare se cambia data/net.json:  node tools/strada_giri.mjs
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { GIRO, CORTO, via } from '../js/strada_via.js';
+const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), net = JSON.parse(fs.readFileSync(path.join(R, 'data/net.json'))), f = (n) => JSON.stringify(via(net, n).map((p) => p.map((v) => +v.toFixed(2))));
+fs.writeFileSync(path.join(R, 'js/strada_giri.js'), `// Scritto da tools/strada_giri.mjs: i punti dei giri attorno a piazza dei Mille, uno ogni 2 metri\nexport const LUNGO = ${f(GIRO)};\nexport const CORTO = ${f(CORTO)};\n`); console.log(via(net, GIRO).length * 2, 'm e', via(net, CORTO).length * 2, 'm');
