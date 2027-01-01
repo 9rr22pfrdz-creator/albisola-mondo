@@ -54,7 +54,7 @@ export class Due extends Telaio {
   }
   // tutti i pezzi al loro posto, fermi fra loro
   riposa() {
-    this.qj.fill(0); this.gu.fill(0); this.ac0.fill(0); this.acG.fill(0); this.po.fill(0); this.pronto = false; this.caduta = false; this.sfi = -999; this.Tm0 = 0; this.Tst = 0; this.bRef = 0; this.cedK = 1; this.Mas = this.Mal = this.Mim = 0;
+    this.qj.fill(0); this.gu.fill(0); this.ac0.fill(0); this.acG.fill(0); this.po.fill(0); this.pronto = false; this.caduta = false; this.sfi = -999; this.Tm0 = 0; this.Tst = 0; this.bRef = 0; this.cedK = 1; this.Mas = this.Mal = this.Mim = this.campo = 0;
     for (const r of this.ruote) { r.b = r.k = r.b0 = r.k0 = 0; r.del = 0; r.x = 0; r.Tb = 0; }
   }
   azzera() { super.azzera(); if (this.qj) { this.riposa(); this.eF.fill(0); } }
@@ -191,7 +191,9 @@ export class Due extends Telaio {
     this.guida.passo(this, h, this.inp); this.trasmetti(h); this.aria();
     const R = this.R, l = Math.hypot(R[6], R[8]) || 1, fx = R[6] / l, fz = R[8] / l, D = this.D; if (this.Mas) { this.Mx -= fx * this.Mas; this.Mz -= fz * this.Mas; } if (this.Mal) { this.Mx += R[0] * this.Mal; this.My += R[1] * this.Mal; this.Mz += R[2] * this.Mal; } if (this.Mim) this.My += this.Mim;   // gli aiuti dichiarati di chi guida: piega (sinistra +), muso in giù, imbardata
     if (this.aFx) { const y = this.p[1] - 0.2; this.forza(this.aFx[0], 0, this.aFx[1], this.p[0], y, this.p[2]); }
-    const a = this.calcola(h), u = this.gu, a0 = this.ac0, q = this.qj, p = this.p, v = this.v, om = this.om; if (!this.pronto) { a0.set(a); this.pronto = true; }
+    const a = this.calcola(h), u = this.gu, a0 = this.ac0, q = this.qj, p = this.p, v = this.v, om = this.om;
+    if (this.campo) { const w = this.campo / Math.max(1, Math.hypot(v[0], v[2])); a[0] += v[2] * w; a[2] -= v[0] * w; }   // la mano che stringe le svolte in città (SVOLTE.mano): tira di lato ogni pezzo in parti uguali, come un peso. Né frena né spinge (m/s², sinistra +)
+    if (!this.pronto) { a0.set(a); this.pronto = true; }
     for (let i = 0; i < 3; i++) { const b = a[i]; this.fs[i] = b; this.acc[i] += (b - this.acc[i]) * Math.min(1, h * 25); }
     for (let i = 0; i < N; i++) { const b = u[i] + (1.5 * a[i] - 0.5 * a0[i]) * h; a0[i] = a[i]; const m = (u[i] + b) / 2; u[i] = b; if (i < 3) p[i] += m * h; else if (i < 6) this.Lb[i - 3] = m * h; else if (i < 11) q[i - 5] += m * h; else { const r = this.ruote[i - 11]; r.gi = (r.gi + m * h) % 62.83185; } }
     for (let i = 0; i < 3; i++) { v[i] = u[i]; om[i] = u[3 + i] = clamp(u[3 + i], -16, 16); } const X = this.Lb, t = Math.sqrt(X[0] * X[0] + X[1] * X[1] + X[2] * X[2]), s = t > 1e-9 ? Math.sin(t / 2) / t : 0.5, c = Math.cos(t / 2), Q = this.q, x = X[0] * s, y = X[1] * s, z = X[2] * s, a1 = Q[0], b1 = Q[1], c1 = Q[2], d1 = Q[3];
@@ -201,7 +203,7 @@ export class Due extends Telaio {
   aria() { const D = this.D, v = this.v, R = this.R, p = this.p, y = D.hAria, A = 0.61 * D.cda * (this.cdaK || 1) * Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); this.forza(-v[0] * A, -v[1] * A, -v[2] * A, p[0] + R[3] * y, p[1] + R[4] * y, p[2] + R[5] * y); }
   // a terra: da qui in poi è un corpo solo, con la velocità e il giro che aveva
   // l'estrapolazione (Adams-Bashforth) ha sempre mezzo passo di accelerazione in più: chi prosegue con Eulero la deve rendere, o a ogni caduta nascerebbe un po' di quantità di moto
-  cade() { if (this.pronto) for (let i = 0; i < 3; i++) { this.v[i] -= this.ac0[i] / 960; this.om[i] -= this.ac0[3 + i] / 960; } this.caduta = true; this.Tst = 0; this.Mas = this.Mal = this.Mim = 0; this.aMx = this.aMy = this.aMz = 0; this.aFx = null; this.po.fill(0); for (const r of this.ruote) { r.ux = r.uy = 0; r.s = clamp(r.s, -r.D.giu, r.D.su); r.sv = 0; r.Te = r.Tb = 0; } }
+  cade() { if (this.pronto) for (let i = 0; i < 3; i++) { this.v[i] -= this.ac0[i] / 960; this.om[i] -= this.ac0[3 + i] / 960; } this.caduta = true; this.Tst = 0; this.Mas = this.Mal = this.Mim = this.campo = 0; this.aMx = this.aMy = this.aMz = 0; this.aFx = null; this.po.fill(0); for (const r of this.ruote) { r.ux = r.uy = 0; r.s = clamp(r.s, -r.D.giu, r.D.su); r.sv = 0; r.Te = r.Tb = 0; } }
   // una botta istantanea: ogni pezzo la prende secondo il suo peso e come è attaccato agli altri
   urto(X, Y, Z, jx, jy, jz) {
     if (this.caduta || !this.pronto) return super.urto(X, Y, Z, jx, jy, jz); this.prendi(); const b = this.Q, a = X - this.p[0], y = Y - this.p[1], c = Z - this.p[2], u = this.gu; b.fill(0); b[0] = jx; b[1] = jy; b[2] = jz; b[3] = y * jz - c * jy; b[4] = c * jx - a * jz; b[5] = a * jy - y * jx; this.sostituisci(b, this.acG); for (let i = 0; i < N; i++) u[i] += this.acG[i]; for (let i = 0; i < 3; i++) { this.v[i] = u[i]; this.om[i] = u[3 + i]; } this.ruote[0].om = u[GIRA]; this.ruote[1].om = u[GIRP]; this.fuB = (this.fuB || 0) + Math.hypot(jx, jy, jz) / this.m; this.sveglia();

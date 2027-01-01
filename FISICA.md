@@ -53,8 +53,8 @@ In alto nella pagina ci sono tre scelte; nel pannello ci sono tutti, e i cursori
     solo dov'è la levetta.
   - `tiene` («Tenuta nelle botte»): quanto forte deve essere la botta per buttare giù. 1 di serie, 1,5 nella Generosa.
   - Ferma contro un cordolo, chi guida spinge coi piedi e la moto sale. Impennata e stoppie si misurano dalla strada, non dall'orizzonte: in salita il gas non viene tolto.
-  - La Generosa, rispetto all'Equilibrata: presa 1,2 invece di 1; aiuti 1 invece di 0,75; corpo 0,7 invece di 0,25; anticipo 1 invece di 0,5; piega massima 1,1 invece di 1. È anche più svelta a
-    piegare (1,15) e a rialzarsi (1,3), ha braccia più forti (1,25) e si muove meno sotto di sé (0,3 invece di 0,5). `subito` è un po' più basso: 0,5 invece di 0,6.
+  - La Generosa, rispetto all'Equilibrata: presa 1,2 invece di 1; aiuti 1 invece di 0,75; corpo 0,7 invece di 0,45; anticipo 1 invece di 0,5; piega massima 1,1 invece di 1. È anche più svelta a
+    piegare (1,15) e a rialzarsi (1,3 contro 1,25), ha braccia più forti (1,25 contro 1,15) e si muove meno sotto di sé (0,3 invece di 0,5). `subito` è un po' più basso: 0,5 invece di 0,6.
   - Se l'Equilibrata risulta lenta a buttarsi giù, la prima manopola da alzare è `corpo`. Poi va rilanciata `prova_vera`: alzandola qualche misura può uscire.
 
 ### Gli interruttori
@@ -82,25 +82,49 @@ Sono valori di `REG_AUTO` e `REG_DUE`, 1 acceso e 0 spento. Accesi tutti, la gui
 - Nella pagina: le spie del cruscotto si toccano (vale quando il dito si alza: il telefono non manda il clic se un altro dito tiene gas o levetta), tasti 1–4 (non con Ctrl, Alt o Cmd, che sono del browser), e gli interruttori nel pannello Regola. Testi in `AIUTI` (`js/strada_voci.js`). Con la fisica del gioco le spie non si vedono.
 
 ## Le svolte in città
-`svolte` (da 0 a 1), cursore «Svolte in città»: 1 in tutti i caratteri tranne Reale e i due Senza aiuti, dove è 0. I numeri sono in `SVOLTE`, uno in `js/telaio_auto.js` e uno in `js/telaio_due_guida.js`.
-Nasce da un'osservazione dell'utente: a 30 all'ora, che sullo schermo sembrano pochi, in certe vie non si girava. Vale sotto i 40 km/h, sfuma fino ai 70 (lo Scooter 50 fra 32 e 56) e solo oltre mezza levetta.
-Dritti, e sopra i 70, non cambia niente: a 0 la fisica è quella di prima bit per bit.
-- **Auto**: a levetta girata le gomme tengono fino a un terzo di più (finzione), e a gas chiuso l'auto frena da sé un quarto. Col TC spento il di più sparisce quando si dà gas, se no di traverso non ci andrebbe.
-- **Moto**: niente presa finta sull'asfalto. Chi guida osa di più: piega fino a circa 45 gradi anche lo scooter, usa l'88% della presa invece dell'80%, e a gas chiuso frena da sé un terzo. Su erba e porfido,
-  finché è sdraiata, le gomme perdono meno.
+Due cursori: `svolte` («Quanto stringe le svolte») e `finoA` («Stringe fino a», km/h). Gli altri numeri sono in `SVOLTE`, uno in `js/telaio_auto.js` e uno in `js/telaio_due_guida.js`.
 
-| da 30 km/h, levetta a fondo, gas lasciato: metri per girare di 90 gradi | senza | con |
-|---|---|---|
-| Scooter 50 | 13,6 (30°) | 8,0 (39°) |
-| Moto naked | 9,9 | 7,0 |
-| Berlina | 8,7 | 6,4 |
-| Citycar | 8,9 | 6,1 |
-| Furgone | 9,8 | 6,9 |
+| | `svolte` | `finoA` | da 0 a |
+|---|---|---|---|
+| auto: Realistica, Vivace, Generosa | 1 | 40 | 2 |
+| moto: Equilibrata | 1,6 | 60 | 2,5 |
+| moto: Generosa | 1,6 | 65 | 2,5 |
+| Reale, Senza aiuti | 0 | 40 | |
 
-Su quattro incroci veri, chi gira «a occhio» (nel punto in cui girerebbe andando piano) passa da 22–26 a 27–33 km/h, il Furgone da 21 a 22; chi si prepara la curva da 32–40 a 40–50. Sono due piloti automatici, non persone.
+Nasce da due osservazioni dell'utente: a 30 all'ora, che sullo schermo sembrano pochi, in certe vie non si girava; poi, in moto, doveva stringere di più e fino a una velocità un po' più alta, «perché se no non è
+divertente». Fino a `finoA` vale tutto, poi sfuma e a 1,75 volte tanto non c'è più (lo Scooter 50 un quinto prima). Dritti non cambia niente. A 0 la fisica è quella vera.
+- **Auto**: a levetta girata le gomme tengono fino a un terzo di più per ogni punto di `svolte` (finzione), e a gas chiuso l'auto frena da sé un quarto. Col TC spento il di più sparisce quando si dà gas, se no di
+  traverso non ci andrebbe. A 2 nessuna si ribalta in piano, nemmeno passando di colpo da tutta a una parte a tutta dall'altra a 80 km/h.
+- **Moto, fino a 1**: niente presa finta sull'asfalto. Chi guida osa di più: piega fino a circa 45 gradi anche lo scooter, usa l'88% della presa invece dell'80%, e a gas chiuso frena da sé un terzo. Su erba e
+  porfido, finché è sdraiata, le gomme perdono meno.
+- **Moto, oltre 1**: una finzione dichiarata. Stringere ancora vorrebbe dire sdraiarla a 60 gradi e avere gomme da gara; invece una mano la tira verso l'interno tanto quanto è sdraiata (`campo` in
+  `js/telaio_due.js`: la stessa accelerazione di lato su tutti i pezzi, come un peso, che né frena né spinge). A 2 la curva è il doppio di quella che darebbe la piega, e la piega resta 45 gradi. Le gomme tengono un
+  quarto in più per ogni punto (`tiene`): senza, a tutto gas si cadeva.
+
+| levetta a fondo, gas lasciato: metri per girare di 90 gradi | da 30 | da 40 | da 50 | da 60 |
+|---|---|---|---|---|
+| Moto naked, senza (0) | 9,9 | 17,1 | 24,8 | |
+| a 1, fino a 40 | 7,0 | 11,3 | 16,9 | 25,7 |
+| **di serie (1,6, fino a 60)** | 5,6 | 9,4 | 13,6 | 18,6 |
+| al massimo (2,5, fino a 60) | 4,7 | 7,8 | 11,2 | 14,9 |
+| Scooter 50 di serie | 6,5 | 10,4 | 14,9 | |
+| Berlina di serie (1, fino a 40) | 5,9 | 8,8 | | 23,8 |
+| Berlina a 2, fino a 60 | 5,6 | 7,7 | | 16,3 |
+
 - `prova_vera` misura le auto e le moto con `svolte` a 0. La spia ABS si accende solo se chi guida sta frenando, non per il freno che la macchina mette da sé.
-- La moto gira di più a parità di levetta: nella prova `ritardo` il pollice migliore è più leggero di prima, e ogni moto si giudica col suo.
+- La moto gira di più a parità di levetta: nella prova `ritardo` il pollice migliore è più leggero di prima, e ogni moto si giudica col suo. L'Equilibrata ci riesce 94 volte su 120, la Generosa 91, quella del gioco 95.
 - Il campo visivo si apre di quattro gradi già fra 15 e 50 km/h, per far sentire la velocità in città.
+
+## Dal video dell'utente
+L'utente ha filmato un altro gioco di moto come esempio di movimenti che gli piacciono («super soddisfacente»). Del video si sono presi i tempi e l'idea, niente altro. Che cosa è cambiato:
+- **Cambi di direzione**: lì da 40 gradi a 40 gradi ci mette meno di un secondo. L'Equilibrata ora si rialza e si butta dall'altra parte più in fretta (`torna` 1,25, `corpo` 0,45, `mani` 1,15): da tutta da una
+  parte a 30 gradi dall'altra 0,83 s a 60 km/h (prima 0,90) e 0,98 s a 90 (prima 1,07).
+- **Chi guida si accuccia col gas** (`chino` in `js/due_pilota.js`, cursore «Si accuccia col gas»): dai 30 km/h in su, sdraiato del tutto sui 95. Se si chiude il gas si rialza, se si frena si tira su subito e il
+  sedere si stacca dalla sella.
+- **Il piede dentro la curva** scende dalla pedana quando si gira stretti, sotto i 30 km/h e oltre 30 gradi (`tocca`). Gli scooter no.
+- **La camera** nelle svolte piano gira dopo la moto, che si vede un po' di fianco (`resta`, cursore «Camera che resta indietro in svolta»; sopra i 95 km/h non conta), si avvicina di 65 cm in frenata e si allontana di
+  60 col gas (`gas` e `freno` in `js/due_camera.js`).
+- Sono cose da vedere: a parte i cambi di direzione, la strada che fa la moto è la stessa.
 
 ## Le due finzioni
 Chieste dall'utente dopo aver guidato. Accese di serie; a 0 la fisica torna quella vera.

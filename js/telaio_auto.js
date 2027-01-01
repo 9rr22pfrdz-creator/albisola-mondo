@@ -8,10 +8,10 @@ import { clamp, lerp, sst, vai, G } from './telaio.js';
 // svolte: «Svolte in città», l'aiuto per girare nelle vie strette (0 è come le auto vere). I numeri sono in SVOLTE
 // gli interruttori, 1 acceso e 0 spento. abs: le ruote non si bloccano in frenata, e il freno dietro cala quando il dietro si alleggerisce · tc: toglie gas e frena la ruota che slitta
 // esp: frena una ruota sola e toglie gas quando l'auto gira più o meno di quanto chiede il volante (con tc spento è «sportivo»: lascia uscire la coda e interviene solo oltre i 25-40 gradi) · rib: frena di fuori se un fianco sta per alzarsi
-export const REG_AUTO = { presa: 1, aiuti: 0.7, abs: 1, tc: 1, esp: 1, rib: 1, mani: 1, dolce: 1.35, controsterzo: 0.6, motore: 1, freni: 1, assorbe: 0.5, svolte: 0 };
+export const REG_AUTO = { presa: 1, aiuti: 0.7, abs: 1, tc: 1, esp: 1, rib: 1, mani: 1, dolce: 1.35, controsterzo: 0.6, motore: 1, freni: 1, assorbe: 0.5, svolte: 0, finoA: 40 };
 // Svolte in città: sotto i 40 all'ora (da, in m/s), e solo a levetta girata, le gomme tengono un terzo di più e a gas chiuso l'auto rallenta da sé. Sfuma fino ai 70 (a). Dritti non cambia niente:
 // frenata e partenza restano quelle. Con l'antipattinamento spento il di più sparisce quando si dà gas, se no di traverso non ci si andrebbe. frena: quanto freno mette, in parte di quello a fondo
-export const SVOLTE = { da: 11, a: 19.5, presa: 0.35, frena: 0.25 };
+export const SVOLTE = { fine: 1.75, presa: 0.35, frena: 0.25 };   // finoA (km/h): fino a lì vale tutto, poi sfuma e a 1,75 volte tanto non c'è più. svolte va fino a 2: il doppio della presa in più
 // i quattro caratteri dell'auto: nome, valori, che cosa aspettarsi. urti: le manopole di REG_URTI (js/telaio_urti.js), che valgono per tutti i veicoli del mondo, anche quelli in sosta;
 // chi cambia carattere fa Object.assign(REG_URTI, tipo[1].urti) e dà il resto a GuidaAuto
 export const TIPI_AUTO = [
@@ -33,9 +33,9 @@ export class GuidaAuto {
     this.cambia(t, h, gas, v);
     // ---- il volante. La levetta chiede quanta curva, da 0 a tutta quella che le gomme possono dare a questa velocità; da lì viene l'angolo: quello della strada, più
     // quello che si mangiano sterzo e gomme, più (solo in fondo alla corsa) quello che porta le ruote davanti al massimo. Oltre non servirebbe: striscerebbero
-    const a0 = Math.abs(s), ci = Q.svolte * (1 - sst(SVOLTE.da, SVOLTE.a, v));
+    const a0 = Math.abs(s), ci = Q.svolte > 0 ? Q.svolte * (1 - sst(Q.finoA / 3.6, Q.finoA / 3.6 * SVOLTE.fine, v)) : 0;
     // svolte in città. sv: quanta presa in più c'è adesso; arriva in un lampo e se ne va piano, così lasciando la levetta a metà curva non scappa. al: il piede che alza e frena un filo
-    { const w = ci * (Q.tc ? 1 : 1 - sst(0.2, 0.6, gas)) * sst(0.45, 0.95, a0), q = SVOLTE.frena * ci * (1 - sst(0.03, 0.25, gas)) * sst(0.55, 0.95, a0) * sst(5, 7.5, u) * (1 - Math.abs(this.mw)); this.sv += (w - this.sv) * Math.min(1, h * (w > this.sv ? 25 : 3)); this.al += (q - this.al) * Math.min(1, h * 8); }
+    { const w = ci * (Q.tc ? 1 : 1 - sst(0.2, 0.6, gas)) * sst(0.45, 0.95, a0), q = SVOLTE.frena * Math.min(1, ci) * (1 - sst(0.03, 0.25, gas)) * sst(0.55, 0.95, a0) * sst(5, 7.5, u) * (1 - Math.abs(this.mw)); this.sv += (w - this.sv) * Math.min(1, h * (w > this.sv ? 25 : 3)); this.al += (q - this.al) * Math.min(1, h * 8); }
     const pr = t.presaK = Q.presa + Math.max(0, 1 + SVOLTE.presa - Q.presa) * this.sv; t.presaB = Q.presa; this.strada += (clamp(Math.min(A0.presa, A1.presa), 0.3, 1.1) - this.strada) * Math.min(1, h * 6); const mu = D.ant.mu * pr * this.strada, ay = mu * G * 0.86; this.tutta = vai(this.tutta, sst(0.5, 1, a0), h * (a0 > 0.5 ? 1.7 : 4)); const ayl = Q.presa > 1 ? ay * (1 + (Q.presa - 1) * Math.max(this.tutta, this.sv)) / Q.presa : ay, dM = D.volante * GR, ve = sst(2, 13, v);
     // (ayl) con gomme da gioco, presa oltre 1, fino a mezza corsa la levetta chiede la stessa curva delle gomme vere; il di più arriva in fondo, tenendola giù. Se no ogni tocco di tasto sarebbe uno strattone
     { const q = a0 * a0 * a0; this.pf = q < this.pf ? q : this.pf + (q - this.pf) * Math.min(1, h / 1.8); } const f = a0 ** lerp(1, Q.dolce, sst(3, 18, v)), kM = Math.min(Math.tan(dM) / L, ayl / Math.max(1, u * u)), pieno = Math.atan(L * kM * f) + ve * (D.kus * GR * f * ayl / G + 0.2 * this.pf * (A0.ap + A1.ap)); let x = Math.sign(s) * Math.min(dM, pieno);

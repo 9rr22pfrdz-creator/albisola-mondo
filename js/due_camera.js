@@ -6,9 +6,10 @@
 export const CAMERA = {
   rollio: 0.28, rollioMax: 15, ritardo: 7,        // quanta piega si vede (0…0,5), fino a quanti gradi, prontezza (rad/s)
   cede: 6, cedeMax: 0.35,                         // cedimento laterale: molla (rad/s) e metri al più. cede 0: inchiodata alla moto
-  dist: 3.9, gas: 0.35, freno: 0.30,              // metri; quanto si allontana col gas a 0,8 g e si avvicina frenando a 1 g
+  dist: 3.9, gas: 0.60, freno: 0.65,              // metri; quanto si allontana col gas a 0,8 g e si avvicina frenando a 1 g
   alta: 1.75, mira: 1.0, fov: [58, 74], guarda: 0.20, leva: 0.10,   // altezza dell'occhio e del punto guardato sul suolo; campo visivo da fermo e forte; sguardo in curva
   rollioCasco: 0.40, fovCasco: [68, 80], giuCasco: 0.24, indietro: 0.11,   // dal casco si guarda un po' in giù, così si vedono manubrio e strumenti
+  resta: 0.55,                                    // quanto resta indietro nelle svolte piano (0…1): la moto si vede girare, un po' di fianco. Forte no
   trema: 1, liscio: 0, ferma: false };  // liscio: quanto, dal casco, si smorzano i colpi della strada (0…1). ferma: niente rollio, niente tremito, per chi sta male
 const { sin, cos, atan2, exp, min, max, abs, PI } = Math, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, sst = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, giro = (a) => atan2(sin(a), cos(a));
 const molla = (o, x, v, c, dt, w, z) => { const f = 1 + 2 * dt * z * w, d = f + dt * dt * w * w; o[v] = (o[v] + dt * w * w * (c - o[x])) / d; o[x] += dt * o[v]; return o[x]; };
@@ -33,7 +34,7 @@ export function camera(S, t, dt, cfg = CAMERA) {
   if (casco) {
     const o = K.casco || testa(t, K), a = t.yaw + S.sg + gx, L = K.liscio > 0 ? liscia(S.li || (S.li = { va: false, y: 0, v: 0, q: 0, a: 0, b: 0 }), o[1], t.becco || 0, dt, K.liscio) : null, b = clamp((L ? L.b : t.becco || 0) * 0.5, -0.5, 0.5) - (K.giuCasco ?? 0.24) - gy * 0.5 + tr * n2; const di = K.indietro ?? 0.11; S.pos[0] = o[0] - sin(t.yaw) * di; S.pos[1] = (L ? L.a : o[1]) - di * 0.35; S.pos[2] = o[2] - cos(t.yaw) * di; S.mira[0] = S.pos[0] + sin(a) * cos(b); S.mira[1] = S.pos[1] + sin(b); S.mira[2] = S.pos[2] + cos(a) * cos(b); S.roll = S.ro + tr * n1; return S;   // da dietro e dal casco la piega a sinistra inclina la camera a sinistra: il mondo va dall'altra parte
   }
-  S.y += giro(rotta - S.y) * (1 - exp(-dt * mix(4.5, 6, sst(60, 120, km)))); const a = S.y + gx, bx = -sin(a), bz = -cos(a), lx = cos(a), lz = -sin(a);
+  S.y += giro(rotta - S.y) * (1 - exp(-dt * mix(mix(5.5, 1.5, K.resta ?? 0), 6, sst(35, 95, km)))); const a = S.y + gx, bx = -sin(a), bz = -cos(a), lx = cos(a), lz = -sin(a);
   // cedimento di lato: la camera insegue lo spostamento del baricentro rispetto alla strada che stava facendo
   if (K.cede > 0) { const vl = t.v[0] * lx + t.v[2] * lz, des = K.cedeMax * Math.tanh(vl / K.cede / max(0.01, K.cedeMax)); molla(S, 'lx', 'lv', des, dt, K.cede, 0.9); } else S.lx = 0;
   const allunga = clamp(S.ax / 0.8, 0, 1) * K.gas + clamp(S.ax, -1, 0) * K.freno; molla(S, 'd', 'dv', allunga, dt, 4, 0.8); let D = (K.dist + S.d) * (K.stretta || 1); const ty = S.h + K.mira, ay = S.h + K.alta + gy * 4, px = t.p[0] - lx * S.lx, pz = t.p[2] - lz * S.lx;

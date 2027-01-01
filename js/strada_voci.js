@@ -6,7 +6,8 @@ export const AUTO_R = [
   ['presa', 'Presa delle gomme', 0.5, 1.8, 0.05, '', 2, 'A 1 tengono come quelle vere. Più alta: curve più veloci e frenate più corte, come nei giochi.'],
   ['aiuti', 'Forza dei controlli accesi', 0.3, 1, 0.05, '', 2, 'Quanto presto e quanto forte intervengono quelli accesi qui sopra. Su quelli spenti non conta.'],
   ['controsterzo', 'Controsterzo da solo', 0, 1.2, 0.05, '', 2, 'Se il dietro scappa, quanto le ruote davanti si girano da sole per raddrizzare. A 0 devi farlo tu.'],
-  ['svolte', 'Svolte in città', 0, 1, 0.05, '', 2, 'Sotto i 40 all’ora, a levetta girata, le gomme tengono un terzo di più e a gas chiuso l’auto rallenta un filo da sola. A 0 è come un’auto vera.'],
+  ['svolte', 'Quanto stringe le svolte', 0, 2, 0.05, '', 2, 'Più alto: a levetta in fondo gira più stretto. A 1 le gomme tengono un terzo di più e a gas chiuso l’auto rallenta un filo da sola. A 0 è come un’auto vera.'],
+  ['finoA', 'Stringe fino a', 20, 110, 5, ' km/h', 0, 'Fino a questa velocità stringe del tutto, poi sempre meno. Quasi al doppio non conta più.'],
   'Lo sterzo',
   ['dolce', 'Dolcezza al centro', 1, 3, 0.05, '', 2, 'A 1 la levetta è diretta. Più alta: i piccoli tocchi sterzano poco, a fondo corsa non cambia niente.'],
   ['mani', 'Sveltezza del volante', 0.3, 2.5, 0.05, '', 2, 'Quanto in fretta chi guida gira il volante quando muovi la levetta.'],
@@ -38,9 +39,9 @@ export const AIUTI = {
 export const VERI = { raddrizza: 0, inciampo: 1 };   // gli urti come sono davvero
 export const interi = (base, v) => { const { urti, ...w } = v; return { ...base, ...w, ...urti }; };   // tutti i valori in fila, per cursori e confronti
 // la scelta in alto: la riga che la spiega
-export const CARATTERE = { auto: 'La simulazione: gomme e peso come le auto vere. Solo nelle svolte piano tiene un po’ di più.', moto: 'La simulazione: peso e gomme come le moto vere. Nelle svolte piano chi guida osa di più.', Generosa: 'La stessa fisica, ma tiene di più e perdona gli errori.', Vivace: 'La stessa fisica, con un quinto di presa in più.', Reale: 'Pochi aiuti: va accompagnata, e piega con calma.', 'Senza aiuti': 'Controlli elettronici spenti: se scappa la riprendi tu.', gioco: 'Com’è adesso nel gioco, per confrontare.', tuoi: 'Valori tuoi, regolati a mano.' };
+export const CARATTERE = { auto: 'La simulazione: gomme e peso come le auto vere. Solo nelle svolte piano tiene un po’ di più.', moto: 'La simulazione: peso e gomme come le moto vere. Nelle svolte in città stringe più di una vera.', Generosa: 'La stessa fisica, ma tiene di più e perdona gli errori.', Vivace: 'La stessa fisica, con un quinto di presa in più.', Reale: 'Pochi aiuti: va accompagnata, e piega con calma.', 'Senza aiuti': 'Controlli elettronici spenti: se scappa la riprendi tu.', gioco: 'Com’è adesso nel gioco, per confrontare.', tuoi: 'Valori tuoi, regolati a mano.' };
 // comandi e camera: valgono per la pagina, non per la fisica
-export const COM0 = { zona: 0.1, dist: 1, rollio: 0.28, rollioCasco: 0.4, cede: 6, trema: 1, testa: 0.75, sguardo: 1, sobbalzi: 1, peso: 0.5 };
+export const COM0 = { zona: 0.1, dist: 1, rollio: 0.28, rollioCasco: 0.4, cede: 6, resta: 0.55, trema: 1, testa: 0.75, sguardo: 1, sobbalzi: 1, chino: 1, peso: 0.5 };
 export const COM_A = [
   'Levetta e camera',
   ['zona', 'Zona morta della levetta', 0, 0.3, 0.01, '', 2, 'Quanto si può muovere il pollice attorno al centro senza sterzare. Vale per telefono e controller.'],
@@ -51,14 +52,16 @@ export const COM_M = [...COM_A,
   ['rollio', 'Camera che si inclina', 0, 0.5, 0.01, '', 2, 'Quanta parte della piega fa anche la camera da dietro. A 0 l’orizzonte resta dritto.'],
   ['rollioCasco', 'Camera che si inclina, dal casco', 0, 1, 0.05, '', 2, 'La stessa cosa nella vista dal casco.'],
   ['cede', 'Camera che resta indietro di lato', 0, 12, 0.5, '', 1, 'Basso: in curva la moto si sposta di più nell’inquadratura. A 0 la camera è inchiodata alla moto.'],
+  ['resta', 'Camera che resta indietro in svolta', 0, 1, 0.05, '', 2, 'Nelle svolte strette la camera gira dopo la moto, e la vedi piegare un po’ di fianco. A 0 le sta sempre dietro. Sopra i 90 all’ora non conta.'],
   ['trema', 'Tremito in velocità', 0, 2, 0.1, '', 1, 'Sopra i 110 all’ora.'],
   'Chi guida, da vedere',
   ['testa', 'Testa dritta', 0, 1, 0.05, '', 2, 'Quanto tiene la testa in piano mentre la moto piega.'],
   ['sguardo', 'Sguardo in curva', 0, 1.5, 0.05, '', 2, 'Quanto gira la testa verso dove va.'],
+  ['chino', 'Si accuccia col gas', 0, 1.5, 0.05, '', 2, 'Quanto si abbassa dietro il cupolino quando acceleri, dai 40 all’ora in su. Se chiudi il gas si rialza, se freni si tira su del tutto. Solo da vedere.'],
   ['sobbalzi', 'Sobbalzi sulle buche', 0, 2, 0.1, '', 1, 'Quanto si alza dalla sella. Solo da vedere.']];
 // [mezzo vero della stessa taglia (da, a), fisica nuova, fisica del gioco (gt100)]. Il vero viene da tools/bersagli_veri.mjs (lì c'è la fonte di ogni numero; la velocità massima delle auto
 // è quella tipica della taglia), la fisica nuova da tools/prova_vera.mjs (la velocità massima delle auto da tools/prova_telaio.mjs) coi valori di serie, quella del gioco da js/car.js e
-// js/duerote.js alle stesse condizioni; lo Scooter 50 con le svolte in città (senza: 33). La piega è a levetta a fondo, a 72 km/h (Scooter 50: 40). Se cambiano i dati dei mezzi si rimisura qui
+// js/duerote.js alle stesse condizioni; la piega con le svolte in città dell’Equilibrata (senza, lo Scooter 50: 33). La piega è a levetta a fondo, a 72 km/h (Scooter 50: 40). Se cambiano i dati dei mezzi si rimisura qui
 export const RIGHE = [['a', 'Da 0 a 100 km/h', 's', 1, 18], ['f', 'Frenata da 100 km/h', 'm', 1, 50], ['g', 'Presa in curva sopra i 70 km/h', 'g', 2, 2.2], ['p', 'Piega a levetta a fondo', '°', 0, 60], ['m', 'Velocità massima', 'km/h', 0, 350]];
 export const CONFRONTO = {
   ponente: { a: [[7.8, 9.4], 8.6, 7.7], f: [[34.5, 38.5], 36.1, 33.3], g: [[0.81, 0.93], 0.83, 1.3], m: [[200, 215], 209, 200] },
@@ -68,8 +71,8 @@ export const CONFRONTO = {
   squalo: { a: [[2.9, 3.6], 3.3, 2.3], f: [[29.5, 34.6], 29.9, 22.4], g: [[1, 1.16], 1.11, 1.8], m: [[320, 340], 335, 345] },
   camoscio: { a: [[11.5, 14.5], 13.6, 13.6], f: [[42.2, 46.2], 44.2, 42.6], g: [[0.61, 0.82], 0.69, 1.16], m: [[150, 165], 152, 155] },
   mulo: { a: [[11.5, 18], 15.2, 13.4], f: [[35.5, 46], 40.7, 39], g: [[0.6, 0.82], 0.68, 1.1], m: [[145, 160], 148, 149] },
-  falco: { a: [[3.6, 4.6], 4.5, 3.9], f: [[37.5, 42.5], 39, 23.1], p: [[40, 54], 46, 51], m: [[188, 210], 209, 181] },
-  saetta: { a: [[3, 3.9], 3.8, 3], f: [[37, 43], 38.6, 23.2], p: [[45, 58], 49, 51], m: [[275, 302], 300, 242] },
-  stambecco: { a: [[4, 5.2], 4.9, 7.1], f: [[39, 44.5], 43.2, 23.4], p: [[36, 52], 41, 49], m: [[140, 190], 188, 138] },
-  gabbiano: { a: [[9, 12], 9.6, 6.1], f: [[39, 44], 40.8, 23.8], p: [[34, 48], 40, 50], m: [[128, 145], 135, 131] },
-  zanzara: { p: [[30, 46], 45, 48], m: [[45, 68], 57, 52] } };
+  falco: { a: [[3.6, 4.6], 4.5, 3.9], f: [[37.5, 42.5], 39, 23.1], p: [[40, 54], 47, 51], m: [[188, 210], 209, 181] },
+  saetta: { a: [[3, 3.9], 3.8, 3], f: [[37, 43], 38.6, 23.2], p: [[45, 58], 51, 51], m: [[275, 302], 300, 242] },
+  stambecco: { a: [[4, 5.2], 4.9, 7.1], f: [[39, 44.5], 43.2, 23.4], p: [[36, 52], 47, 49], m: [[140, 190], 188, 138] },
+  gabbiano: { a: [[9, 12], 9.6, 6.1], f: [[39, 44], 40.8, 23.8], p: [[34, 48], 46, 50], m: [[128, 145], 135, 131] },
+  zanzara: { p: [[30, 46], 46, 48], m: [[45, 68], 57, 52] } };
