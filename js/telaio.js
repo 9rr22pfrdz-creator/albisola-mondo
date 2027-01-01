@@ -58,7 +58,7 @@ export class Telaio {
     this.traente = this.ruote.filter((r) => D.traz === 'int' || (D.traz === 'ant') === r.ant); this.corpo(); this.azzera();
   }
   azzera() {
-    Object.assign(this, { rpm: this.D.mot ? this.D.mot.min : 0, marcia: 1, cambio: 0, gas: 0, gv: 0, tc: 1, t: 0, colpo: 0, fermo: false, quieto: 0, Mx: 0, My: 0, Mz: 0, aMz: 0, aMy: 0, aMx: 0, bot: 0, tCam: 0, fm: 1 }); this.eventi = []; this.perm = new Float64Array(this.P.length); this.toc = new Uint8Array(this.P.length); this.vic = []; this.n = 0; this.acc = [0, 0, 0]; this.fs = [0, G, 0];
+    Object.assign(this, { rpm: this.D.mot ? this.D.mot.min : 0, marcia: 1, cambio: 0, gas: 0, gv: 0, tc: 1, t: 0, colpo: 0, scossa: -1, ass: 0, fermo: false, quieto: 0, Mx: 0, My: 0, Mz: 0, aMz: 0, aMy: 0, aMx: 0, bot: 0, tCam: 0, fm: 1 }); this.eventi = []; this.perm = new Float64Array(this.P.length); this.toc = new Uint8Array(this.P.length); this.vic = []; this.n = 0; this.acc = [0, 0, 0]; this.fs = [0, G, 0];
     for (const r of this.ruote) Object.assign(r, { s: 0, sv: 0, om: 0, ux: 0, uy: 0, N: r.W, Fx: 0, Fy: 0, Tt: 0, abs: 1, Te: 0, Tm: 0, Tb: 0, mz: 0, ce: 0, es: 0, ro: 0, kap: 0 }); this.eF.fill(0);
   }
   metti(x, z, yaw, y = null, v = 0) {
@@ -124,7 +124,7 @@ export class Telaio {
       this.Mx -= ax * dw + om[1] * H * az - om[2] * H * ay; this.My -= ay * dw + om[2] * H * ax - om[0] * H * az; this.Mz -= az * dw + om[0] * H * ay - om[1] * H * ax;   // il contraccolpo della ruota che accelera, e il giroscopio
       // la molla: la ruota sale e scende, la scocca riceve
       const Gx = nx * N + tx * Fx + sx * Fy, Gy = ny * N + ty * Fx + syy * Fy, Gz = nz * N + tz * Fx + sz * Fy, lungo = Gx * R[3] + Gy * R[4] + Gz * R[5], o = this.due ? null : V[i ^ 1]; let S = r.W + r.k * r.s + (r.sv > 0 ? r.cb / (1 + r.sv * T.calo) : r.cr / (1 - r.sv * T.calo * 0.3)) * r.sv + (o ? T.barra * (r.s - o.s) : 0);   // l'ammortizzatore si apre quando la ruota corre: un cordolo non sposta la scocca
-      if (r.s > T.su) { const x = r.s - T.su; S += auto ? r.fine * x * (1 + x * 33) * (r.sv > 0 ? 1 : 0.5) : T.fine * x + 3 * r.cb * Math.max(0, r.sv); } else if (r.s < -T.giu) S += T.fine * (r.s + T.giu);   // tamponi di gomma: sempre più duri, e rendono la metà
+      if (r.s > T.su) { const x = r.s - T.su; S += auto ? r.fine * (1 - 0.75 * this.ass) * x * (1 + x * 33) * (r.sv > 0 ? 1 : 0.5) : T.fine * x + 3 * r.cb * Math.max(0, r.sv); } else if (r.s < -T.giu) S += T.fine * (r.s + T.giu);   // tamponi di gomma: sempre più duri, e rendono la metà
       if (S < 0 && r.s > -T.giu) S = 0; S += (o ? -lerp(Fy, (Fy + o.Fy) / 2, T.ponte) * r.lato * T.rc / (Math.abs(r.x)) : 0) + (r.ant ? -T.anti : T.anti) * Fx;
       r.sv += h * (lungo - S) / T.m; r.sv = clamp(r.sv, -9, 9); r.s += h * r.sv; if (r.s > T.su + 0.09) { r.s = T.su + 0.09; if (r.sv > 0) { S += r.sv * T.m / h * 0.4; r.sv = 0; } } r.S = S;
       const ex = Gx - R[3] * lungo, ey = Gy - R[4] * lungo, ez = Gz - R[5] * lungo; this.forza(ex, ey, ez, cx, cy, cz); const bo = -rc * (nx * ax + ny * ay + nz * az); this.forza(R[3] * S, R[4] * S, R[5] * S, hx + ax * bo, hy + ay * bo, hz + az * bo);   // bo: una gomma tonda piegata tocca di fianco, non sotto il mozzo
@@ -136,7 +136,7 @@ export class Telaio {
     }
     this.FyT = fl; this.NT = fu;
     { const s = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), A = 0.61 * D.cda * (this.cdaK || 1) * s, u = v[0] * R[6] + v[1] * R[7] + v[2] * R[8], q = 0.61 * u * u; this.forza(-v[0] * A, -v[1] * A, -v[2] * A, p[0] + R[3] * D.hAria, p[1] + R[4] * D.hAria, p[2] + R[5] * D.hAria); for (let i = 0; i < 2; i++) { const c = i ? D.clr : D.clf, z = i ? -this.b : this.a; if (c) this.forza(-R[3] * q * c, -R[4] * q * c, -R[5] * q * c, p[0] + R[6] * z, p[1] + R[7] * z, p[2] + R[8] * z); } }
-    this.muri(h);
+    this.muri(h); this.assorbi();
     this.Mx += this.aMz * R[6] + this.aMx * R[0] + this.aMy * R[3]; this.My += this.aMz * R[7] + this.aMx * R[1] + this.aMy * R[4]; this.Mz += this.aMz * R[8] + this.aMx * R[2] + this.aMy * R[5]; if (this.aFx) { this.Fx += this.aFx[0]; this.Fz += this.aFx[1]; }
     const im = h / this.m; this.fs[0] = this.Fx / this.m; this.fs[1] = this.Fy / this.m; this.fs[2] = this.Fz / this.m; for (let i = 0; i < 3; i++) this.acc[i] += (this.fs[i] - this.acc[i]) * Math.min(1, h * 25); v[0] += this.Fx * im; v[1] += this.Fy * im; v[2] += this.Fz * im;
     // giro: nel riferimento del veicolo, dove quanto fatica a girare non cambia

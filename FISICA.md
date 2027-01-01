@@ -4,7 +4,7 @@ Auto, furgone, moto e scooter con una fisica scritta da capo, provata sulle vie 
 usano e non sono stati toccati. Si monta solo quando lo dice l'utente, dopo che ha guidato e scelto i valori.
 
 ## Com'è fatta
-Tutto a 480 passi al secondo. Nessuna spinta nascosta: quello che non è fisica è un aiuto dichiarato, con la sua manopola (vedi «Gli aiuti»).
+Tutto a 480 passi al secondo. Nessuna spinta nascosta: quello che non è fisica è un aiuto o una finzione dichiarata, con la sua manopola (vedi «Gli aiuti» e «Le due finzioni»).
 
 **Auto e furgone**: un corpo rigido su quattro ruote.
 - `js/telaio.js`: il corpo, sospensioni, gomme, motore, frizione (centrifuga negli scooter) e marce.
@@ -80,6 +80,52 @@ Sono valori di `REG_AUTO` e `REG_DUE`, 1 acceso e 0 spento. Accesi tutti, la gui
 - La riga in alto deve stare in due righe sul telefono, se no il cruscotto copre il cronometro: per questo, se qualcosa è spento, dice solo quello. Le frasi corte sono in `CARATTERE`.
 - Nella pagina: le spie del cruscotto si toccano (vale quando il dito si alza: il telefono non manda il clic se un altro dito tiene gas o levetta), tasti 1–4 (non con Ctrl, Alt o Cmd, che sono del browser), e gli interruttori nel pannello Regola. Testi in `AIUTI` (`js/strada_voci.js`). Con la fisica del gioco le spie non si vedono.
 
+## Le due finzioni
+Chieste dall'utente dopo aver guidato. Accese di serie; a 0 la fisica torna quella vera.
+
+**Assorbimento della strada** (`assorbe`, in `REG_AUTO` e `REG_DUE`): 0,5 di serie, 0,85 nelle Generose, 0,25 nella moto Reale. Un marciapiede di 12 cm preso in moto fa davvero scalciare la ruota dietro. Per
+mezzo secondo dopo uno spigolo fra 2,5 e 25 cm, o un dosso corto, un ammortizzatore che non esiste frena la salita, il beccheggio, il dondolio e, nelle moto, lo scarto di lato; intanto il fine corsa è più morbido
+(`scuote` e `assorbi` in `js/telaio_urti.js`). Frena soltanto, non spinge mai.
+- Con la manopola a 0, o senza niente che scuota (piano, salite, gobbe lunghe), i numeri sono identici fino all'ultima cifra.
+- Le rampe dei salti non la accendono, di qualunque pendenza: `scuote` guarda un passo più avanti e vede che si continua a salire. Uno scalino ai piedi o all'atterraggio sì. Fino al 50% le cadute sono quelle della
+  fisica vera, più o meno due su 360; al 60% 15 invece di 11.
+- Il primo colpo resta quasi uguale: quel che sparisce è il dopo. Le buche cambiano poco: la moto beccheggia meno, ma il colpo in su è lo stesso, nelle auto un filo più forte. Le lastre sconnesse di un centimetro e mezzo non cambiano.
+- In auto si sente meno che in moto, perché in auto il marciapiede scuoteva già meno.
+- La vista dal casco e quella dal cofano filtrano i colpi secchi con la stessa manopola (`liscia` in `js/due_camera.js`).
+
+| cinque moto, marciapiede di 12 cm, 15-50 km/h | vera | di serie | Generosa |
+|---|---|---|---|
+| la ruota dietro si alza: media, massimo | 13,6 e 27 cm | 5,0 e 12 cm | 3,6 e 7 cm |
+| resta in aria | 262 ms | 120 ms | 82 ms |
+| dondola di lato, la peggiore | 3,7° | 3,2° | 1,3° |
+| velocità persa | 3,5 km/h | 3,2 km/h | 3,2 km/h |
+
+| di serie, 20-50 km/h, vera → di serie | moto: ruota dietro in aria | moto: beccheggio | auto: beccheggio |
+|---|---|---|---|
+| rallentatore di 12 cm, rampe di mezzo metro | 322 → 130 ms | 111 → 73 °/s | 43 → 31 °/s |
+| dosso tondo di 10 cm, lungo un metro | 254 → 132 ms | 116 → 87 °/s | 22 → 18 °/s |
+| buca di 10 cm, lunga 60 | 137 → 118 ms | 54 → 42 °/s | 11 → 10 °/s |
+| marciapiede di 12 cm | 296 → 143 ms | 149 → 110 °/s | 27 → 21 °/s |
+
+**Peso delle auto urtate** (`REG_URTI.peso`): 0,5 per tutti i caratteri, nel gruppo «Gli altri veicoli» del pannello. Le masse del catalogo erano già giuste, e anche la velocità presa nell'urto. Ma dopo la botta le auto
+in sosta scivolavano lontano: il freno a mano tiene solo dietro. Da 0,5 in su sono bloccate tutte e quattro le ruote, come in un'automatica in P; e pesano di più, un quarto a 0,5 e la metà a 1. Inoltre si
+ribaltano molto meno contro i cordoli.
+- Vale solo per le auto in sosta, e da quando le si tocca: chi guida e le moto in sosta non cambiano.
+- `REG_URTI.gomme` è la presa delle auto in sosta: la stessa di chi guida, se no con la Generosa chi spinge sarebbe più forte di chi è spinto. La riscrive `applica` in `js/strada.js`.
+- Quando strisciano stridono, fumano e lasciano il segno (`striscianti` in `js/strada.js`). Il segno lo fa solo la più vicina.
+- **Spinta piano cede** (`sosta.passo` in `js/telaio_mondo.js`): dopo circa mezzo secondo che la si spinge, a passo d'uomo le ruote lasciano andare e tengono un terzo. Così in una via stretta si libera la
+  strada: col gas a fondo per 6 s una Citycar sposta una Berlina di 3,5 m, il Furgone di 4,5. Oltre 2-4 m/s invece si pianta di più, se no un'auto potente se la portava via: la Supercar da 40 km/h
+  13 m invece di 42. In salita, o una fila di tre, le auto normali non ce la fanno; messa di traverso si sposta poco. Smesso di spingere, si ferma.
+
+| la Berlina contro una uguale, a 50 km/h | vera | di serie |
+|---|---|---|
+| tamponata, chi urta frena | 8,0 m | 3,2 m |
+| tamponata, gas a fondo per 4 s | 27,3 m | 7,4 m (Generosa 6,4) |
+| di fianco, chi urta lascia | 6,0 m | 4,2 m |
+| nell'angolo dietro: gira di | 125° | 86° |
+| chi urta perde subito, tamponando | 28,0 km/h | 31,8 km/h |
+| di fianco accanto a un marciapiede: ribaltate | 5 su 7 | nessuna |
+
 ## Da dove vengono i numeri
 Le ricerche sono in `ricerca/fisica/`: gomme, assetto, massa, urti, chrono, moto_teoria, moto_giochi, e i due audit. I bersagli delle prove stanno in `tools/bersagli_veri.mjs`; ogni
 numero ha fonte e tipo: misurato, letteratura, norma, calcolato, stima, utente. Le **stime** sono scelte nostre, non misure.
@@ -88,26 +134,29 @@ numero ha fonte e tipo: misurato, letteratura, norma, calcolato, stima, utente. 
 | comando | che cosa guarda |
 |---|---|
 | `node tools/prova_vera.mjs [auto\|urti\|moto] [veicolo…]` | la fisica contro i numeri dei mezzi veri |
-| `node tools/prova_urti.mjs` | muri, pali, cordoli, auto in sosta, casi a caso |
+| `node tools/prova_urti.mjs [parte…]` | muri, pali, cordoli, auto in sosta, casi a caso. Tutto con `peso` a 0; il valore di serie lo guardano le parti `peso` e `assorbe` |
 | `node tools/prova_due.mjs [sezione…]` | moto: equazioni, città, salti, cadute, giro (tutto: circa otto minuti) |
 | `node tools/prova_telaio.mjs [veicolo…]` | auto: tabella delle prestazioni, ribaltamenti, sovrasterzo |
 | `node tools/prova_giro.mjs [veicolo…] [--v]` | un pilota automatico fa i due giri sulla mappa vera |
 
 `prova_due` ha anche una sezione per ogni difetto trovato guidando: `subito` (va dalla parte giusta appena si tocca la levetta), `tasti` (tastiera), `piega` (gas e freno in piega), `cursori`
 (ogni manopola ai due estremi), `ritardo` (un pilota che arriva tardi), `gas` (chiuso e riaperto), `stoppie` (in città), `scatti` (levetta da un capo all'altro, forte), `striscio` (cordoli
-presi di striscio in piega), `controlli` (gli interruttori). Si possono lanciare una alla volta. In `prova_telaio` gli interruttori delle auto sono in `controlli(k)`.
+presi di striscio in piega), `controlli` (gli interruttori), `marciapiede` (la ruota dietro che salta; anche dossi, buche e rampe ripide). Si possono lanciare una alla volta. In `prova_telaio` gli interruttori delle auto sono in `controlli(k)`.
+
+`prova_vera` mette `peso` a 0, perché confronta con auto vere, e lascia `assorbe` di serie. Con `--peso 0.5` si vede che cosa esce per la finzione, con `--assorbe 0` si prova la fisica nuda.
 
 Ultimo giro di prove, fatto sul computer:
 
 | prova | esito |
 |---|---|
-| auto contro i mezzi veri | 194 su 194 |
-| urti contro le prove vere | 107 su 108: moto contro auto, l'1,89% di quantità di moto non torna (massimo 1) |
-| urti, prove proprie | 2237 su 2237 |
-| moto contro i mezzi veri | 222 su 222 |
+| contro i mezzi veri (`prova_vera`) | 525 su 525; uguale con `assorbe` a 0 |
+| la stessa, tutta con le Generose | 182 su 182 |
+| urti veri con `--peso 0.5` | 106 su 108: escono, di proposito, le due velocità prese da dietro (24,4 invece di 25-31; 20,1 invece di 20,5-26) |
+| urti, prove proprie, con le parti `peso` e `assorbe` | 2301 su 2301 |
+| auto (`prova_telaio`) | tutto a posto |
 | auto, prove proprie (`prova_telaio`) | tutte a posto, con gli interruttori |
-| moto, prove proprie | 466 su 466, lanciate a sezioni; 31 sono degli interruttori. Quella del costo esce se intanto il computer fa altro: da sola passa |
-| giro di piazza, 12 mezzi, lungo e corto | tutti finiti senza cadere, al massimo 1,7 m fuori linea; una toccata, la Berlina sul lungo |
+| moto, prove proprie, tutte le sezioni tranne `vera` | DA_RIFARE su DA_RIFARE, lanciate a sezioni; 31 sono degli interruttori. Quella del costo esce se intanto il computer fa altro: da sola passa |
+| giro di piazza, 12 mezzi, lungo e corto | tutti finiti senza cadere, al massimo 1,7 m fuori linea; la Berlina sul lungo sposta tre auto, come prima delle due finzioni |
 
 Costo in Node, nei giri: 0,1–0,5 millesimi di secondo a fotogramma, con altri programmi accesi.
 
@@ -132,11 +181,12 @@ Da pubblicare: `ESBUILD=<cartella con esbuild> node tools/strada.mjs <cartella v
 3. Il traffico: oggi nella pagina non c'è. Le auto che si muovono da sole devono diventare corpi di `Mondo`, o almeno ostacoli che si spostano.
 4. Passanti, danni, suoni, polizia, missioni e salvataggi leggono ancora i campi di `car.js` e `duerote.js` (`slipF`, `steer`, `lean`, `vel`). `Mezzo` in `js/strada.js` ne riempie una parte.
 5. Ordine a ogni fotogramma per le moto: fisica, `M.pone`, `M.aggiorna`, `M.lamps`, pilota, camera. Chi cade: `disarciona`, poi `inSella` in `js/strada.js`.
-6. Cambio di carattere: `Object.assign(REG_URTI, tipo[1].urti)`. Vale per tutto il mondo, anche per le auto in sosta.
+6. Cambio di carattere: `Object.assign(REG_URTI, tipo[1].urti)`, e `REG_URTI.gomme` uguale alla presa di chi guida. Vale per tutto il mondo, anche per le auto in sosta.
 7. La presa. Nel gioco di adesso un'auto tiene 1,1–1,8 g e la frenata da 100 delle moto è di 23 m; qui 0,7–1,1 g e circa 40 m. Le missioni a tempo vanno ritarate.
 
 ## Che cosa non è provato
 - **Un telefono vero.** I formati del telefono sono stati guardati solo in un browser sul computer, con grafica via software: niente fotogrammi al secondo, niente prova del pollice.
 - Un controller vero. I suoni: si è visto che partono, nessuno li ha ascoltati.
 - Come si sente alla guida: nessuna prova automatica lo dice.
+- Le due finzioni: i valori di serie (0,5) li ha scelti il conto, non chi guida. Il rumore delle gomme delle auto urtate nessuno l'ha ascoltato.
 - Il traffico, la pioggia, lo sterrato lungo, le vie fuori dai riquadri attorno alla piazza.

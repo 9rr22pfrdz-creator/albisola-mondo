@@ -141,8 +141,8 @@ export class Due extends Telaio {
     const D = this.D, P = D.P, Q = this.Q, u = this.gu, q = this.qj, WF = this.WF, WM = this.WM; WF.fill(0); WM.fill(0); Q.fill(0); this.cinematica(); this.ruota(0, h); this.ruota(1, h);
     if (!this.fermaQ) {
       Q[STER] += this.Tst - P.cSter * u[STER] * this.cedK; const ol = Math.abs(q[2]) - P.fineS; if (ol > 0) Q[STER] -= (3000 * ol + 25 * u[STER] * seg(q[2])) * seg(q[2]);
-      { const v = u[FORCA], k = P.forca, x = q[3]; let f = this.F0 + k.k * x + (v > 0 ? k.cc : k.cr) * v; if (f < 0 && x > -k.giu) f = 0; const e = x - k.su + 0.025; if (e > 0) f += Math.min(k.fine * e * e, 2.2e5 * e) + (v > 0 ? 1500 * v : 0); if (x < -k.giu) f += 1e5 * (x + k.giu) + 800 * v; Q[FORCA] -= f; }
-      { const v = u[BRACCIO], k = P.mono, x = q[4]; let f = this.M0 + k.k * x * (1 + k.prog * x) + (v > 0 ? k.cc : k.cr) * v; if (x > k.su) f += k.k * 12 * (x - k.su) * clamp(1 + 1.5 * v, 0.3, 2);   // il tampone di gomma rende solo un terzo di quel che prende: se no dopo un salto rimbalza
+      { const v = u[FORCA], k = P.forca, x = q[3]; let f = this.F0 + k.k * x + (v > 0 ? k.cc * (1 - 0.5 * this.ass) : k.cr) * v; if (f < 0 && x > -k.giu) f = 0; const e = x - k.su + 0.025; if (e > 0) f += (1 - 0.75 * this.ass) * (Math.min(k.fine * e * e, 2.2e5 * e) + (v > 0 ? 1500 * v : 0)); if (x < -k.giu) f += 1e5 * (x + k.giu) + 800 * v; Q[FORCA] -= f; }
+      { const v = u[BRACCIO], k = P.mono, x = q[4]; let f = this.M0 + k.k * x * (1 + k.prog * x) + (v > 0 ? k.cc * (1 - 0.5 * this.ass) : k.cr) * v; if (x > k.su) f += (1 - 0.75 * this.ass) * k.k * 12 * (x - k.su) * clamp(1 + 1.5 * v, 0.3, 2);   // il tampone di gomma rende solo un terzo di quel che prende: se no dopo un salto rimbalza
         if (x < -k.giu) f = k.k * 12 * (x + k.giu) + k.cr * v; Q[BRACCIO] -= f; }
       Q[BUSTO] -= P.busto.k * (q[5] - this.bRef) + P.busto.cs * u[BUSTO]; Q[TORS] -= P.kTors * q[1] + P.cTors * u[TORS];
       // l'albero motore che gira, sul telaio
@@ -187,7 +187,7 @@ export class Due extends Telaio {
   prendi() { const u = this.gu, v = this.v, o = this.om, r = this.ruote; u[0] = v[0]; u[1] = v[1]; u[2] = v[2]; u[3] = o[0]; u[4] = o[1]; u[5] = o[2]; u[GIRA] = r[0].om; u[GIRP] = r[1].om; }   // da fuori possono averle cambiate
   passetto(h) {
     if (this.caduta) return super.passetto(h); if (this.guida && this.guida.caduto) { this.cade(); return super.passetto(h); }
-    const e = this.eF; this.t += h; this.Fx = e[0]; this.Fy = e[1]; this.Fz = e[2]; this.Mx = e[3]; this.My = e[4]; this.Mz = e[5]; e.fill(0); this.prendi(); this.muri(h); this.fuX = this.Fx; this.fuY = this.Fy; this.fuZ = this.Fz; this.fuM = Math.abs(this.Mx) + Math.abs(this.My) + Math.abs(this.Mz);
+    const e = this.eF; this.t += h; this.Fx = e[0]; this.Fy = e[1]; this.Fz = e[2]; this.Mx = e[3]; this.My = e[4]; this.Mz = e[5]; e.fill(0); this.prendi(); this.muri(h); this.assorbi(); this.fuX = this.Fx; this.fuY = this.Fy; this.fuZ = this.Fz; this.fuM = Math.abs(this.Mx) + Math.abs(this.My) + Math.abs(this.Mz);
     this.guida.passo(this, h, this.inp); this.trasmetti(h); this.aria();
     const R = this.R, l = Math.hypot(R[6], R[8]) || 1, fx = R[6] / l, fz = R[8] / l, D = this.D; if (this.Mas) { this.Mx -= fx * this.Mas; this.Mz -= fz * this.Mas; } if (this.Mal) { this.Mx += R[0] * this.Mal; this.My += R[1] * this.Mal; this.Mz += R[2] * this.Mal; } if (this.Mim) this.My += this.Mim;   // gli aiuti dichiarati di chi guida: piega (sinistra +), muso in giù, imbardata
     if (this.aFx) { const y = this.p[1] - 0.2; this.forza(this.aFx[0], 0, this.aFx[1], this.p[0], y, this.p[2]); }

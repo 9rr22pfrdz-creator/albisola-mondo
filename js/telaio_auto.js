@@ -8,7 +8,7 @@ import { clamp, lerp, sst, vai, G } from './telaio.js';
 // svolte: «Svolte in città», l'aiuto per girare nelle vie strette (0 è come le auto vere). I numeri sono in SVOLTE
 // gli interruttori, 1 acceso e 0 spento. abs: le ruote non si bloccano in frenata, e il freno dietro cala quando il dietro si alleggerisce · tc: toglie gas e frena la ruota che slitta
 // esp: frena una ruota sola e toglie gas quando l'auto gira più o meno di quanto chiede il volante (con tc spento è «sportivo»: lascia uscire la coda e interviene solo oltre i 25-40 gradi) · rib: frena di fuori se un fianco sta per alzarsi
-export const REG_AUTO = { presa: 1, aiuti: 0.7, abs: 1, tc: 1, esp: 1, rib: 1, mani: 1, dolce: 1.35, controsterzo: 0.6, motore: 1, freni: 1, svolte: 0 };
+export const REG_AUTO = { presa: 1, aiuti: 0.7, abs: 1, tc: 1, esp: 1, rib: 1, mani: 1, dolce: 1.35, controsterzo: 0.6, motore: 1, freni: 1, assorbe: 0.5, svolte: 0 };
 // Svolte in città: sotto i 40 all'ora (da, in m/s), e solo a levetta girata, le gomme tengono un terzo di più e a gas chiuso l'auto rallenta da sé. Sfuma fino ai 70 (a). Dritti non cambia niente:
 // frenata e partenza restano quelle. Con l'antipattinamento spento il di più sparisce quando si dà gas, se no di traverso non ci si andrebbe. frena: quanto freno mette, in parte di quello a fondo
 export const SVOLTE = { da: 11, a: 19.5, presa: 0.35, frena: 0.25 };
@@ -17,14 +17,14 @@ export const SVOLTE = { da: 11, a: 19.5, presa: 0.35, frena: 0.25 };
 export const TIPI_AUTO = [
   ['Realistica', { ...REG_AUTO, svolte: 1, urti: { raddrizza: 0, inciampo: 1 } }, 'Gomme, motore e freni come le auto vere, con gli aiuti di serie. Ci si ribalta solo come nella realtà: di traverso su un cordolo, o in un brutto incidente.'],
   ['Vivace', { ...REG_AUTO, svolte: 1, presa: 1.2, aiuti: 0.8, mani: 1, freni: 1.1, urti: { raddrizza: 0.4, inciampo: 0.7 } }, 'Si comporta uguale, ma tiene un quinto di più e perdona qualche cordolo.'],
-  ['Generosa', { ...REG_AUTO, svolte: 1, presa: 1.35, aiuti: 0.95, mani: 0.85, controsterzo: 0.9, freni: 1.2, motore: 1.1, urti: { raddrizza: 1, inciampo: 0.3 } }, 'Tiene un terzo di più, si raddrizza da sola e quasi non si ribalta mai. Il peso e le sospensioni restano quelli veri.'],
+  ['Generosa', { ...REG_AUTO, svolte: 1, presa: 1.35, aiuti: 0.95, mani: 0.85, controsterzo: 0.9, freni: 1.2, motore: 1.1, assorbe: 0.85, urti: { raddrizza: 1, inciampo: 0.3 } }, 'Tiene un terzo di più, si raddrizza da sola e quasi non si ribalta mai. Il peso resta quello vero; cordoli e gradini li assorbe meglio.'],
   ['Senza aiuti', { ...REG_AUTO, abs: 0, tc: 0, esp: 0, rib: 0, controsterzo: 0, urti: { raddrizza: 0, inciampo: 1 } }, 'Un’auto di trent’anni fa, con i controlli elettronici spenti. Se il dietro scappa devi riprenderla tu.']];
 const GR = Math.PI / 180;
 export class GuidaAuto {
   constructor(reg = {}) { this.reg = { ...REG_AUTO, ...reg }; this.att = { abs: false, tc: false, esp: false, rib: false }; this.piede = new Float64Array(4); this.azzera(); }
   azzera() { this.st = 0; this.tutta = 0; this.larga = 1; this.del = 0; this.fr = 0; this.hm = 0; this.tcg = 1; this.fermoT = 0; this.att.abs = this.att.tc = this.att.esp = this.att.rib = false; this.cb = 0; this.pf = 0; this.mw = 0; this.tieni = false; this.retroM = false; this.sale = 0; this.rif = 0; this.rib = 0; this.alz = 0; this.be = 0; this.kS = 0; this.kG = 0; this.strada = 1; this.volante = 0; this.sforzo = 0; this.limite = 0; this.sv = this.al = 0; }
   passo(t, h, inp) {
-    const D = t.D, Q = this.reg, V = t.ruote, A0 = V[0], A1 = V[1], P0 = V[2], P1 = V[3], u = t.u, vl = t.vl, r = t.om[1], v = Math.abs(u), c = t.com || (t.com = { gas: 0 }), L = D.wb, aiu = Q.aiuti > 0.05 ? Q.aiuti : 0, kA = Q.abs ? aiu : 0, kT = Q.tc ? aiu : 0, kE = Q.esp ? aiu : 0, kR = Q.rib ? aiu : 0, blando = 1 - aiu, A = this.att; t.motK = Q.motore; let gas = 0, freno = 0, mano = 0, s = 0;
+    const D = t.D, Q = this.reg, V = t.ruote, A0 = V[0], A1 = V[1], P0 = V[2], P1 = V[3], u = t.u, vl = t.vl, r = t.om[1], v = Math.abs(u), c = t.com || (t.com = { gas: 0 }), L = D.wb, aiu = Q.aiuti > 0.05 ? Q.aiuti : 0, kA = Q.abs ? aiu : 0, kT = Q.tc ? aiu : 0, kE = Q.esp ? aiu : 0, kR = Q.rib ? aiu : 0, blando = 1 - aiu, A = this.att; t.assorbe = Q.assorbe; t.motK = Q.motore; let gas = 0, freno = 0, mano = 0, s = 0;
     if (inp) { gas = clamp(inp.gas || 0, 0, 1); freno = clamp(inp.freno || 0, 0, 1); mano = inp.mano ? 1 : 0; s = -clamp(inp.sterzo || 0, -1, 1); } else mano = 1;
     // avanti o indietro: da fermi il freno diventa retromarcia
     if (this.retroM ? gas > 0.05 && u > -0.6 : freno > 0.05 && u < 0.5 && gas < 0.05) { this.fermoT += h; if (this.fermoT > (this.retroM ? 0.02 : 0.12)) { this.retroM = !this.retroM; this.fermoT = 0; t.marcia = this.retroM ? -1 : 1; } } else this.fermoT = 0;

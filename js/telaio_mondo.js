@@ -2,7 +2,7 @@
 // js/world.js, lo interroga soltanto.
 import { Telaio, PASSI, G, clamp, lerp, sst } from './telaio.js';
 import { DATI, inerzie } from './telaio_dati.js';
-import { sagoma, scontro, contatto, lasciaC, pulito } from './telaio_urti.js';
+import { REG_URTI, sagoma, scontro, contatto, lasciaC, pulito } from './telaio_urti.js';
 // ---------------------------------------------------------------- un veicolo qualunque del catalogo del gioco (js/vehicles.js): misure e peso suoi, baricentro e inerzie dalle regole di
 // ricerca/fisica/massa.md, molle gomme e motore del parente più stretto in proporzione al peso
 // i fondi della mappa: quanto tengono rispetto all'asfalto asciutto, e quanto frenano in più chi ci rotola sopra (misure e stime in ricerca/fisica/gomme.md)
@@ -29,12 +29,20 @@ function calcola(v, S) {
   const muso = a + P.fa, coda = b + P.ra, tetto = P.dB !== undefined && P.eC !== undefined ? [clamp(muso - P.dB, -coda + 0.6, muso - 0.1), clamp(-coda + P.eC, -coda + 0.05, muso - 0.7)] : B.tetto;
   return { ...B, k: v.k, m, wb, W, H, h: H * ALTO(v), davanti, tf: T, tr: T, traz, classe, I: inerzie(m, P.L, W, H, a, b, T, classe), muso, coda, tetto, y0: Math.max(0.15, (P.y0 || 0.16) + 0.03), cda: B.cda * W * H / (B.W * B.H), mot, marce: v.ev ? [1] : B.marce, fin: v.ev ? v.fin : B.fin * R / B.ant.r, blocco: traz === 'ant' ? null : B.blocco, fre: B.fre.map((f) => f * q), mano: B.mano * q, ant: g(B.ant), post: g(B.post) };
 }
+// lo stesso veicolo, k volte più pesante: molle, gomme e freno a mano crescono col peso, così sta alla sua quota e si corica uguale
+function pesante(D, k) { const g = (r) => ({ ...r, kt: r.kt * k, ct: r.ct * k, barra: r.barra * k, smorza: r.smorza * k, fine: r.fine * k, m: r.m * k, I: r.I * k }); return { ...D, m: D.m * k, I: D.I.map((i) => i * k), mano: (D.mano || 1500) * k, ant: g(D.ant), post: g(D.post) }; }
 // ---------------------------------------------------------------- un veicolo in sosta: motore spento, freno a mano tirato e una marcia dentro. Una moto sta sul cavalletto finché non la si sposta: poi cade da dove la si spinge
 const sosta = {
   reg: {}, att: {}, caduto: 'ferma', azzera() { },
   passo(t, h) {
-    const D = t.D; t.aMx = t.aMy = t.aMz = 0; t.aFx = null; t.marcia = 0; (t.com || (t.com = { gas: 0 })).gas = 0; t.motK = 0; const marcia = D.marce && D.mot && !D.due ? D.mot.fre * D.marce[0] * D.fin * 0.9 / t.traente.length : 0; for (const r of t.ruote) r.Tb = D.due ? (r.ant ? 0 : 60) : (r.ant ? 0 : D.mano || 1500) + (t.traente.includes(r) ? marcia : 0);
-    if (D.due && t.ritta !== false) { const l = t.lean; if (Math.abs(l) > 0.15 || t.colpo > 0.8) t.ritta = false; else t.aMz = (-l * 6 * t.m * G * t.h - (t.om[0] * t.R[6] + t.om[1] * t.R[7] + t.om[2] * t.R[8]) * -t.m * 0.8) * -1; } void h;
+    const D = t.D; t.aMx = t.aMy = t.aMz = 0; t.aFx = null; t.marcia = 0; (t.com || (t.com = { gas: 0 })).gas = 0; t.motK = 0; if (D.due) { t.ruote[0].Tb = 0; t.ruote[1].Tb = 60; } else {
+      // dietro il freno a mano; le ruote che tirano trascinano il motore spento in prima, o il fermo del cambio nelle elettriche. Con REG_URTI.peso da 0,5 in su sono bloccate tutte e quattro: dopo una botta
+      // l'auto si ferma presto. Ma se la si continua a spingere (sp: da quanto, in secondi) a passo d'uomo le ruote cedono, se no in una via stretta sarebbe un muro; e più in fretta si pianta di più, se no un'auto potente se la porta via
+      const M = D.mot, n = t.traente.length, g = M && !M.ev && D.marce ? M.fre * D.marce[0] * D.fin * 0.9 / n : 0, P = clamp(REG_URTI.peso * 2, 0, 1); let cede = 1, pianta = 1;
+      if (P > 0) { t.sf = (t.sf || 0) + (Math.sqrt(t.Fx * t.Fx + t.Fz * t.Fz) / (t.m * G) - (t.sf || 0)) * Math.min(1, h * 8); t.sp = clamp((t.sp || 0) + (t.sf > (t.sp > 0.5 ? 0.04 : 0.15) ? h : -2 * h), 0, 1); const k = Math.min(1, P * 4) * sst(0.4, 0.8, t.sp), v = t.vel, l = k * (1 - sst(0.6, 1.8, v)); cede = 1 - 0.9 * l; pianta = 1 - 0.65 * l + 0.6 * k * sst(1.8, 4, v); }
+      t.presaK = REG_URTI.gomme * pianta; for (let i = 0; i < 4; i++) { const r = t.ruote[i], blocco = r.W * r.r * r.D.mu * t.presaK * 1.6; r.Tb = cede * Math.max((r.ant ? 0 : D.mano || 1500) + (t.traente.includes(r) ? M && M.ev ? blocco : g : 0), P * blocco); }
+    }
+    if (D.due && t.ritta !== false) { const l = t.lean; if (Math.abs(l) > 0.15 || t.colpo > 0.8) t.ritta = false; else t.aMz = (-l * 6 * t.m * G * t.h - (t.om[0] * t.R[6] + t.om[1] * t.R[7] + t.om[2] * t.R[8]) * -t.m * 0.8) * -1; }
   }
 };
 export class Mondo {
@@ -82,7 +90,7 @@ export class Mondo {
   auto(b, t) { if (b.dead || b.preso) return; b.preso = true; (this.daFare || (this.daFare = [])).push([b, t]); }
   // fra un fotogramma e l'altro: f(dati, x, z, yaw, oggetto) crea il modello; qui nasce il corpo
   sosta(dati, f) { const L = this.daFare; if (!L || !L.length) return; this.daFare = []; for (const [b] of L) { const c = b.item, D = dati(c._v); if (!D) { b.preso = false; b.car = 0; continue; } const o = this.ferma(D, c[0], c[1], c[2], c._y); this.world.takeParked(c); b.dead = true; if (f) f(o, c); } }
-  ferma(D, x, z, yaw, y = null) { const o = this.aggiungi(new (D.due ? this.Due : Telaio)(this, D, Object.create(sosta))).metti(x, z, yaw, y); o.mano = true; o.ritta = true; return o; }
+  ferma(D, x, z, yaw, y = null) { if (!D.due && REG_URTI.peso > 0) D = pesante(D, 1 + REG_URTI.peso / 2); const o = this.aggiungi(new (D.due ? this.Due : Telaio)(this, D, Object.create(sosta))).metti(x, z, yaw, y); o.mano = o.sta = true; o.ritta = true; return o; }
 }
 // si muove abbastanza da svegliare chi tocca? (la stessa soglia con cui ci si addormenta in js/telaio.js)
 const vivace = (t) => { const v = t.v, o = t.om, i = t.inp; return !!i && (i.gas > 0.02 || i.freno > 0.02) || v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + o[0] * o[0] + o[1] * o[1] + o[2] * o[2] > 0.0025; };

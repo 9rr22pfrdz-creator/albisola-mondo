@@ -5,6 +5,7 @@
 //     --guida reale|generosa   reale: gomme vere (di serie anche le poche prove fatte apposta con quella generosa). generosa: tutto con la guida permissiva,
 //                              e si giudica solo quello che deve valere anche così (ribaltamenti, cadute, norme, richieste); il resto è a titolo di notizia
 //     --falliti                stampa solo quello che non passa     --fonti            stampa anche da dove viene ogni numero
+//     --peso X  --assorbe X    le due finzioni: peso delle auto urtate (qui di serie 0, quello vero) e assorbimento dei cordoli (di serie quello del gioco; 0 è il vero)
 //     --radice DIR             un'altra copia di js/                --rif DIR          le moto sul modello di riferimento (moto_rif.mjs), per provare le prove
 //     --json FILE              scrive tutto quanto                  --processi 3
 // Chi guida qui è di due tipi: GuidaAuto / GuidaDue, cioè quello del gioco con la levetta, e un robot che impone l'angolo delle ruote come nelle prove di laboratorio.
@@ -22,6 +23,8 @@ let Telaio, G, Mondo, datiDi, DATI, GuidaAuto, DUE, DATI_DUE, GuidaDue, VIV_A, G
 async function carica() {
   ({ Telaio, G } = await js('telaio.js')); ({ Mondo, datiDi } = await js('telaio_mondo.js')); ({ DATI } = await js('telaio_dati.js')); ({ GuidaAuto } = await js('telaio_auto.js')); const TA = (await js('telaio_auto.js')).TIPI_AUTO, V = await prova('strada_voci.js'), d = await prova('telaio_due.js'); GEN_A = TA ? TA.find((t) => t[0] === 'Generosa')[1] : { presa: 1.45, aiuti: 0.9, mani: 1.35, controsterzo: 0.9, freni: 1.25, motore: 1.1 };
   if (d && d.Due) { DUE = d.Due; DATI_DUE = d.DATI_DUE || (await js('telaio_due_dati.js')).DATI_DUE; GuidaDue = d.GuidaDue; const T = d.TIPI_DUE || [], q = T.find((t) => t[0] === 'Generosa'); GEN_M = q ? q[1] : { presa: 1.45, aiuti: 1 }; } else { const v = await js('telaio_moto.js'); DUE = Telaio; DATI_DUE = DATI; GuidaDue = v.GuidaMoto; GEN_M = V && V.TIPI_MOTO ? V.TIPI_MOTO.find((t) => t[0] === 'Generosa')[1] : {}; }
+  // le finzioni dichiarate: le auto in sosta qui pesano quanto quelle vere; l'assorbimento dei cordoli resta di serie, perché passa comunque
+  const U = (await js('telaio_urti.js')).REG_URTI, ass = opz('assorbe', null); if ('peso' in U) U.peso = +opz('peso', 0); if (ass !== null) for (const [f, n, T] of [['telaio_auto.js', 'REG_AUTO', 'TIPI_AUTO'], ['telaio_due.js', 'REG_DUE', 'TIPI_DUE']]) { const m = await prova(f); if (m && m[n]) { m[n].assorbe = +ass; for (const t of m[T]) t[1].assorbe = +ass; } }
   if (RIF) Rif = await riferimento(RIF);
 }
 // il mondo della prova: un terreno (su) e degli ostacoli (coll), dentro il Mondo vero del gioco

@@ -14,15 +14,15 @@ const G = 9.81, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, 
 // sciolta: quanto la lascia muovere sotto di sé (0 la tiene ferma, 1 la segue) · equilibrio: aiuto da piano · dritto: busto in piedi da piano
 // aiuti: quanto intervengono i controlli accesi (a 0 è come spegnerli tutti). Gli interruttori, 1 acceso e 0 spento. abs: le ruote non si bloccano e il dietro non si alza, e in piega si frena
 // con la presa che resta · tc: il gas non fa partire il dietro · imp: antimpennata, il gas da solo non alza la ruota davanti (col peso indietro si impenna lo stesso)
-export const REG_DUE = { presa: 1, aiuti: 0.75, abs: 1, tc: 1, imp: 1, subito: 0.6, dolce: 1.7, pronta: 1, torna: 1, mani: 1, sciolta: 0.5, equilibrio: 0.7, corpo: 0.25, anticipo: 0.5, piega: 1, peso: 1, dritto: 0.85, impenna: 1, stoppa: 1, regge: 0.9, motore: 1, freni: 1, tiene: 1, svolte: 0 };
+export const REG_DUE = { presa: 1, aiuti: 0.75, abs: 1, tc: 1, imp: 1, subito: 0.6, dolce: 1.7, pronta: 1, torna: 1, mani: 1, sciolta: 0.5, equilibrio: 0.7, corpo: 0.25, anticipo: 0.5, piega: 1, peso: 1, dritto: 0.85, impenna: 1, stoppa: 1, regge: 0.9, motore: 1, freni: 1, tiene: 1, assorbe: 0.5, svolte: 0 };
 // Svolte in città (svolte, da 0 a 1): sotto i 40 all'ora (da, in m/s; un cinquantino prima), a levetta oltre la metà, chi guida la sdraia fino a 45 gradi anche se è uno scooter e usa quasi tutta
 // la presa che c'è. La presa è quella di sempre: è chi guida che osa di più. Sfuma fino ai 70 (a). frena: a gas chiuso rallenta un filo da sé. erba: finché è sdraiata così, su erba, terra e porfido
 // le gomme perdono meno, se no ogni aiuola presa in piega sarebbe una caduta. corpo: quanto aiuta il corpo da sdraiati, per buttarla giù e per rialzarla. piega: la curva che osa, in g (circa 45 gradi; chi già ne fa di più resta com’è); presa: quanta della presa che c’è (di solito 0,8)
 export const SVOLTE = { da: 11, a: 19.5, piega: 0.92, presa: 0.88, frena: 0.3, erba: 1, corpo: 0.5 };
 export const TIPI_DUE = [
   ['Equilibrata', { svolte: 1 }, 'Una moto vera con chi la sa guidare: risponde subito e perdona il giusto.'],
-  ['Reale', { aiuti: 0.45, subito: 0.5, dolce: 1.7, pronta: 0.82, torna: 0.85, mani: 0.75, sciolta: 0.8, equilibrio: 0.4, corpo: 0, anticipo: 0.2 }, 'Braccia normali e pochi aiuti: va accompagnata, e forte ci mette di più a piegarsi.'],
-  ['Generosa', { svolte: 1, presa: 1.2, aiuti: 1, subito: 0.5, dolce: 1.7, pronta: 1.15, torna: 1.3, mani: 1.25, sciolta: 0.3, equilibrio: 1, corpo: 0.7, anticipo: 1, piega: 1.1, peso: 1.15, regge: 1.3, freni: 1, tiene: 1.5 }, 'Più svelta e più ferma sotto di te: il corpo la butta giù, e perdona gas e freno in curva.'],
+  ['Reale', { aiuti: 0.45, subito: 0.5, dolce: 1.7, pronta: 0.82, torna: 0.85, mani: 0.75, sciolta: 0.8, equilibrio: 0.4, corpo: 0, anticipo: 0.2, assorbe: 0.25 }, 'Braccia normali e pochi aiuti: va accompagnata, e forte ci mette di più a piegarsi.'],
+  ['Generosa', { svolte: 1, presa: 1.2, aiuti: 1, subito: 0.5, dolce: 1.7, pronta: 1.15, torna: 1.3, mani: 1.25, sciolta: 0.3, equilibrio: 1, corpo: 0.7, anticipo: 1, piega: 1.1, peso: 1.15, regge: 1.3, freni: 1, tiene: 1.5, assorbe: 0.85 }, 'Più svelta e più ferma sotto di te: il corpo la butta giù, e perdona gas e freno in curva.'],
   ['Senza aiuti', { abs: 0, tc: 0, imp: 0, equilibrio: 0.3, sciolta: 0.8 }, 'Controlli elettronici spenti: gas e freno in piega vanno dosati, e la sportiva a tutto gas si alza da sola.']];
 // chiave, titolo, da, a, passo, unità, decimali, spiegazione (come MOTO_R in js/strada_voci.js)
 export const DUE_R = [
@@ -49,6 +49,8 @@ export const DUE_R = [
   ['stoppa', 'Stoppie: quanto si alza', 0, 2, 0.05, '', 2, 'Col peso avanti e il freno.'],
   ['regge', 'Quanto resta in equilibrio', 0, 3, 0.1, 's', 1, 'Se insisti oltre questo tempo, ti ribalti.'],
   ['tiene', 'Tenuta nelle botte', 0.5, 2, 0.05, '', 2, 'Quanto forte bisogna battere per cadere. A 1 bastano 17 all’ora persi in un colpo.'],
+  'La strada',
+  ['assorbe', 'Assorbimento della strada', 0, 1, 0.05, '', 2, 'Quanto marciapiedi, dossi e rallentatori scuotono la moto. A 0 come quella vera, con la ruota dietro che scalcia. Più alto: le sospensioni assorbono di più e resta giù.'],
   'Motore e freni',
   ['motore', 'Motore', 0.4, 2, 0.05, '', 2, 'A 1 è quello vero.'],
   ['freni', 'Freni', 0.4, 2, 0.05, '', 2, 'A 1 sono quelli veri.']];
@@ -75,7 +77,7 @@ export class GuidaDue {
   // al contrario: quanta levetta ci vuole per una certa curvatura (1/m, sinistra +). Serve ai piloti automatici. Destra +, come nei comandi
   levetta(t, k) { const Q = this.reg, D = t.D, v2 = Math.max(0.5, t.u * t.u / G), mu = D.ant.mu * Q.presa, ay = Math.abs(k) * v2, c0 = this.curva(D, mu, v2, 0), c1 = this.curva(D, mu, v2); let a = 0, b = 1; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if ((Q.subito * m + (1 - Q.subito) * m ** (1 + Q.dolce)) * lerp(c0, c1, sst(0.4, 0.9, m)) < ay) a = m; else b = m; } return k > 0 ? -b : b; }
   passo(t, h, inp) {
-    const D = t.D, Q = this.reg, R = t.R, A = t.ruote[0], B = t.ruote[1], m = t.m, L = D.wb, c = t.com || (t.com = { gas: 0 }), mgh = m * G * D.h; t.motK = Q.motore; t.aFx = null; t.tc = 1; t.Mas = t.Mal = t.Mim = 0;
+    const D = t.D, Q = this.reg, R = t.R, A = t.ruote[0], B = t.ruote[1], m = t.m, L = D.wb, c = t.com || (t.com = { gas: 0 }), mgh = m * G * D.h; t.assorbe = Q.assorbe; t.motK = Q.motore; t.aFx = null; t.tc = 1; t.Mas = t.Mal = t.Mim = 0;
     const gas = inp ? clamp(inp.gas || 0, 0, 1) : 0, peso = inp ? clamp(inp.peso || 0, -1, 1) : 0, u = t.u, v = Math.abs(u), ci = Q.svolte * (1 - sst(SVOLTE.da * D.calma, SVOLTE.a * D.calma, v)), su_ = Math.min(1, A.presa, B.presa), lh = Math.hypot(R[6], R[8]) || 1, fx = R[6] / lh, fz = R[8] / lh;
     const phi = Math.atan2(-R[1], R[4]), p = -(t.om[0] * fx + t.om[2] * fz), thM = Math.asin(clamp(R[7], -1, 1)), th = thM - this.pen, q = -(t.om[0] * fz - t.om[2] * fx), del = t.qj[2], dd = t.gu[7];   // piega (sinistra +), muso in su rispetto alla strada (pen: quanto sale; se no in salita, o con una ruota su un marciapiede, crederebbe di impennare e toglierebbe gas), sterzo
     this.tA = A.aria ? this.tA + h : 0; this.tB = B.aria ? this.tB + h : 0; const su0 = this.tA > 0.06, su1 = this.tB > 0.06, inAria = su0 && su1, ruota = su0 && !su1, ced = su1 && !su0; this.n++;   // un saltello su una buca non cambia il modo di guidare

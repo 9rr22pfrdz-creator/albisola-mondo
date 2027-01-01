@@ -13,6 +13,8 @@ export const AUTO_R = [
   'Motore e freni',
   ['motore', 'Motore', 0.4, 2, 0.05, '', 2, 'A 1 è quello di un’auto vera della stessa taglia.'],
   ['freni', 'Freni', 0.4, 2, 0.05, '', 2, 'La forza dell’impianto. Oltre un certo punto decidono le gomme.'],
+  'La strada',
+  ['assorbe', 'Assorbimento della strada', 0, 1, 0.05, '', 2, 'Quanto marciapiedi, dossi e rallentatori scuotono l’auto. A 0 come in quella vera. Più alto: le sospensioni assorbono di più e smette prima di ballare.'],
   'Ribaltarsi',
   ['raddrizza', 'Aiuto a non ribaltarsi', 0, 1, 0.05, '', 2, 'A 0 niente: è la fisica vera. Più alto: se l’auto si alza su un fianco qualcosa la spinge giù.'],
   ['inciampo', 'Cordoli presi di traverso', 0, 1, 0.05, '', 2, 'A 1 le ruote che ci sbattono di fianco inciampano come quelle vere. A 0 non ci si ribalta mai su un cordolo.']];
@@ -38,11 +40,13 @@ export const interi = (base, v) => { const { urti, ...w } = v; return { ...base,
 // la scelta in alto: la riga che la spiega
 export const CARATTERE = { auto: 'La simulazione: gomme e peso come le auto vere. Solo nelle svolte piano tiene un po’ di più.', moto: 'La simulazione: peso e gomme come le moto vere. Nelle svolte piano chi guida osa di più.', Generosa: 'La stessa fisica, ma tiene di più e perdona gli errori.', Vivace: 'La stessa fisica, con un quinto di presa in più.', Reale: 'Pochi aiuti: va accompagnata, e piega con calma.', 'Senza aiuti': 'Controlli elettronici spenti: se scappa la riprendi tu.', gioco: 'Com’è adesso nel gioco, per confrontare.', tuoi: 'Valori tuoi, regolati a mano.' };
 // comandi e camera: valgono per la pagina, non per la fisica
-export const COM0 = { zona: 0.1, dist: 1, rollio: 0.28, rollioCasco: 0.4, cede: 6, trema: 1, testa: 0.75, sguardo: 1, sobbalzi: 1 };
+export const COM0 = { zona: 0.1, dist: 1, rollio: 0.28, rollioCasco: 0.4, cede: 6, trema: 1, testa: 0.75, sguardo: 1, sobbalzi: 1, peso: 0.5 };
 export const COM_A = [
   'Levetta e camera',
   ['zona', 'Zona morta della levetta', 0, 0.3, 0.01, '', 2, 'Quanto si può muovere il pollice attorno al centro senza sterzare. Vale per telefono e controller.'],
-  ['dist', 'Distanza della camera', 0.6, 1.6, 0.05, '', 2, 'A 1 è quella di partenza.']];
+  ['dist', 'Distanza della camera', 0.6, 1.6, 0.05, '', 2, 'A 1 è quella di partenza.'],
+  'Gli altri veicoli',
+  ['peso', 'Peso delle auto urtate', 0, 1, 0.05, '', 2, 'A 0 quelle parcheggiate scivolano come quelle vere. Più alto: pesano di più e frenano con tutte e quattro le ruote, quindi le sposti meno e rallenti di più tu. Spingendole piano si spostano lo stesso. Vale dalla prossima auto che tocchi.']];
 export const COM_M = [...COM_A,
   ['rollio', 'Camera che si inclina', 0, 0.5, 0.01, '', 2, 'Quanta parte della piega fa anche la camera da dietro. A 0 l’orizzonte resta dritto.'],
   ['rollioCasco', 'Camera che si inclina, dal casco', 0, 1, 0.05, '', 2, 'La stessa cosa nella vista dal casco.'],

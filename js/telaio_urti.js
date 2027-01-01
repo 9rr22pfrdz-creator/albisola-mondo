@@ -9,7 +9,9 @@ import { PASSI, G, clamp, sst } from './telaio.js';
 // rimbalzo: quanto rende la lamiera a velocità alta (misurato 0,14) · molle: quanto rende di più da piano (i paraurti veri fino a 0,9: qui poco, non si rimbalza)
 // muro, lamiere: attrito contro un muro e fra due carrozzerie · terra: la scocca che striscia sull'asfalto · inciampo: quanto tiene un cordolo preso di
 // traverso (1 come uno vero; con 0 non ci si ribalta mai sui cordoli) · raddrizza: quanto aiuta a non capovolgersi (0 niente, 1 molto)
-export const REG_URTI = { rimbalzo: 0.14, molle: 0.3, muro: 0.2, lamiere: 0.45, terra: 0.46, inciampo: 1, raddrizza: 0 };
+// peso: le auto in sosta, quando le si urta. 0 come quelle vere (freno a mano dietro e prima marcia); fino a 0,5 si fermano anche le altre due ruote, come nelle auto col cambio automatico in P (se le si spinge a passo d'uomo cedono); e pesano
+// di più: un quarto a 0,5, la metà a 1. Una finzione voluta: in un gioco la botta si sente meno e le auto sembrano leggere · gomme: la presa delle auto in sosta, la stessa di chi guida
+export const REG_URTI = { rimbalzo: 0.14, molle: 0.3, muro: 0.2, lamiere: 0.45, terra: 0.46, inciampo: 1, raddrizza: 0, peso: 0.5, gomme: 1 };
 // resistenza della lamiera: N per m² di pianta entrata, per chilo di veicolo. Davanti e dietro vanno divise per la larghezza. PELLE: N per metro toccato, per chilo, che servono subito
 const PICCO = 0.055, DAV = 535, DIE = 450, LATO = 141, RUOTE = 1.5, PELLE = 14, PALO_D = 390, PALO_L = 300, DUE_D = 2200, DUE_L = 400, FONDO = 0.72;
 
@@ -95,10 +97,19 @@ export function scontro(a, b, C, h) {
   if (C.x > x0) { const q = Bb / (Ba + Bb); ammacca(a, C.ia, nx, nz, X, Z, C.x * q, w); ammacca(b, C.ib, -nx, -nz, X, Z, C.x * (1 - q), w); } return F;
 }
 
+// assorbimento della strada: per quanti passetti lavora dopo un colpo; quanto frena, al secondo, la salita, il beccheggio e il rollio (moto, poi auto)
+const SCOSSA = 240, ASS = [13, 12, 9, 9, 8, 8, 15];
 const SALTO = 0.26, DIR = [0, 0, 0, 0];
 // quota del terreno attorno a una ruota: a metri avanti e b a sinistra. Chi chiama ha messo in OC dove guardare (niente funzioni create a ogni sguardo)
 const OC = { w: null, x: 0, z: 0, fx: 0, fz: 0, lim: 0, alto: 0 };
 const H = (a, b) => OC.w.suolo(OC.x + OC.fx * a + OC.fz * b, OC.z + OC.fz * a - OC.fx * b, OC.lim), Hb = (a, b, se) => { const v = H(a, b); return v > OC.alto ? se : v; };
+// c'è qualcosa che scuote, attorno a questa ruota (di raggio q)? O uno spigolo solo, fra 2,5 e 25 cm, fra due sguardi vicini: se è fra gli ultimi due si guarda un passo più in là, perché il piede di una rampa
+// comincia uguale ma continua a salire (e se davanti c'è di più di quel che la ruota può salire, è una rampa ripida o un muro). O un dosso: davanti si comincia a salire di colpo, e prima di due metri si è già smesso, senza passare i 25 cm. Salite, gobbe lunghe e rampe dei salti no, di qualunque pendenza
+const scuote = (q, h0, a1, a2, b1, b2, c1, c2) => {
+  const s = 0.08 * q, a = Math.abs(a2 - a1), b = Math.abs(a1 - h0), c = Math.abs(h0 - b1), d = Math.abs(b1 - b2), L = Math.max(Math.abs(c1 - h0), Math.abs(h0 - c2)), M = Math.max(a, b, c, d); if (L > s && L < 0.25) return true;
+  if (M > s && M < 0.25 && a + b + c + d - M < 0.8 * M && H(0.8 * q, 0) <= a2 + 0.01 && H(0, 0) <= h0 + 0.01 && (M === a ? (H(1.15 * q, 0) - a2) * Math.sign(a2 - a1) < 0.3 * a : M !== d || (H(-1.15 * q, 0) - b2) * Math.sign(b2 - b1) < 0.3 * d)) return true;
+  if (a2 - a1 - (a1 - h0) * 0.78 < 0.035 * q) return false; const e = H(1.5, 0), m = Math.max(a2, H(0.5, 0), H(0.8, 0), H(1.1, 0), e) - h0; return m > 0.03 && m < 0.25 && Math.abs(H(1.9, 0) - e) < 0.03;
+};
 // per i gradini: quanto il terreno in un punto sta sopra il piano delle ruote di t, e dove tra A e B supera i 30 cm
 const piano = (t, x, z) => t.p[1] - t.h / t.R[4] - ((x - t.p[0]) * t.R[3] + (z - t.p[2]) * t.R[5]) / t.R[4], salto = (t, x, z) => { const y = piano(t, x, z); return t.w.suolo(x, z, y + 1.2) - y; };
 const spigolo = (t, ax, az, bx, bz) => { let a = 0, b = 1; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (salto(t, ax + (bx - ax) * m, az + (bz - az) * m) > 0.3) b = m; else a = m; } return (a + b) / 2; };
@@ -110,7 +121,7 @@ export const URTI = {
       if (piatte && r.N > 0) r.om *= 0.85;   // coricati: la gomma appoggia di fianco e striscia, non rotola
       const lx = r.x - d[0], ly = r.y0 - d[1], lz = r.z - d[2], hx = p[0] + R[0] * lx + R[3] * ly + R[6] * lz, hy = p[1] + R[1] * lx + R[4] * ly + R[7] * lz, hz = p[2] + R[2] * lx + R[5] * ly + R[8] * lz, cd = Math.cos(r.del), sd = Math.sin(r.del); let fx = R[6] * cd + R[0] * sd, fz = R[8] * cd + R[2] * sd; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l;
       const q = r.r, su0 = (q - r.D.tondo) * sb, lim = hy + su0 - q + 0.42, alto = hy + su0 - q + Math.min(0.32, q * 0.95); OC.w = this.w; OC.x = hx; OC.z = hz; OC.fx = fx; OC.fz = fz; OC.lim = lim; OC.alto = alto; let h0 = H(0, 0); if (h0 > alto) h0 = this.n < 2 ? hy - q : Math.min(h0, r.g0);   // più alto di così non ci si sale: è un muro (gradini, qui sotto)
-      const a1 = Hb(0.45 * q, 0, h0), a2 = Hb(0.8 * q, 0, a1), b1 = Hb(-0.45 * q, 0, h0), b2 = Hb(-0.8 * q, 0, b1), L = this.due ? 0.05 : 0.09, c1 = Hb(0, L, h0), c2 = Hb(0, -L, h0);
+      const a1 = Hb(0.45 * q, 0, h0), a2 = Hb(0.8 * q, 0, a1), b1 = Hb(-0.45 * q, 0, h0), b2 = Hb(-0.8 * q, 0, b1), L = this.due ? 0.05 : 0.09, c1 = Hb(0, L, h0), c2 = Hb(0, -L, h0); r.h0 = h0; if (this.assorbe > 0 && scuote(q, h0, a1, a2, b1, b2, c1, c2)) this.scossa = this.n + SCOSSA;
       if (!this.due) { if (r.cor) { if (hy + R[4] * r.s - q > r.cor.y - 0.015 || hx * r.cor.nx + hz * r.cor.nz - r.cor.c > 0.16) r.cor = null; } else { const da = a2 - h0 > 0.06 ? 1 : b2 - h0 > 0.06 ? -1 : 0; if (!da || !this.scalinata(r, hx, hz, fx, fz, da, h0)) this.cercaCordolo(r, hx, hz, fz, -fx, hy + R[4] * r.s - q, h0); } if (r.cor) { r.gX = hx; r.gZ = hz; r.gx = r.gz = 0; r.g0 = r.cor.g; this.fondo(r, hx, hz, h0, 1); continue; } }
       const e1 = q * 0.107, e2 = q * 0.4, moz = hy + R[4] * r.s + su0, pz = 2 / PASSI, vf = Math.abs(this.v[0] * fx + this.v[2] * fz) * pz, vt = Math.abs(this.v[0] * fz - this.v[2] * fx) * pz; let pmax = PICCO; let su = Math.max(h0, a1 - e1, a2 - e2, b1 - e1, b2 - e2, (c1 + c2) / 2), gx, gy = clamp((c1 - c2) / (2 * L), -0.6, 0.6);
       // uno spigolo davanti o dietro (più di 4 cm fra due sguardi): si cerca dov'è, e la ruota ci rotola sopra. La gomma si schiaccia sullo spigolo fino a un certo punto (PICCO, meno quanto entrerà prima del prossimo sguardo), poi è la ruota che sale
@@ -123,6 +134,15 @@ export const URTI = {
       if (this.n > 1 && sale) { pmax = Math.max(0.015, PICCO - (vf * Math.abs(gx) + vt * Math.abs(gy)) * 1.3); su = Math.min(su, moz - (q - pmax) * Math.sqrt(1 + gx * gx + gy * gy)); }
       r.g0 = su; r.gX = hx; r.gZ = hz; r.gx = gx * fx + gy * fz; r.gz = gx * fz - gy * fx; this.fondo(r, hx, hz, h0, piatte ? 0.5 : 1);
     }
+  },
+  // ---- ASSORBIMENTO DELLA STRADA, una finzione dichiarata (assorbe in REG_AUTO e REG_DUE: 0 niente, tutto vero). Per mezzo secondo dopo che una ruota ha preso uno spigolo basso o un dosso corto (scuote), un ammortizzatore
+  // che non c'è, fra la scocca e la strada, le toglie la spinta in su oltre quella che serve a salirci, e smorza beccheggio, dondolio e, nelle moto, lo scarto di lato. Frena soltanto, non spinge mai: sul liscio, nei salti e in impennata non fa niente. Intanto il fine corsa è più morbido (e nelle moto il freno in compressione): è da lì che viene il calcio della ruota dietro
+  assorbi() {
+    const k = this.assorbe; this.ass = 0; if (!(k > 0) || this.n > this.scossa || this.caduta || this.R[4] < 0.5) return; if (this.p[1] - this.h - this.ruote[0].h0 > 0.35) return;   // è già in volo: un salto resta un salto
+    const V = this.ruote, R = this.R, om = this.om, I = this.I, m = this.m, due = this.due, q = this.ass = k * Math.min(1, (this.scossa - this.n) / 120), g = this.guida, o = due && g ? g.o : null, l = Math.hypot(R[6], R[8]) || 1;
+    const pe = clamp(due ? (V[0].h0 - V[1].h0) / this.D.wb : (V[0].h0 + V[1].h0 - V[2].h0 - V[3].h0) / 2 / this.D.wb, -0.35, 0.35), su = this.v[1] - (this.v[0] * R[6] + this.v[2] * R[8]) / l * pe; if (su > 0) this.Fy -= Math.min(su * ASS[due ? 0 : 3] * q, G) * m;
+    const B = o && (o.alza || o.giuM) ? 0 : (om[0] * R[0] + om[1] * R[1] + om[2] * R[2]) * ASS[due ? 1 : 4] * q * (I[0] + (due ? m * 0.3 : 0)), A = ((om[0] * R[6] + om[1] * R[7] + om[2] * R[8]) + (due && g ? g.pr || 0 : 0)) * ASS[due ? 2 : 5] * q * I[2]; this.Mx -= R[0] * B + R[6] * A; this.My -= R[1] * B + R[7] * A; this.Mz -= R[2] * B + R[8] * A;
+    if (due) this.My += (G * Math.tan(clamp(this.lean, -0.9, 0.9)) / Math.max(4, this.vel) - om[1]) * ASS[6] * q * I[1];   // e la moto tira dritto, o continua la sua curva: un cordolo di sbieco non la gira
   },
   // su che cosa appoggia: quanto tiene, quanto frena chi ci rotola sopra, e che cos'è (js/telaio_mondo.js, FONDI: serve a chi fa polvere e rumore)
   fondo(r, x, z, y, k) { const W = this.w; r.presa = (W.presa ? W.presa(x, z, y) : 1) * k; r.rol = W.rotola || 0; r.fondo = W.fondo || 0; },
@@ -152,7 +172,7 @@ export const URTI = {
   cordoli(h) {
     for (const r of this.ruote) {
       const c = r.cor; if (!c) continue; const R = this.R, lx = r.x - this.d[0], ly = r.y0 - this.d[1] + r.s, lz = r.z - this.d[2], X = this.p[0] + R[0] * lx + R[3] * ly + R[6] * lz, Y = this.p[1] + R[1] * lx + R[4] * ly + R[7] * lz, Z = this.p[2] + R[2] * lx + R[5] * ly + R[8] * lz; if (Y - r.r > c.y - 0.01) continue;
-      const K = 300 * this.m, Fm = (c.F || 3 * REG_URTI.inciampo * c.ba) * this.m * G; let x = c.w - (X * c.nx + Z * c.nz - c.c); if (x <= 0) continue; if (K * x > Fm) { const d = x - Fm / K; c.c -= d; x -= d; if (!c.F && (c.sp += d) > 0.08 && c.ba < 0.9) { r.cor = null; r.salta = this.n + 240; continue; } } if (x > c.x) c.x = x; let F = K * Math.max(0, c.x - (c.x - x) / 0.04); if (F <= 0) continue; const y = c.y - 0.03; vel(this, X, y, Z); const L = F * (V_[0] * c.nx + V_[2] * c.nz) * h; if (L < 0) c.W -= L; else if (c.R + L > 0.05 * c.W) continue; else c.R += L;
+      const K = 300 * this.m, Fm = (c.F || 3 * (this.sta ? Math.min(REG_URTI.inciampo, 1 - 1.4 * Math.min(0.5, REG_URTI.peso)) : REG_URTI.inciampo) * c.ba) * this.m * G; let x = c.w - (X * c.nx + Z * c.nz - c.c); if (x <= 0) continue; if (K * x > Fm) { const d = x - Fm / K; c.c -= d; x -= d; if (!c.F && (c.sp += d) > 0.08 && c.ba < 0.9) { r.cor = null; r.salta = this.n + 240; continue; } } if (x > c.x) c.x = x; let F = K * Math.max(0, c.x - (c.x - x) / 0.04); if (F <= 0) continue; const y = c.y - 0.03; vel(this, X, y, Z); const L = F * (V_[0] * c.nx + V_[2] * c.nz) * h; if (L < 0) c.W -= L; else if (c.R + L > 0.05 * c.W) continue; else c.R += L;
       this.forza(c.nx * F, 0, c.nz * F, X, y, Z); segna(this, F * h * 0.5, X, y, Z, c.nx, c.nz, 0);
     }
   },
@@ -163,7 +183,7 @@ export const URTI = {
     for (let i = 0; i < V.length; i++) { const c = V[i]; if (c.veh || c.morto || (c.b && c.b.dead) || (c.w && c.w.dead)) continue; if (c.c) this.palo(c, h); else if (c.r) { const b = c.bb; if (b && (p[0] + rg < b[0] || p[0] - rg > b[2] || p[2] + rg < b[1] || p[2] - rg > b[3])) continue; this.muro(c, h, false); } else if (c.seg) this.muro(c, h, true); }
     if (!this.due) { if (v4) this.gradini(); if (this.gr) for (let i = 0; i < 12; i++) { const q = this.gr[i]; if (q && q.on) this.muro(q, h, true); } }
     for (let i = K.length - 1; i >= 0; i--) if (K[i].n > 12 || K[i].z > 24) { lasciaC(K[i]); K[i] = K[K.length - 1]; K.pop(); }
-    if (REG_URTI.raddrizza > 0 && !this.due && this.R[4] > 0.3 && this.R[4] < 0.95) { const l = this.lean, D = this.D, k = -REG_URTI.raddrizza * this.m * G * (D.tf + D.tr) / 4 * Math.sign(l) * clamp((Math.abs(l) - 0.3) * 4, 0, 1); this.Mx += this.R[6] * -k; this.My += this.R[7] * -k; this.Mz += this.R[8] * -k; }
+    const ra = this.sta ? Math.max(REG_URTI.raddrizza, Math.min(1, 2 * REG_URTI.peso)) : REG_URTI.raddrizza; if (ra > 0 && !this.due && this.R[4] > 0.3 && this.R[4] < 0.95) { const l = this.lean, D = this.D, k = -ra * this.m * G * (D.tf + D.tr) / 4 * Math.sign(l) * clamp((Math.abs(l) - 0.3) * 4, 0, 1); this.Mx += this.R[6] * -k; this.My += this.R[7] * -k; this.Mz += this.R[8] * -k; }
     this.botta(h);
   },
   conosce(c) { const K = this.cn; for (let i = 0; i < K.length; i++) if (K[i].c === c) return K[i]; return null; },
