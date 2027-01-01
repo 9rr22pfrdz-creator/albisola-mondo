@@ -531,10 +531,10 @@ export class Traffic {
   reroute(c) {
     const net = this.net, D = c.dest, R = c.route, base = R.slice(0, c.turn ? 2 : 1), A = base[base.length - 1];
     if (A === D.A && (c.turn || c.s < D.s - 1)) { c.route = base; return true; }
-    const T = net.toward(D.A, 1500); let best = null, bl = Infinity;
+    const T = net.toward(D.A, D.max || 1500); let best = null, bl = Infinity;
     for (const B of net.nodes[A.b].out) { if (B === A.rev) continue; const l = B === D.A ? 0 : T.len[B.id]; if (l < bl) { bl = l; best = B; } }
     if (!best) return false;
-    const N = [best]; for (let id = best === D.A ? -1 : T.nx[best.id], n = 0; id >= 0 && n < 200; id = T.nx[id], n++) N.push(net.arcs[id]);
+    const N = [best]; for (let id = best === D.A ? -1 : T.nx[best.id], n = 0; id >= 0 && n < 900; id = T.nx[id], n++) N.push(net.arcs[id]);
     if (N[N.length - 1] !== D.A) return false;
     c.route = base.concat(N); c.commit = -1; c.cm2 = -1; return true;
   }
@@ -558,6 +558,8 @@ export class Traffic {
     }
     return false;
   }
+  // (gt101) un mezzo mosso da fuori mentre era fermo al lavoro (js/rimozione.js) torna sulla corsia di A, a s, da dove si trova: ci rientra guidando
+  rimetti(c, A, s) { c.route = [A]; c.turn = null; c.s = clamp(s, A.c0 + 0.5, A.L - A.c1 - 0.5); c.v = 0; c.park = false; c.idle = c.block = c.wait = 0; c.ovB = null; c.commit = c.cm2 = c.stopDone = -1; c.res.length = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw }; this.riprende(c); }
   // fine del servizio: riparte a sirena e lampeggianti spenti, torna traffico qualunque (e sparisce quando nessuno guarda)
   release(c) { c.dest = null; c.zitta = false; c.park = false; c.beacon = false; c.call = false; c.vf = 0.95; c.cf = 0.97; c.keepT = 8; c.idle = 0; c.wait = 0; c.block = 0; c.stun = 0.5; }
 

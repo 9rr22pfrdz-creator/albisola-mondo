@@ -72,6 +72,8 @@ import { sellPrice, SIZEN, wakeHour, orario } from './home.js?v=gt100';
 import { MapView } from './mapview.js?v=gt100';
 import { Router, progress, say, fmtDist, drawArrow, diritta } from './nav.js?v=gt100';
 import { NavFX } from './navfx.js?v=gt100';
+import { Rimozione, TEMPI } from './rimozione.js?v=gt100';
+import { DEP } from './deposito.js?v=gt100';
 import { Rescue } from './rescue.js?v=gt100';
 import { Ombre, pendenza } from './ombre.js?v=gt100';
 import { Activities } from './activities.js?v=gt100';
@@ -347,7 +349,7 @@ function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; n
   const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o); if (car.rib) eredita(car, o); if (isTerra(NOW.veh) ? !car.fly : !isSea(NOW.veh) && !car.air) placeLeft(o);
   if (CORSA.on) CORSA.passa(o);   // (gt63) lasciato mentre rotolava ancora da solo: continua
   if (NOW.dead) { o.mine = false; o.wreck = true; if (isSea(NOW.veh)) o.sinkY = Math.max(0, -car.y); }   // un relitto bruciato non è più "mio": resta lì finché non si va via
-  while (LEFT.filter((q) => q.mine && !q.casa).length > 4) { const old = LEFT.find((q) => q.mine && !q.casa && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }   // quelli sul posto auto di casa non contano
+  const miei = LEFT.filter((q) => RIMO.conta(q) && q.mine); for (let i = 0; i < miei.length - 4; i++) miei[i].via = true;   // (gt101) oltre quattro i più vecchi vanno in deposito, senza sparire sotto gli occhi
 }
 const boxDist = (px, pz, x, z, yaw, L, W) => { const s = Math.sin(yaw), c = Math.cos(yaw), ex = px - x, ez = pz - z; return Math.hypot(Math.max(0, Math.abs(ex * c - ez * s) - W / 2), Math.max(0, Math.abs(ex * s + ez * c) - L / 2)); };
 // il veicolo su cui il personaggio può salire: il più vicino entro un passo e mezzo (la propria auto, una lasciata, una in sosta, una ferma nel traffico)
@@ -762,6 +764,7 @@ function recallVeh(id = 'mae') {
   const isIt = (M) => (mae ? !!VEHICLES[M.veh].hero : M.reg === id), name = mae ? 'La Maestrale GT' : VEHICLES[VEH[E.k]].n;
   const onFoot = ST.mode === 'foot', px = onFoot ? hero.x : car.x, pz = onFoot ? hero.z : car.z, a0 = onFoot ? hero.a : car.yaw;
   if (!onFoot && isIt(NOW) && !NOW.dead) { if (car.rib && car.rib.rovesciata) { toggleMenu(false); resetCar(); } else flash('Ci sei già sopra'); return; }   // (gt72) da ribaltati chiederla vale come rimettersi in strada
+  RIMO.libera((k, reg) => (mae ? !!VEHICLES[VEH[k]].hero : reg === id));   // (gt101) era sul carro attrezzi o in deposito
   // un punto della strada vicino e libero da altri veicoli: provo più avanti, poi dietro
   const busy = (x, z) => (!isIt(NOW) && Math.hypot(x - car.x, z - car.z) < 6) || LEFT.some((o) => !isIt(o.M) && Math.hypot(x - o.x, z - o.z) < 6) || traffic.cars.some((c) => !c.dead && Math.hypot(x - c.x, z - c.z) < 7);
   let r = null;
@@ -776,7 +779,7 @@ function recallVeh(id = 'mae') {
   }
   r = { a: ya };
   const fresh = () => { const M = mae ? vehModel(VEH.maestrale, G.heroC) : vehModel(VEH[E.k], E.c, null, E.t); if (!mae) { M.reg = id; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); } return M; };
-  if (NOW.dead) { leaveBehind(); NOW = fresh(); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x, z, r.a); car.y = y; }
+  if (NOW.dead) { leaveBehind(); const old = LEFT.find((q) => isIt(q.M) && !q.wreck); if (old) dropLeft(old, true); NOW = old ? old.M : fresh(); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x, z, r.a); car.y = y; }
   else if (isIt(NOW)) { car.place(x, z, r.a); car.y = y; }
   else {
     const old = LEFT.find((q) => isIt(q.M) && !q.wreck); let M = old ? old.M : null; if (old) dropLeft(old, true);
@@ -1007,6 +1010,20 @@ const GLASSES = new Glass(scene);   // i vetri trasparenti dei veicoli vicini (j
 quandoAuto(() => { dimentica(); rifaiAuto(); setTimeout(anticipa, 6000); }); rifaiAuto();
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad; crowd.corpi = new Corpi(crowd, { VEHICLES, max: isTouch || OPT.q === 'low' ? 2 : 4 });   // pedoni (js/peds.js)
 const RESCUE = new Rescue({ scene, world, crowd, traffic, dmgOf, prepara: (k, subito) => { chiediGuidata(VEHICLES[k].P, subito ? 0 : 60); prepara(k, subito ? 0 : 1); } }, VEH.ambulanza);   // l'ambulanza: solo dopo una strage (js/rescue.js)
+// (gt101) veicoli abbandonati: il carro attrezzi e il deposito alla Pace (js/rimozione.js, js/deposito.js)
+const vuoto = (M) => { const v = VEHICLES[M.veh].hero ? VEHICLES.findIndex((q) => !q.hero && !q.w && !q.two && !q.boat && !q.plane && !q.air && q.P) : M.veh; return { veh: v, color: 0, group: new THREE.Group(), wheels: [], tune: {}, eye: [0.6, 1.32], gone: true, dead: true, lamps: () => {}, night: () => {}, siren: () => {} }; };   // a piedi e senza un veicolo mio
+const RIMO = new Rimozione({
+  mio: (o) => {   // quello da cui sono sceso, se è lasciato in giro e fermo
+    if (ST.mode !== 'foot' || NOW.gone || NOW === awayM || isSea(NOW.veh) || isTerra(NOW.veh) || BOARD.on || CORSA.on || CADE.b || car.fly || car.air || car.speed > 0.3 || HLIVE.size && HOMES.some((d) => G.homes[d.id] && G.homes[d.id].spot && atSpot(car.x, car.z, G.homes[d.id].spot))) return null;
+    const v = VEHICLES[NOW.veh]; if (!o || o.M !== NOW) o = { M: NOW, L: v.L, W: v.W, m: v.m, mine: true }; o.x = car.x; o.y = car.y; o.z = car.z; o.yaw = car.yaw; o.wreck = !!NOW.dead; return o; },
+  cedi: () => { const M = NOW; leaveBehind(); NOW = vuoto(M); car.setSpec(specFor(NOW)); return LEFT.find((q) => q.M === M); }, scene, world, crowd, traffic, LEFT, G, prepara: RESCUE.prepara, lascia: (o) => dropLeft(o, true), butta: (o) => { dropLeft(o); scene.remove(o.M.group); },
+  scheda: (M) => ({ k: VEHICLES[M.veh].k, c: M.color, reg: M.reg || 0, t: packTune(M.tune), vd: M.dmg && !M.dead ? M.dmg.state() : null }),
+  crea: (e, x, y, z, a) => {
+    const vi = VEH[e.k], V = VEHICLES[vi]; if (!V || (V.hero && (VEHICLES[NOW.veh].hero || LEFT.some((q) => VEHICLES[q.M.veh].hero))) || (e.reg && (NOW.reg === e.reg || LEFT.some((q) => q.M.reg === e.reg)))) return null;   // ce n'è già uno in giro
+    const M = V.hero ? vehModel(VEH.maestrale, G.heroC) : vehModel(vi, e.c, null, e.t); if (!V.hero) M.group.traverse((m) => { if (m.isMesh) m.castShadow = true; }); if (e.reg && G.garage.some((g) => g.id === e.reg)) M.reg = e.reg;
+    scene.add(M.group); if (e.vd) { M.group.position.set(x, y, z); M.group.rotation.set(0, a, 0); dmgOf(M).restore(e.vd); } return RIMO.rilascia(M, x, y, z, a); },
+  rilascia: (M, x, y, z, a) => { const o = parkAt(M, x, y, z, a); world.dyn.push(...o.coll); LEFT.push(o); posa(o); return o; },
+  paga: (n, o) => { if (NOW !== o.M) return; n = Math.min(n, G.money); if (n > 0) addMoney(-n, 'deposito'); } }, VEH.carroattrezzi);
 const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false };   // lucciola in auto (più avanti, updateHire)
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
@@ -1323,7 +1340,7 @@ function gommaTonda(M) { if (M.tonda) return M.tonda; let t = 0.05; for (const w
 const OCC = new Occupants({ crowd, traffic, world, RIDE, peds: () => OPT.peds !== 'off' && ST.started, bikeDown, hero: () => (ST.mode === 'foot' ? hero : null), cam: () => camPos });
 const PEDAL = new HeroPedal(hero, HM), MOTO = new Pilota(hero, HM), RACKS = new BikeRacks(scene, world);   // biciclette: pedalata del giocatore, bici in sosta
 // chi sta al volante delle auto vicine, chi mi siede accanto, e io quando guido (js/drivers.js)
-const CABS = new Drivers({ crowd, traffic, world, OCC, cam: () => camPos, empty: (c) => RESCUE.list.some((m) => m.c === c && m.med.some((p) => p && !p.gone)) });
+const CABS = new Drivers({ crowd, traffic, world, OCC, cam: () => camPos, empty: (c) => RIMO.scesi(c) || RESCUE.list.some((m) => m.c === c && m.med.some((p) => p && !p.gone)) });
 OCC.cabs = CABS; OCC.ajar = (q) => { const M = q.dead ? null : traffic.promote(q, true); if (M) { M.group.position.set(q.x, q.y, q.z); M.group.rotation.set(0, q.yaw, 0); BOARD.ajar(M); } };
 const SEATED = new HeroSeat({ hero, HM, HERO });
 // (gt96) chi cade dalla moto, e la moto: corpi veri finché non si fermano (js/caduta.js)
@@ -1826,6 +1843,7 @@ const POIV = {
   idro: { near: 'L\'idrovolante', far: 1e9, edge: 1, mezzi: 1 },
   pista: { near: 'Campo di volo più vicino', far: 1e9, edge: 1, mezzi: 1 },   // (gt59 campo)
   eliporto: { near: 'Eliporto più vicino', far: 900, edge: 1, mezzi: 1 },
+  deposito: { near: 'Deposito veicoli', far: 900, edge: 1, fermo: 1 },   // (gt101)
   casa: { near: 'Casa tua più vicina', far: 1e9, edge: 1 },
   vendesi: { near: 'Casa in vendita più vicina', far: 300, fermo: 1 },
   velox: { near: 'Autovelox trovato più vicino', far: 300 },   // (gt71) le sfide: js/sfide.js
@@ -1857,6 +1875,7 @@ function poiAll() {
   for (const q of (SEAD && SEAD.ports) || []) L.push({ k: 'porto', x: q.x, z: q.z, n: q.zone ? 'Barche · ' + q.zone : 'Barche', t: 'Barche', cnt: q.n });   // dove sono ormeggiate le barche
   if (SEAD && SEAD.plane) L.push({ k: 'idro', x: SEAD.plane.x, z: SEAD.plane.z, n: 'Idrovolante', t: 'Idrovolante' });
   for (const q of CAMPI.poi()) L.push(q);   // (gt59 campo)
+  L.push({ k: 'deposito', x: DEP.ingresso[0], z: DEP.ingresso[1], n: 'Deposito', t: 'Deposito', cnt: G.dep.length });   // (gt101)
   for (const d of HOMES) L.push(d.own ? { k: 'casa', x: d.x, z: d.z, n: d.free ? 'Il tuo rifugio' : 'Casa tua', t: SIZEN[d.sz], d } : { k: 'vendesi', x: d.x, z: d.z, n: SIZEN[d.sz] + ' in vendita', t: euro(d.p), d });
   return L;
 }
@@ -2071,7 +2090,7 @@ LAV.metti(function* () {
   const W = autoProva();
   W.add(postoProva(), CER.campione());
   for (const m of CAMPI.scorte(new THREE.BoxGeometry(0.1, 0.1, 0.1))) W.add(m);   // (gt59 campo)
-  prova(PICK.scorte()); prova(RESCUE.scorte()); yield; prova(W); yield; prova(OCCHI.campione(NOW));   // (gt89) l'abitacolo
+  prova(PICK.scorte()); prova(RESCUE.scorte()); for (const m of RIMO.scorte(new THREE.BoxGeometry(0.1, 0.1, 0.1))) W.add(m); yield; prova(W); yield; prova(OCCHI.campione(NOW));   // (gt89) l'abitacolo
 }, 0, 'provini');
 genteReady(provaTutto);   // corpi della gente arrivati dopo
 // un modello coi suoi danni pronti: com'è, coi pezzi tagliati, col vetro dei fari scheggiato, bruciato
@@ -2215,6 +2234,7 @@ function drawMini(x, z, a) {
   }
   const FAN = SFIDE.fantasma.punto(); if (FAN) { const [bx, by, edge] = blip(FAN.x - x, FAN.z - z, R - 14); tondo(bx, by, edge ? 5 : 7, '#f4ecff', '#1c2430', 2); }   // (gt71 tempo) il fantasma della gara
   for (const o of RESCUE.blips()) { const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > span * span * 0.5) continue; const [bx, by] = blip(dx, dz, R - 12); tondo(bx, by, 7, (tnow / 260 | 0) % 2 ? '#ff3b30' : '#2f7bff', '#fff', 2.5); }   // l'ambulanza in servizio
+  { const o = RIMO.blip(); if (o) { const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz < span * span * 0.5) { const [bx, by] = blip(dx, dz, R - 12); tondo(bx, by, 7, (tnow / 400 | 0) % 2 ? '#ffb020' : '#7a4a00', '#fff', 2.5); } } }   // il carro attrezzi
   c.fillStyle = '#081226'; c.beginPath(); c.arc(MINI.nx, MINI.ny, 13, 0, 7); c.fill(); c.fillStyle = '#f3f1ea'; c.font = "700 18px 'GT Titoli',system-ui,sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', MINI.nx, MINI.ny + 1);
   miniFreccia(c, R, R + oy, D3 ? 1 - 0.22 * VM.inc : 1, 0);
 }
@@ -2872,7 +2892,7 @@ function devVeicolo(i, col, sali) {
   else if (isSea(NOW.veh)) return 'Scendi a terra, prima';
   else { const d = (v.L + mio.L) / 2 + 3; x = car.x + Math.sin(ha) * d; z = car.z + Math.cos(ha) * d; const r = world.nearestRoad(x, z, 12); if (r) { x = r.x; z = r.z; a = Math.cos(r.a - ha) < 0 ? r.a + Math.PI : r.a; } y = world.surfaceAt(x, z, car.y + 1.5); }
   const M = vehModel(i, col ?? v.col0 ?? vehicleColor(i, PAINT[(i * 5 + 3) % PAINT.length], ST.t)); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
-  const o = parkAt(M, x, y, z, a); world.dyn.push(...o.coll); LEFT.push(o); posa(o); while (LEFT.filter((q) => q.mine && !q.casa).length > 6) { const old = LEFT.find((q) => q.mine && !q.casa && q !== o && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
+  const o = parkAt(M, x, y, z, a); world.dyn.push(...o.coll); LEFT.push(o); posa(o); while (LEFT.filter((q) => q.mine && !q.casa && !q.dep).length > 6) { const old = LEFT.find((q) => q.mine && !q.casa && !q.dep && q !== o && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
   if (sali) carNow({ kind: 'left', o }); return '';
 }
 function devVuota(R) {
@@ -2944,7 +2964,7 @@ const CAPO = new Cappotto({ car, now: () => NOW, traffic, LEFT, hero, ST, LIFE, 
   sosta: looseParked, molle: (x, z, y) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && !(y - world.groundAt(x, z) > 0.8); }, promuovi: (c) => traffic.promote(c, true), ferro: () => !!SVI.fx.ferro, posto: (o, W, L) => exitSpot(o, W, L), bloccato: (o, df, ds) => { if (df > 0 && ds > 0 || muroFra(o.x, o.z, hero.x, hero.z, hero.y)) return true; vehBoxes(hero.boxes); const [x, z] = hero.pushOut(hero.x, hero.z); return Math.hypot(x - hero.x, z - hero.z) > 0.25; },
   tip: (k, t, s) => help.tip(k, t, s), pad: (dv) => { if (JOY.inUso) PAD.evento('urto', 4 + dv); } });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { get SCOCCHE() { return SCOCCHE; }, mediaDi, VERS, OMBLON, LONTANA, BAGLIORI, LUCE, FASCI, PRIMA: OCCHI, FILTRO, RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { if (ST.mode === 'foot') CADE.passo(dt); else { const a = Math.sin(car.yaw), b = Math.cos(car.yaw); VPRIMA[0] = a * car.u + b * car.v; VPRIMA[1] = b * car.u - a * car.v; } if (!CADE.b) car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, CADE, DUE, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { RIMO, DEP, TEMPI, get SCOCCHE() { return SCOCCHE; }, mediaDi, VERS, OMBLON, LONTANA, BAGLIORI, LUCE, FASCI, PRIMA: OCCHI, FILTRO, RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { if (ST.mode === 'foot') CADE.passo(dt); else { const a = Math.sin(car.yaw), b = Math.cos(car.yaw); VPRIMA[0] = a * car.u + b * car.v; VPRIMA[1] = b * car.u - a * car.v; } if (!CADE.b) car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, CADE, DUE, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, drawMini, mapOpen });
@@ -3067,7 +3087,7 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
     if (!LUCE.C) for (const d of INT.near) { const s = Math.sin(d.a), c = Math.cos(d.a), x = d.x + s * 0.9, z = d.z + c * 0.9; add(x, d.y + 2.1, z, 4.5, 0.45, WARM, Math.hypot(x - cx, z - cz) * 0.9); }   // porte dei negozi accese (in alta la luce delle vetrine sta nella trama)
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
     CAMPI.lampade(cx, cz, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d * 0.8));   // (gt59 campo)
-    RESCUE.lights(add, ST.t, cp);
+    RESCUE.lights(add, ST.t, cp); RIMO.lights(add, ST.t, cp);
   }
   if (cam === camera) fasci(cx, cz); else fariUpdate(FA); monumentiPasso(cp.x, cp.z, DN.lamps);
   if (cam === camera && MARE.oriz && DN.lamps > 0.01) torrentiLuci(cp);
@@ -3114,7 +3134,7 @@ function updateCrowd(dt) {
   CC.x = foot ? hero.x : car.x; CC.z = foot ? hero.z : car.z; CC.y = foot ? hero.y : car.y; if (SVI.cam) { CC.x = SVI.cam.x; CC.z = SVI.cam.z; CC.y = SVI.cam.suolo; }
   camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; CC.cam.x = camera.position.x; CC.cam.y = camera.position.y; CC.cam.z = camera.position.z; CC.cam.dx = _tv.x / l; CC.cam.dz = _tv.z / l;
   CC.hour = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
-  const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = car.rib ? car.rib.W : v.W; K.vt = NOW.veh; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v;
+  const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = car.rib ? car.rib.W : v.W; K.vt = NOW.veh; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v; if (NOW.gone) K.x = K.z = 1e6;
   CC.driving = !foot; CC.sola = CORSA.on; CC.hero = foot ? hero : null; CC.heroDown = foot && (hero.down > 0 || LIFE.dead); CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
   CC.hire = !foot && !v.two && !v.plane && !v.big && !NOW.dead && car.speed < 1.2 && !HIRE.p;   // fermo accanto a una lucciola: sale
   CC.aim = foot && ARM.firearm() && ARM.aim > 0.7;   // arma spianata: chi la vede si spaventa (gt60)
@@ -3160,7 +3180,12 @@ function updateOmbre() {
 const RC = { x: 0, z: 0, cam: null, t: 0, night: 0, traffic: true };
 function updateRescue(dt) {
   RC.x = CC.x; RC.z = CC.z; RC.cam = CC.cam; RC.t = ST.t; RC.night = DN.lamps; RC.traffic = OPT.traffic !== 'off';
-  RESCUE.update(dt, RC);
+  RESCUE.update(dt, RC); RC.foot = ST.mode === 'foot'; RIMO.update(dt, RC);
+  for (const e of RIMO.events) {
+    const vol = clamp(1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 60, 0, 1) ** 2; if (e.t === 'porta') audio.thud(e.v * Math.max(vol, 0.05));
+    else if (e.t === 'chiama') help.tip('carro', 'Veicolo lasciato in giro: il carro attrezzi lo porta al deposito alla Pace.', 9);
+    else audio.thud(0.8 * vol);
+  }
   for (const e of RESCUE.events) {
     const vol = clamp(1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 70, 0, 1) ** 2;
     if (e.t === 'door') audio.thud(e.v * Math.max(vol, 0.05));
@@ -3405,5 +3430,5 @@ function frame(now) {
 }
 // (gt94) le auto col modello loro (urtate, lasciate, la propria vista da fuori): js/scocche.js controlla che la carrozzeria si veda
 const SCOCCHE = new Scocche(renderer), CONSC = [];
-function conScocca() { CONSC.length = 0; for (const c of traffic.cars) if (c.own && !c.dead) CONSC.push(c.own); for (const o of LEFT) if (!VEHICLES[o.M.veh].hero) CONSC.push(o.M); if (ST.mode === 'car' && ST.cam !== 2 && !VEHICLES[NOW.veh].hero) CONSC.push(NOW); return CONSC; }
+function conScocca() { CONSC.length = 0; for (const c of traffic.cars) if (c.own && !c.dead) CONSC.push(c.own); if (RIMO.m && RIMO.m.M && RIMO.m.M.mat) CONSC.push(RIMO.m.M); for (const o of LEFT) if (!VEHICLES[o.M.veh].hero) CONSC.push(o.M); if (ST.mode === 'car' && ST.cam !== 2 && !VEHICLES[NOW.veh].hero) CONSC.push(NOW); return CONSC; }
 requestAnimationFrame(frame);

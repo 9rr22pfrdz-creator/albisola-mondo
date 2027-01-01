@@ -21,12 +21,13 @@ import { sopra } from './sopra.js?v=gt100';
 import { PONTI_PUNTI } from './ponti.js?v=gt100';
 import { LUCETO, LUCETO_PUNTI } from './luoghi_luceto.js?v=gt100';
 import { PACE, PACE_PUNTI } from './luoghi_pace.js?v=gt100';
+import { DEPOSITO_PUNTI } from './deposito.js?v=gt100';
 import { muriSalto } from './salti.js?v=gt100';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI, ...SUPERIORE, ...CAPO, ...LUCETO, ...PACE };
 // monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto
-const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...SUPERIORE_PUNTI, ...CAPO_PUNTI, ...PONTI_PUNTI, ...LEVANTE_PUNTI, ...PONENTE_PUNTI, ...NORD_PUNTI, ...LUCETO_PUNTI, ...PACE_PUNTI], LONTANI = [...SUPERIORE_LONTANI, ...PORTO_LONTANI, ...PAESI_LONTANI, ...CAPO_LONTANI];
+const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...SUPERIORE_PUNTI, ...CAPO_PUNTI, ...PONTI_PUNTI, ...LEVANTE_PUNTI, ...PONENTE_PUNTI, ...NORD_PUNTI, ...LUCETO_PUNTI, ...PACE_PUNTI, ...DEPOSITO_PUNTI], LONTANI = [...SUPERIORE_LONTANI, ...PORTO_LONTANI, ...PAESI_LONTANI, ...CAPO_LONTANI];
 // posti da tenere liberi: niente alberi, arredi, ombrelloni o auto ferme dentro monumenti, vasche, disegni a terra e cabine
 // (libero: metri attorno al punto; vuoti: [[x, z, r], …] quando il cerchio attorno al punto non basta; muri: funzione (w) che dice
 // quali muretti e recinzioni dei dati (d.wl) il luogo ridisegna per conto suo: finiscono in d.wlx invece che nei muri generici)

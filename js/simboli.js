@@ -8,6 +8,7 @@ const FISSI = {
   auto: ['tuoi', 'Veicoli', 'auto', 0, 0], casa: ['tuoi', 'Case', 'casaTua', 0, 0], missione: ['missioni', 'Missioni', 'spunta', 0.2, 0], obiettivo: ['obiettivi', 'Obiettivi', 'bersaglio', 0.2, 0],
   ps: ['servizi', 'Pronto soccorso', 'ospedale', 1, 0], farmacia: ['servizi', 'Farmacie', 'croce', 6, 0.3], benzina: ['servizi', 'Distributori', 'benzina', 6, 0.3],
   officina: ['motori', 'Officine', 'chiave', 3, 0], gommista: ['motori', 'Gommisti', 'gomme', 5, 0.3], conc: ['motori', 'Concessionari', 'auto', 5, 0.3], concm: ['motori', 'Saloni di moto', 'moto', 5, 0.3], ricettatore: ['motori', 'Ricettatore', 'scambia', 2, 0],
+  deposito: ['motori', 'Deposito', 'deposito', 3, 0],
   armeria: ['armi', 'Armerie', 'pistola', 3, 0], arma: ['armi', 'Da raccogliere', 'pistola', 7, 0.35], giubbotto: ['armi', 'Da raccogliere', 'scudo', 7, 0.35],
   gara: ['sfide', 'Gare', 'bandiera', 2, 0], velox: ['sfide', 'Autovelox', 'velox', 6, 0.2], anelli: ['sfide', 'Anelli in volo', 'anelli', 4, 0], lanci: ['sfide', 'Lanci di precisione', 'bersaglio', 4, 0],
   porto: ['mezzi', 'Barche', 'barca', 4, 0.15], idro: ['mezzi', 'Idrovolante', 'aereo', 4, 0.1], pista: ['mezzi', 'Campi di volo', 'aereo', 4, 0], eliporto: ['mezzi', 'Eliporti', 'elicottero', 4, 0.15],

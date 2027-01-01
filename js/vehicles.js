@@ -260,6 +260,7 @@ export const VEHICLES = [
   { k: 'melissa', n: 'Melissa', casa: 'Tisana', d: 'SUV elettrico', s: 'elettrica_a', gen: 'elettrica', con: { lampo: [0.1, 0.155], cinghiale: [0.24, 0.255] }, m: 2000, ev: { T: 540, P: 324 }, vl: 217, fin: 9.5, cx: 0.72, mu: 1.2, br: 1.08, h: 0.5, tr: 'int', cyl: 0, voce: 'doppia', val: 43000, pal: 'elettriche' },
   { k: 'terzetto', n: 'Terzetto', casa: 'Alfonsina', d: 'scoperta d\'epoca', s: 'spider', gen: 'classica', con: 'camoscio', w: 0.055, tw: 0.02, zo: { porto: 3, colline: 0.6 }, m: 1020, tq: 0.456, rl: 6000, fin: 4.65, cx: 1.23, mu: 0.98, br: 0.72, old: 0.3, g5: true, tr: 'post', val: 27000, pal: 'epoca' },
   { k: 'biglia_l', n: 'Cinquantina Comitiva', casa: 'Fiaccola', d: 'piccola monovolume tonda', s: 'monovolume', mod: 'biglia_l', o: { L: 4.15, W: 0.89, hr: 1.665, hh: 1, hb: 1.1, dA: 0.92, dB: 1.74, eC: 0.3, eD: 0.1, yD: 1.11, fa: 0.82, ra: 0.72, y0: 0.17, tw: 0.8, bz: -0.165, zf: 0.86, zd: -1.18 }, gen: 'famiglia', con: 'nido', w: 1.48, tw: 1.405, m: 1315, tq: 0.361, fin: 5.85, cx: 0.87, mu: 1.04, br: 0.88, h: 0.54, voce: 'gasolio', val: 13000, pal: 'pastello', bic: 2 },
+  { k: 'carroattrezzi', n: 'Carro attrezzi', casa: 'Ivano', d: 'soccorso stradale', s: 'camion', mod: 'carroattrezzi', o: { cargo: 1.15 }, gen: 'servizio', w: 0, tw: 0, m: 7500, tq: 1.8, mu: 0.88, br: 2.6, h: 1.1, fin: 6.2, tr: 'post', voce: 'gasolio', col: '#e2a61e', val: 48000, big: true, ponte: true },   // (gt101) js/rimozione.js
 ];
 // nome per intero, con la casa davanti: solo al concessionario (js/dealer.js); in strada, in garage e nelle missioni resta v.n
 export const nomeCasa = (v) => (v.casa && !v.n.startsWith(v.casa) ? v.casa + ' ' + v.n : v.n);
@@ -629,6 +630,20 @@ export const loKey = (i) => vehLo(i).key;
 // nella scheda grafica per sempre
 const RUOTE2 = new Map(), ruote2 = (i) => { let g = RUOTE2.get(i); if (!g) { const P = VEHICLES[i].P; RUOTE2.set(i, g = [bikeWheelGeo(P, true), P.bici ? biciCrankGeo(P, true) : null]); } return g; };
 
+// pianale del carro attrezzi, nelle quote del mezzo (z da -3.56 a 1.46, piano di carico a 1.075); posizione e giro li dà js/rimozione.js
+let PONTE = null;
+function faiPonte() {
+  if (!PONTE) {
+    const B = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), L = [];
+    L.push([B(-1.135, 1.135, 1.0, 1.06, -3.56, 1.46), 0]); for (let z = -3.4; z < 1.4; z += 0.3) L.push([B(-1.05, 1.05, 1.06, 1.075, z, z + 0.05), 0]);   // piano e nervature
+    for (const s of [-1, 1]) { const x = s > 0 ? [1.075, 1.135] : [-1.135, -1.075]; L.push([B(...x, 1.06, 1.15, -3.56, 1.46), 1]); L.push([B(...(s > 0 ? [0.5, 0.62] : [-0.62, -0.5]), 0.9, 1.0, -3.5, 1.4), 2]); }
+    L.push([B(-0.28, 0.28, 1.06, 1.3, 1.1, 1.42), 2]); L.push([new THREE.CylinderGeometry(0.1, 0.1, 0.5, 12).rotateZ(Math.PI / 2).translate(0, 1.22, 1.0), 1]);   // verricello
+    const M = [[0x8d9196, 0.45, 0.6], [0xe2a61e, 0.55, 0.1], [0x2a2d30, 0.7, 0.3]].map(([color, roughness, metalness]) => new THREE.MeshStandardMaterial({ color, roughness, metalness }));
+    PONTE = M.map((mat, k) => { const P = [], N = [], I = []; for (const [g, q] of L) if (q === k) { const o = P.length / 3; P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (const i of g.index.array) I.push(i + o); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return [g, mat]; });
+  }
+  const G = new THREE.Group(); for (const [g, m] of PONTE) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; G.add(q); } return G;
+}
+
 // ---- veicolo guidabile (non la Maestrale, che ha il suo modello): scocca + quattro ruote che girano e sterzano
 export function driveModel(i, colorHex) {
   const v = VEHICLES[i], P = v.P; if (P.air) return airModel(P, i, colorHex);   // velivoli: le parti mobili le tiene il loro rig (js/aerei.js)
@@ -658,8 +673,9 @@ export function driveModel(i, colorHex) {
     const pinza = m && pinzaAuto(m, P, x, !front); if (pinza) { steer.add(new THREE.Mesh(pinza, mat)); }   // sterza ma non gira
   }
   const g = m && alaDiSerie(m); let ala = null; if (g) { ala = new THREE.Mesh(g, mat); ala.castShadow = true; ala.userData.pezzo = g.userData.pz[0]; group.add(ala); }   // alettone di serie: l'officina lo toglie per montarne un altro (js/tunelook.js)
+  const ponte = v.ponte ? faiPonte() : null; if (ponte) group.add(ponte);   // (gt101) il pianale del carro attrezzi scorre e si inclina: nel modello intero è un pezzo a parte
   for (const q of m ? lentiAuto(m) : []) { const l = new THREE.Mesh(q, LENTE); l.renderOrder = 4; l.userData.pezzo = q.userData.pz[0]; l.userData.lente = true; group.add(l); }   // vetri dei fari
-  return { group, wheels, mat, u: mat.userData.u, veh: i, ala, dis: !!m, bozza };
+  return { group, wheels, mat, u: mat.userData.u, veh: i, ala, dis: !!m, bozza, ponte };
 }
 driveModel.cache = new Map();
 export const haDrive = (i) => driveModel.cache.has(i);   // la geometria guidabile è già fatta

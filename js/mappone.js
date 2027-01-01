@@ -51,6 +51,7 @@ function riga(q, H) {
     case 'idro': return 'Decolla dall\'acqua';
     case 'pista': { const c = q.campo, p = c.pista[0], n = c.posti.length; return `Pista ${Math.round(Math.hypot(p.bx - p.ax, p.bz - p.az) / 10) * 10} m` + (n ? ` · ${n} aerei` : ''); }
     case 'eliporto': { const n = q.campo.eliporti.length; return `${n} ${n === 1 ? 'piazzola' : 'piazzole'}`; }
+    case 'deposito': return q.cnt ? `${q.cnt} ${q.cnt === 1 ? 'veicolo' : 'veicoli'} da riprendere` : 'Vuoto';
     case 'casa': return 'Dormi e salva';
     case 'vendesi': return euro(q.d.p) + (q.d.sea ? ' · vista mare' : '');
     case 'auto': return q.call ? 'Appena arrivata' : '';
