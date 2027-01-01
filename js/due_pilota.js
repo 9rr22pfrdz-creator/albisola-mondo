@@ -49,7 +49,8 @@ export class PilotaDue {
     // accelerazioni sentite in sella (m/s², rad/s²), ripulite
     const a1 = clamp((u - this.u0) / dt, -14, 14), p = clamp((phi - this.l0) / dt, -6, 6), pp = clamp((p - this.p0) / dt, -60, 60), av = clamp((vy - this.vy0) / dt, -40, 40); this.u0 = u; this.l0 = phi; this.p0 = p; this.vy0 = vy; this.ax += (a1 - this.ax) * min(1, dt * 14); this.pp += (pp - this.pp) * min(1, dt * 16); this.az += (av - this.az) * min(1, dt * 40);
     const s = -clamp(I.sterzo || 0, -1, 1), peso = clamp(I.peso || 0, -1, 1), piano = 1 - sst(K.piano * 0.45, K.piano, km), forte = sst(K.forte, K.forte + 55, km) * K.sporge, medio = sst(25, 70, km), curva = clamp(r * u / 9.81, -1.2, 1.2), att = M.appigli, sport = M.misure.tipo === 'sport' ? 1 : 0, scoot = att.piatta ? 1 : 0;
-    // ---- le molle, in ordine di partenza
+    // ---- le molle, in ordine di partenza. Con la moto salda (salda in js/telaio_due_guida.js) chi guida non ci balla sopra
+    { const g = t.guida && t.guida.reg, c = g ? clamp(g.salda || 0, 0, 1) : 0; m.bu.z = 0.38 + 0.55 * c; m.su.z = 0.35 + 0.6 * c; m.av.z = 0.5 + 0.45 * c; }
     // lo sguardo va dove si vuole andare, non dove la moto sta già girando: arriva prima di lei, e all’uscita si raddrizza prima
     const sg = m.sg.va(clamp(0.5 * s * (1 - 0.4 * sst(15, 45, abs(u))) * sst(1, 4, abs(u)) + 0.42 * (0.3 * curva + 0.6 * s * sst(1, 4, u)) + (abs(u) < 3 ? 0.9 * t.ruote[0].del : 0), -0.75, 0.75) * K.sguardo, dt), sp = m.sp.va(s * sst(3, 10, abs(u)), dt), misto = clamp(0.55 * s + 0.65 * phi, -1, 1);
     const fuori = m.ba.va(misto * (forte * 0.26 + medio * (sport ? 0.045 : 0.025)) * (scoot ? 0.5 : 1), dt), hx = m.lat.va(v.lat !== undefined ? clamp(v.lat, -0.2, 0.2) : fuori, dt);
