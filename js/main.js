@@ -1,4 +1,5 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
+import { CARTELLI } from './suoli.js?v=gt100';
 import { rifate, immagine } from './leggera.js?v=gt100';
 import * as THREE from 'three';
 import { World, makeTextures, makeMaterials } from './world.js?v=gt100';
@@ -129,6 +130,7 @@ loadGente('?v=' + V).catch(() => {});   // corpi e trame della gente (js/gente.j
 status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
 // nomi delle zone (tools/build_zones.py); senza il file il gioco va lo stesso
+const attesaCartelli = fetch('data/cartelli.json?v=' + V).then((r) => (r.ok ? r.json() : null)).then((L) => { CARTELLI.L = L; }).catch(() => {});   // (gt101) stop e precedenze dipinti: servono prima del primo riquadro
 const ZONES = await fetch('data/zones.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // officine col portone aperto (tools/garages.mjs): [x, z, 0 officina / 1 gommista, nome, direzione verso l'interno] per le icone
 // delle mappe e per tenere sgombro lo spazio davanti (World.clearWays)
@@ -150,6 +152,7 @@ const SFD = await fetch('data/sfide.json?v=' + V).then(r => r.ok ? r.json() : nu
 const SCALE = await fetch('data/scale.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 const SEAD = await fetch('data/barche.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 // (gt59 campo) campi di volo ed eliporti (tools/spianate.py): piste, hangar, posti dei velivoli
+await attesaCartelli;
 const PISTE = await fetch('data/piste.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 const VPISTE = PISTE;   // (gt59 velivoli) lo stesso file
 // partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti

@@ -171,6 +171,14 @@ export function posaSegni(sg, P, C, U, quota) {
   }
 }
 
+// (gt101) stop e dare precedenza dove non ce n'erano (data/cartelli.json, tools/segnaterra.mjs), nel riquadro d. L si carica prima del mondo (js/main.js)
+export const CARTELLI = { L: null };
+export function cartelli(d, q) {
+  if (!q || d.carte) return; d.carte = 1; const s = d.su || (d.su = {});
+  if (q.via.length) d.dec = d.dec.filter((e) => !(e[1] === 0.4 && q.via.some((v) => Math.abs(v[0] - e[5][0]) < 0.06 && Math.abs(v[1] - e[5][1]) < 0.06)));
+  d.dec = d.dec.concat(q.dec); s.sg = (s.sg || []).concat(q.sg);
+}
+
 // ---------------------------------------------------------------- i dati nuovi dentro quelli del riquadro (una volta sola)
 export function unisci(d) {
   innesta(d); if (d.pv) righe(d); const s = d.su; if (!s || s.ok) return d; s.ok = 1; const no = s.no || {}, vicino = (L, x, z, r) => L.some((q) => Math.abs(q[0] - x) < r && Math.abs(q[1] - z) < r);

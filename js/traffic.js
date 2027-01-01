@@ -98,7 +98,7 @@ export class Net {
       A.ctl = A.ctl.filter((q) => q[1] !== 0);
     }
     for (const n of N) if ((n.f & 1) && n.inn.length) { let b = n.inn[0]; for (const A of n.inn) if (A.rank > b.rank) b = A; n.sig = { ax: b.ex, az: b.ez, off: (n.i * 7.3) % 39 }; }
-    this.cartelli();
+    this.cartelli(); if (j.dip) { const D = new Map(j.dip); for (const A of arcs) A.dip = D.get(A.e * 2 + (A.fw ? 1 : 0)) || 0; }   // riga dipinta più indietro (prima delle strisce pedonali): tools/segnaterra.mjs
     // rango di precedenza di ogni ramo al suo incrocio: rotonda > strada più importante > chi prosegue dritto > chi ha il segnale
     for (const A of arcs) {
       const n = N[A.b]; let thru = false;
@@ -224,7 +224,7 @@ export class Net {
       cl.push([s, t, d]);
     }
     cl.sort((p, q) => p[0] - q[0]);
-    return { id: 0, e: ei, a: fwd ? a : b, b: fwd ? b : a, n, X, Z, Y, S, TX, TZ, NX, NZ, L, hw, rank, ow: !!ow, fw: fwd, toll: null, f, name: ni, lane, sor, ml, vmax: v, ctl: cl, rev: null, cars: [], ok: true, q: null, c0: 0, c1: 0, pri: 0, yt: 0, noY, sx: 0, sz: 1, ex: 0, ez: 1 };
+    return { id: 0, e: ei, a: fwd ? a : b, b: fwd ? b : a, n, X, Z, Y, S, TX, TZ, NX, NZ, L, hw, rank, ow: !!ow, fw: fwd, toll: null, f, name: ni, lane, sor, ml, vmax: v, ctl: cl, rev: null, cars: [], ok: true, q: null, c0: 0, c1: 0, pri: 0, yt: 0, finto: false, dip: 0, noY, sx: 0, sz: 1, ex: 0, ez: 1 };
   }
 
   // punto della corsia a distanza s lungo l'arco, spostato di off metri a destra
@@ -295,7 +295,7 @@ export class Net {
       for (const P of Q) for (let i = 0; i < P.length; i += 4) if ((P[i] - o.x) ** 2 + (P[i + 1] - o.z) ** 2 < 24) for (let g = 2; g >= 0; g--) { const m = g * 0.25 - 0.1 + (imm ? 0.05 : 0); if (dentro(F, 0, P, i, m) || dentro(P, i, F, 0, m)) { c = Math.max(c, imm ? (3 - g) * 9 : [12, 4, 1.5][g]); if (g === 0) toc++; } else break; }
       c += q + b0 + toc * 3; if (c < bc) { bc = c; best = q; A.ld = ld; }
     }
-    return A.ln = best;
+    return A.ln = Math.max(best, Math.min(A.dip || 0, Math.max(0, e - A.c0 - 3)));
   }
   // semaforo d'incrocio visto dal ramo A: 0 rosso, 1 giallo, 2 verde (due fasi, una per asse)
   sigState(n, A, t) {
