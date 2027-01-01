@@ -8,9 +8,9 @@
 // passano in deposito appena nessuno guarda. Il deposito tiene otto veicoli: il nono manda via il più vecchio. Un relitto bruciato va via e basta.
 // Il carro lo manda il traffico (Traffic.dispatch); da fermo lo muove questo modulo, che prende in prestito dai soccorsi (js/rescue.js) posti e passi.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt101';
-import { Rescue } from './rescue.js?v=gt101';
-import { DEP, qua } from './deposito.js?v=gt101';
+import { VEHICLES } from './vehicles.js?v=gt102';
+import { Rescue } from './rescue.js?v=gt102';
+import { DEP, qua } from './deposito.js?v=gt102';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const TEMPI = { strada: 300, altrove: 600, via: 60, pausa: 75 };   // secondi: le due attese, quanto si deve stare lontani, fra un carro e l'altro

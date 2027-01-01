@@ -4,9 +4,9 @@
 //   crowd.corpi = new Corpi(crowd, { VEHICLES, max });   max: quanti corpi veri insieme; oltre quel numero, o lontano, resta il volo semplice di prima
 //   corpi.parti(p, { v, spin, b, muso, passa })   v [x, y, z] m/s; b: il veicolo (scatola di crowd.boxes) che l'ha preso; muso: col davanti; passa: il veicolo gli passa sopra
 //   corpi.passo(p, dt)   finché p.fis c'è;   p.lancio: la posa in cui è rimasto, la legge js/gente.js
-import { Fisica, SCHIANTO, Investe, veicolo, forma, dintorni } from './schianto.js?v=gt101';
-import { Abbandono } from './anatomia.js?v=gt101';
-import { ruota } from './fisica.js?v=gt101';
+import { Fisica, SCHIANTO, Investe, veicolo, forma, dintorni } from './schianto.js?v=gt102';
+import { Abbandono } from './anatomia.js?v=gt102';
+import { ruota } from './fisica.js?v=gt102';
 const hyp = Math.hypot, TRONCO = new Set(['hips', 'sp3', 'head']), LONTANO = 60;
 export class Corpi {
   constructor(crowd, o) { this.C = crowd; this.W = crowd.world; this.V = o.VEHICLES; this.max = o.max || 4; this.vivi = new Set(); this.cam = null; }

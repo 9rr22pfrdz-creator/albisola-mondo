@@ -5,7 +5,7 @@
 // (gt99) Ogni versione si prepara per TUTTE le combinazioni di materiale e forma incontrate (js/provini.js, `visti`), non una per nome: i materiali semplici si
 // chiamano tutti uguale, e quelli saltati nascevano in partita al cambio di luce (sul Mac fino a due secondi). Si provano con un doppione del materiale: quelli
 // veri si cambiano, pochi per fotogramma, solo quando sono pronti tutti.
-import { tipoDi } from './provini.js?v=gt101';
+import { tipoDi } from './provini.js?v=gt102';
 const NOMI = [['SENZA_LUCI', 1], ['SENZA_OMBRA', 2]];
 const TUTTE = [0, 1, 2], veste = (D, v) => { for (const [n, b] of NOMI) if (v & b) D[n] = ''; else delete D[n]; return D; };
 export class Versioni {

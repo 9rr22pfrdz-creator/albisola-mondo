@@ -5,7 +5,7 @@
 // dopo la vernice si disegna senza badare a che cosa ha davanti (e senza colore, non si vede). Se nemmeno così ne arriva un punto è guasta: si rifà la sua copia nella scheda grafica e
 // si scrive che cos'era successo (Sviluppatore, Dati e prove).
 import * as THREE from 'three';
-import { FACCE } from './models.js?v=gt101';
+import { FACCE } from './models.js?v=gt102';
 
 const ROVESCI = new Set([...FACCE.values()].flat());
 const _v = new THREE.Vector3();

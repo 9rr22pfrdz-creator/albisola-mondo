@@ -1,11 +1,11 @@
 // Palestra, la guida libera (palestra.html, scheda Guida): un piazzale con coni, scatoloni, bidoni, auto ferme, marciapiede, muro, muretto e rampa.
 // Moto e scooter usano js/duerote.js, le auto la guida del gioco con gli urti di js/impatto.js. Chi cade dalla moto diventa un corpo (js/schianto.js).
 import * as T from 'three';
-import { corpo, scatola } from './fisica.js?v=gt101';
-import { SCHIANTO, motoLibera, disarciona, travolto } from './schianto.js?v=gt101';
-import { SELLA, X0 } from './palestra_urti.js?v=gt101';
+import { corpo, scatola } from './fisica.js?v=gt102';
+import { SCHIANTO, motoLibera, disarciona, travolto } from './schianto.js?v=gt102';
+import { SELLA, X0 } from './palestra_urti.js?v=gt102';
 import { PERSONA } from 'palestra:persona';
-import { Pilota } from './pilota.js?v=gt101';
+import { Pilota } from './pilota.js?v=gt102';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), qd = new T.Quaternion(), vd = new T.Vector3();
 export const MEZZI = { 'Moto naked': ['falco', 0xc22f1e], 'Moto sportiva': ['saetta', 0x2456a6], 'Moto da enduro': ['stambecco', 0xf0a020], 'Scooter 50': ['zanzara', 0xe8b62a], 'Scooterone': ['gabbiano', 0x9aa3a8], 'Berlina': ['ponente', 0x2f6fae], 'Citycar': ['pulce', 0xe8b62a], 'Coupé': ['falesia', 0xb3261e], 'Supersportiva': ['squalo', 0xf0c419], 'Fuoristrada': ['camoscio', 0x5b6b3a], 'Furgone': ['mulo', 0xe9e9e6] };
 export const LUOGHI = ['Piazzale', 'Autostrada'];
