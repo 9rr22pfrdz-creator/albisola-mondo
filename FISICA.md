@@ -31,14 +31,13 @@ La pagina toglie solo la zona morta della levetta (0,10, si regola). La curva la
 passano da una rampa morbida, 0,4 s da zero a tutto.
 
 ## I caratteri
-In alto nella pagina ci sono tre scelte; nel pannello ci sono tutti, e i cursori.
+Si scelgono nella scheda Guida del pannello: decidono tutti i valori, e i cursori ne cambiano alcuni sopra. «Senza aiuti» resta nei file e nelle prove, ma nella pagina non c'è più: bastano gli interruttori.
 
 | | Auto | Moto |
 |---|---|---|
 | di serie | Realistica: gomme e pesi veri, aiuti di serie | Equilibrata: gomme vere, chi guida è bravo |
 | più facile | Generosa: un terzo di presa in più, si raddrizza da sola | Generosa: un quinto di presa in più, regge gli errori |
-| gli altri | Vivace, Senza aiuti | Reale, Senza aiuti |
-| Del gioco | `js/car.js` com'è adesso | `js/duerote.js` com'è adesso |
+| gli altri | Vivace | Reale |
 
 ## Gli aiuti
 - I controlli elettronici si spengono uno per uno: vedi «Gli interruttori». `aiuti` è quanto intervengono quelli accesi.
@@ -47,15 +46,15 @@ In alto nella pagina ci sono tre scelte; nel pannello ci sono tutti, e i cursori
 - Con gli aiuti accesi la centralina toglie gas alle auto potenti quando, a ruote girate, il davanti si alleggerirebbe e tirerebbe dritto.
 - Urti: `REG_URTI.raddrizza` spinge giù l'auto che si alza su un fianco, `REG_URTI.inciampo` toglie forza ai cordoli presi di traverso. Di serie 0 e 1, cioè niente aiuto.
   Valgono per **tutti** i veicoli del mondo: chi cambia carattere deve riscriverli.
-- Moto: ginocchia e piedi da piano (`equilibrio`), il corpo che la butta giù (`corpo`), il corpo su una ruota sola e in volo. Le altre manopole sono in `DUE_R`,
-  ognuna con la sua spiegazione.
-  - `anticipo` («Anticipo del pollice», da 0 a 1, di serie 0,5): se la levetta si muove di scatto chi guida capisce prima dove si vuole andare, e quando la si lascia raddrizza prima. A 0 conta
+- Moto: ginocchia e piedi da piano (`equilibrio`), il corpo che la butta giù (`corpo`), il corpo su una ruota sola e in volo. I cursori sono in `DUE_R`,
+  ognuno con la sua spiegazione; gli altri valori stanno solo in `REG_DUE`.
+  - `anticipo` (da 0 a 1, di serie 0,5): se la levetta si muove di scatto chi guida capisce prima dove si vuole andare, e quando la si lascia raddrizza prima. A 0 conta
     solo dov'è la levetta.
-  - `tiene` («Tenuta nelle botte»): quanto forte deve essere la botta per buttare giù. 1 di serie, 1,5 nella Generosa.
+  - `tiene` («Resistenza alle botte»): quanto forte deve essere la botta per buttare giù. 1 di serie, 1,5 nella Generosa.
   - Ferma contro un cordolo, chi guida spinge coi piedi e la moto sale. Impennata e stoppie si misurano dalla strada, non dall'orizzonte: in salita il gas non viene tolto.
   - La Generosa, rispetto all'Equilibrata: presa 1,2 invece di 1; aiuti 1 invece di 0,75; corpo 0,7 invece di 0,45; anticipo 1 invece di 0,5; piega massima 1,1 invece di 1. È anche più svelta a
     piegare (1,15) e a rialzarsi (1,3 contro 1,25), ha braccia più forti (1,25 contro 1,15) e si muove meno sotto di sé (0,3 invece di 0,5). `subito` è un po' più basso: 0,5 invece di 0,6.
-  - Se l'Equilibrata risulta lenta a buttarsi giù, la prima manopola da alzare è `corpo`. Poi va rilanciata `prova_vera`: alzandola qualche misura può uscire.
+  - Se l'Equilibrata risulta lenta a buttarsi giù, la prima manopola da alzare è «Agilità». Poi va rilanciata `prova_vera`: alzandola qualche misura può uscire.
 
 ### Gli interruttori
 Sono valori di `REG_AUTO` e `REG_DUE`, 1 acceso e 0 spento. Accesi tutti, la guida è quella di prima bit per bit.
@@ -77,18 +76,17 @@ Sono valori di `REG_AUTO` e `REG_DUE`, 1 acceso e 0 spento. Accesi tutti, la gui
   `prova_telaio` lo ricontrolla in ogni carattere: **se cambia la presa, va rifatto**. In «Senza aiuti», dove manca anche il controsterzo da solo, lo stesso pilota le tiene solo il 15–24% del tempo.
 - **Di traverso col freno a mano** ci vanno tutte, anche a controlli accesi: mentre è tirato l'ESP non interviene. Supercar e Fuoristrada a TC spento ci restano di più (Supercar da 50 km/h: 2,5 s invece di 1).
 - Ad ABS spento l'ESP continua a non bloccare la ruota che frena lui.
-- «Senza aiuti» è il carattere che li spegne tutti. Le scelte stanno in `strada.v2`, in `spenti`, e valgono per ogni carattere; `prima` tiene com'erano mentre si usa «Senza aiuti», e cambiando carattere tornano così. «Riaccendi tutti», nel pannello, si vede solo se ce n'è uno spento.
-- La riga in alto deve stare in due righe sul telefono, se no il cruscotto copre il cronometro: per questo, se qualcosa è spento, dice solo quello. Le frasi corte sono in `CARATTERE`.
-- Nella pagina: le spie del cruscotto si toccano (vale quando il dito si alza: il telefono non manda il clic se un altro dito tiene gas o levetta), tasti 1–4 (non con Ctrl, Alt o Cmd, che sono del browser), e gli interruttori nel pannello Regola. Testi in `AIUTI` (`js/strada_voci.js`). Con la fisica del gioco le spie non si vedono.
+- Le scelte stanno in `strada.v2`, in `spenti`, e valgono con ogni carattere.
+- Nella pagina: le spie del cruscotto si toccano (vale quando il dito si alza: il telefono non manda il clic se un altro dito tiene gas o levetta), tasti 1–4 (non con Ctrl, Alt o Cmd, che sono del browser), e gli interruttori nel pannello Regola. Testi in `AIUTI` (`js/strada_voci.js`).
 
 ## Le svolte in città
-Due cursori: `svolte` («Quanto stringe le svolte») e `finoA` («Stringe fino a», km/h). Gli altri numeri sono in `SVOLTE`, uno in `js/telaio_auto.js` e uno in `js/telaio_due_guida.js`.
+Due cursori: `svolte` («Quanto stringe») e `finoA` («Fino a che velocità stringe»). Gli altri numeri sono in `SVOLTE`, uno in `js/telaio_auto.js` e uno in `js/telaio_due_guida.js`.
 
 | | `svolte` | `finoA` | da 0 a |
 |---|---|---|---|
-| auto: Realistica, Vivace, Generosa | 1 | 40 | 2 |
-| moto: Equilibrata | 1,6 | 60 | 2,5 |
-| moto: Generosa | 1,6 | 65 | 2,5 |
+| auto: Realistica, Vivace, Generosa | 1 | 40 | 3 |
+| moto: Equilibrata | 1,6 | 60 | 3 |
+| moto: Generosa | 1,6 | 65 | 3 |
 | Reale, Senza aiuti | 0 | 40 | |
 
 Nasce da due osservazioni dell'utente: a 30 all'ora, che sullo schermo sembrano pochi, in certe vie non si girava; poi, in moto, doveva stringere di più e fino a una velocità un po' più alta, «perché se no non è
@@ -106,7 +104,7 @@ divertente». Fino a `finoA` vale tutto, poi sfuma e a 1,75 volte tanto non c'è
 | Moto naked, senza (0) | 9,9 | 17,1 | 24,8 | |
 | a 1, fino a 40 | 7,0 | 11,3 | 16,9 | 25,7 |
 | **di serie (1,6, fino a 60)** | 5,6 | 9,4 | 13,6 | 18,6 |
-| al massimo (2,5, fino a 60) | 4,7 | 7,8 | 11,2 | 14,9 |
+| a 2,5, fino a 60 | 4,7 | 7,8 | 11,2 | 14,9 |
 | Scooter 50 di serie | 6,5 | 10,4 | 14,9 | |
 | Berlina di serie (1, fino a 40) | 5,9 | 8,8 | | 23,8 |
 | Berlina a 2, fino a 60 | 5,6 | 7,7 | | 16,3 |
@@ -115,14 +113,23 @@ divertente». Fino a `finoA` vale tutto, poi sfuma e a 1,75 volte tanto non c'è
 - La moto gira di più a parità di levetta: nella prova `ritardo` il pollice migliore è più leggero di prima, e ogni moto si giudica col suo. L'Equilibrata ci riesce 94 volte su 120, la Generosa 91, quella del gioco 95.
 - Il campo visivo si apre di quattro gradi già fra 15 e 50 km/h, per far sentire la velocità in città.
 
+## Il freno dietro delle moto
+Barra spaziatrice, A o X del controller (lo stesso tasto del freno a mano delle auto). Prima arrivava alla ruota ma non si sentiva: l'ABS non la lasciava bloccare, e col gas aperto vinceva il motore. Ora quel tasto
+blocca la ruota anche con l'ABS acceso e tira la frizione. Il freno normale resta com'era.
+- **La coda esce quanto si gira la levetta** (`coda`, cursore «Freno dietro: quanto scivola», da 0 a 2; 1 di serie): dritti resta dritta, a 40 km/h con la levetta a 0,6 esce di circa 27 gradi, in fondo di 35. A 0 frena e basta.
+- È una finzione dichiarata (`scivola` e `CODA` in `js/telaio_due_guida.js`): chi guida controsterza da solo, tiene la coda a quell'angolo e regge la piega; intanto la strada segue il muso, e di più quando si lascia
+  il freno. Senza, ripresa la presa, la moto sbalzava via chi guida o tornava dritta com'era.
+- Da 50 km/h dritti rallenta di 0,3-0,5 g. Prova `coda` in `prova_due`: nessuna caduta, in ogni carattere, da 25 a 90 km/h.
+- Mentre scivola il piede interno scende dalla pedana (non negli scooter), la gomma fuma, stride e lascia il segno.
+
 ## Dal video dell'utente
 L'utente ha filmato un altro gioco di moto come esempio di movimenti che gli piacciono («super soddisfacente»). Del video si sono presi i tempi e l'idea, niente altro. Che cosa è cambiato:
 - **Cambi di direzione**: lì da 40 gradi a 40 gradi ci mette meno di un secondo. L'Equilibrata ora si rialza e si butta dall'altra parte più in fretta (`torna` 1,25, `corpo` 0,45, `mani` 1,15): da tutta da una
   parte a 30 gradi dall'altra 0,83 s a 60 km/h (prima 0,90) e 0,98 s a 90 (prima 1,07).
-- **Chi guida si accuccia col gas** (`chino` in `js/due_pilota.js`, cursore «Si accuccia col gas»): dai 30 km/h in su, sdraiato del tutto sui 95. Se si chiude il gas si rialza, se si frena si tira su subito e il
+- **Chi guida si accuccia col gas** (`chino` in `js/due_pilota.js`, cursore «Chi guida si accuccia col gas»): dai 30 km/h in su, sdraiato del tutto sui 95. Se si chiude il gas si rialza, se si frena si tira su subito e il
   sedere si stacca dalla sella.
 - **Il piede dentro la curva** scende dalla pedana quando si gira stretti, sotto i 30 km/h e oltre 30 gradi (`tocca`). Gli scooter no.
-- **La camera** nelle svolte piano gira dopo la moto, che si vede un po' di fianco (`resta`, cursore «Camera che resta indietro in svolta»; sopra i 95 km/h non conta), si avvicina di 65 cm in frenata e si allontana di
+- **La camera** nelle svolte piano gira dopo la moto, che si vede un po' di fianco (`resta`, cursore «Resta indietro in curva»; sopra i 95 km/h non conta), si avvicina di 65 cm in frenata e si allontana di
   60 col gas (`gas` e `freno` in `js/due_camera.js`).
 - Sono cose da vedere: a parte i cambi di direzione, la strada che fa la moto è la stessa.
 
@@ -153,7 +160,7 @@ mezzo secondo dopo uno spigolo fra 2,5 e 25 cm, o un dosso corto, un ammortizzat
 | buca di 10 cm, lunga 60 | 137 → 118 ms | 54 → 42 °/s | 11 → 10 °/s |
 | marciapiede di 12 cm | 296 → 143 ms | 149 → 110 °/s | 27 → 21 °/s |
 
-**Peso delle auto urtate** (`REG_URTI.peso`): 0,5 per tutti i caratteri, nel gruppo «Gli altri veicoli» del pannello. Le masse del catalogo erano già giuste, e anche la velocità presa nell'urto. Ma dopo la botta le auto
+**Peso delle auto urtate** (`REG_URTI.peso`): 0,5 per tutti i caratteri, cursore «Peso delle auto che urti». Le masse del catalogo erano già giuste, e anche la velocità presa nell'urto. Ma dopo la botta le auto
 in sosta scivolavano lontano: il freno a mano tiene solo dietro. Da 0,5 in su sono bloccate tutte e quattro le ruote, come in un'automatica in P; e pesano di più, un quarto a 0,5 e la metà a 1. Inoltre si
 ribaltano molto meno contro i cordoli.
 - Vale solo per le auto in sosta, e da quando le si tocca: chi guida e le moto in sosta non cambiano.
@@ -186,7 +193,7 @@ numero ha fonte e tipo: misurato, letteratura, norma, calcolato, stima, utente. 
 | `node tools/prova_giro.mjs [veicolo…] [--v]` | un pilota automatico fa i due giri sulla mappa vera |
 
 `prova_due` ha anche una sezione per ogni difetto trovato guidando: `subito` (va dalla parte giusta appena si tocca la levetta), `tasti` (tastiera), `piega` (gas e freno in piega), `cursori`
-(ogni manopola ai due estremi), `ritardo` (un pilota che arriva tardi), `gas` (chiuso e riaperto), `stoppie` (in città), `scatti` (levetta da un capo all'altro, forte), `striscio` (cordoli
+(ogni manopola ai due estremi), `coda` (il freno dietro), `ritardo` (un pilota che arriva tardi), `gas` (chiuso e riaperto), `stoppie` (in città), `scatti` (levetta da un capo all'altro, forte), `striscio` (cordoli
 presi di striscio in piega), `controlli` (gli interruttori), `marciapiede` (la ruota dietro che salta; anche dossi, buche e rampe ripide). Si possono lanciare una alla volta. In `prova_telaio` gli interruttori delle auto sono in `controlli(k)`.
 
 `prova_vera` mette `peso` a 0, perché confronta con auto vere, e lascia `assorbe` di serie. Con `--peso 0.5` si vede che cosa esce per la finzione, con `--assorbe 0` si prova la fisica nuda.
@@ -201,14 +208,22 @@ Ultimo giro di prove, fatto sul computer:
 | urti, prove proprie, con le parti `peso` e `assorbe` | 2301 su 2301 |
 | auto (`prova_telaio`) | tutto a posto |
 | auto, prove proprie (`prova_telaio`) | tutte a posto, con gli interruttori |
-| moto, prove proprie, tutte le sezioni tranne `vera` | 501 su 501, lanciate a sezioni (senza `costo`); 31 sono degli interruttori. Quella del costo esce se intanto il computer fa altro: da sola passa |
+| moto, prove proprie, tutte le sezioni tranne `vera` | tutte a posto, lanciate a sezioni (senza `costo`); 31 sono degli interruttori. Quella del costo esce se intanto il computer fa altro: da sola passa |
 | giro di piazza, 12 mezzi, lungo e corto | tutti finiti senza cadere, al massimo 1,7 m fuori linea; la Berlina sul lungo sposta tre auto, come prima delle due finzioni |
 
 Costo in Node, nei giri: 0,1–0,5 millesimi di secondo a fotogramma, con altri programmi accesi.
 
 ## La pagina
-`strada.html`, `js/strada.js`, `js/strada_voci.js` (testi, cursori, tabella del confronto), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`. I numeri «Nuova» del confronto sono
-scritti a mano in `strada_voci.js`: **se cambiano i dati dei mezzi vanno rimisurati**. Le scelte si salvano in `localStorage`, chiave `strada.v2`; quelle vecchie non si leggono.
+`strada.html`, `js/strada.js`, `js/strada_voci.js` (testi e cursori delle auto), `js/strada_barre.js` (come si disegna un cursore), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`.
+La fisica del gioco e la tabella di confronto sono state tolte: l'utente ha detto che la nuova le batte e che voleva ordine.
+
+**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 14 per le moto (`DUE_R`) e 10 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
+larghi, la tacca del valore di partenza e il tasto per rimetterlo. Tutti gli altri valori di `REG_DUE` e `REG_AUTO` li decide il carattere.
+- `agile` («Agilità») vale per quattro valori insieme: moltiplica `pronta`, `torna`, `mani` e `corpo`.
+- Ai due estremi, uno alla volta, le moto non cadono e le auto non si ribaltano in piano. Fa eccezione la presa a 0,6: 1 caduta su 198, a tutto gas.
+- «Quanto stringe» sopra 2: passando di scatto da un lato all'altro la sportiva andava oltre la piega giusta e scivolava. Lì il corpo di chi guida la ferma (`oltre` in `SVOLTE`); fino a 2 i numeri sono identici.
+- In memoria (`localStorage`, `strada.v2`) restano il carattere e solo i cursori mossi. I valori salvati col pannello di prima si leggono una volta (`MEM.v4`): si tengono i cursori che ci sono ancora.
+- «Comandi» dice se il controller è collegato e quale tasto si sta premendo.
 
 **Chi cade** (`cade`, `passoCaduta`): usa i corpi di `js/schianto.js`, come il gioco. In più la pagina gli dà quattro cose: i muri di sostegno pieni (`sostegni`), un suolo che dentro un muro non
 sta sopra la testa, niente velocità all'indietro (`indietro`) e niente rimbalzo quando ricade. Senza, chi prendeva un muro di fronte ci restava appeso. Servono anche montandola nel gioco.
@@ -232,7 +247,7 @@ Da pubblicare: `ESBUILD=<cartella con esbuild> node tools/strada.mjs <cartella v
 
 ## Che cosa non è provato
 - **Un telefono vero.** I formati del telefono sono stati guardati solo in un browser sul computer, con grafica via software: niente fotogrammi al secondo, niente prova del pollice.
-- Un controller vero. I suoni: si è visto che partono, nessuno li ha ascoltati.
+- I suoni: si è visto che partono, nessuno li ha ascoltati.
 - Come si sente alla guida: nessuna prova automatica lo dice.
 - Le due finzioni: i valori di serie (0,5) li ha scelti il conto, non chi guida. Il rumore delle gomme delle auto urtate nessuno l'ha ascoltato.
 - Il traffico, la pioggia, lo sterrato lungo, le vie fuori dai riquadri attorno alla piazza.

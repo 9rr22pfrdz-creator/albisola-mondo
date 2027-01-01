@@ -2,7 +2,7 @@
 // senza mani, la guida in città, i salti, i muri, le cadute, il giro di piazza dei Mille. Le misure contro i numeri delle moto vere le fa prova_vera, che qui viene lanciata in fondo.
 // Esce con errore se qualcosa è fuori. Bersagli: ricerca/fisica/moto_teoria.md par. 5 e audit_moto.md; «scelto» vuol dire deciso per il gioco.
 //   node tools/prova_due.mjs                   tutto (circa otto minuti)
-//   node tools/prova_due.mjs citta muri        solo quelle sezioni: equazioni oscilla audit citta fermo ruota salti muri cade caso caratteri costo giro vera,
+//   node tools/prova_due.mjs citta muri        solo quelle sezioni: equazioni oscilla audit citta fermo ruota salti muri cade coda caso caratteri costo giro vera,
 //                                              e quelle nate dai difetti: subito tasti piega cursori ritardo gas stoppie scatti striscio marciapiede sfioro botta gradino salita bagnato serpeggio spunto
 //   node tools/prova_due.mjs --tabelle         rifà le tabelle MANI in js/telaio_due_dati.js. Serve dopo ogni cambio di pesi, misure, gomme o postura
 import fs from 'node:fs'; import v8 from 'node:v8'; import vm from 'node:vm'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -188,6 +188,13 @@ await sezione('controlli', 'GLI INTERRUTTORI: ABS, antipattinamento e antimpenna
   P('saetta: antimpennata spenta, gas a fondo da 30 all’ora: si alza', su('saetta', { imp: 0 }, 8)[0], 45, 180, 'gradi'); { const [m, c] = su('saetta', { imp: 0 }, 8, 30); P('…se si chiude a 30 gradi torna giù: cadute', c ? 1 : 0, 0, 0, 'arriva a ' + m.toFixed(0) + ' gradi'); } P('…accesa', Math.max(...K.map((k) => su(k, { abs: 0, tc: 0 }, 8)[0])), 0, 6, 'gradi, tutti e cinque i mezzi');
 });
 
+// Prima il tasto del freno dietro non si sentiva: l'ABS non lasciava bloccare la ruota, e col gas aperto vinceva il motore
+const sigla_ = (k) => k.slice(0, 3);
+await sezione('coda', 'IL FRENO DIETRO: blocca la ruota anche con l’ABS, la coda esce quanto si gira la levetta e chi guida la tiene', () => {
+  const EQ = TIPI_DUE[0][1], prova = (k, km, s, d, reg = {}, gas = 0, poi = 0) => { const t = nuovo(k, km / 3.6, { ...EQ, ...reg }); let c = 0, kB = 0; fai(t, 0.4, () => ({ gas: 0.2, sterzo: s })); const v0 = t.vel; fai(t, d, () => ({ sterzo: s, dietro: 1, gas }), () => { const b = -Math.atan2(t.vl, Math.max(1, t.u)) * GR * -Math.sign(s || 1); if (Math.abs(b) > Math.abs(c)) c = b; kB = Math.min(kB, t.ruote[1].k); }); const v1 = t.vel; fai(t, 1.5, () => ({ gas: 0.5, sterzo: poi })); return { t, c, kB, dec: (v0 - v1) / d / G, giu: t.guida.caduto }; };
+  for (const k of K) { const a = prova(k, 50, 0, 1), b = prova(k, 40, 0.6, 0.7), g = prova(k, 50, 0, 1, {}, 1); P(k + ': dritta, la ruota si blocca (scorrimento)', a.kB, -1.01, -0.9); P(k + ': …la coda resta dritta', Math.abs(a.c), 0, 4, '°'); P(k + ': …rallenta di', a.dec, 0.27, 0.75, 'g'); P(k + ': …anche col gas aperto', g.dec, 0.27, 0.75, 'g'); P(k + ': a 40 con levetta 0,6 la coda esce di', b.c, 15, 42, '°'); P(k + ': …col cursore a 0 non esce', prova(k, 40, 0.6, 0.7, { coda: 0 }).c, -12, 12, '°'); }
+  let n = 0; const L = []; for (const [nome, reg] of TIPI_DUE) for (const k of K) for (const km of [25, 40, 60, 90]) for (const s of [0, 0.3, 0.6, 1]) for (const d of [0.35, 0.8, 1.6]) for (const poi of [0, s * 0.5]) { if (k === 'zanzara' && km > 60) continue; n++; const r = prova(k, km, s, d, reg, 0, poi); if (r.giu) L.push(`${nome} ${sigla_(k)} ${km} ${s} ${d}`); } P(`tenuto e lasciato, in ogni carattere: cadute su ${n}`, L.length, 0, 0, L.slice(0, 5).join(', '));
+});
 await sezione('caso', 'A CASO: comandi violenti per 25 s, e guida normale su strada rovinata', () => {
   const su = (am, ph) => (x, z) => am * Math.max(0, Math.sin(z * 0.9 + ph) * Math.sin(x * 0.7 + z * 0.13 + ph)) ** 2;
   for (const k of K) for (const ti of [0, 1, 2]) {
