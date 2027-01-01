@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Moto snodata e pilota</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--b:#1763c6;--n:#14181d;--r:#c9271e}*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;overflow:hidden;background:#aebcc6;color:var(--n);font:15px/1.4 "Segoe UI",system-ui,sans-serif}canvas{position:fixed;inset:0;display:block;touch-action:none}
+#barra{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:6px;overflow-x:auto;padding:4px}
+button{flex:none;font:600 14px system-ui,sans-serif;min-height:40px;border:0;border-radius:8px;background:#fff;color:var(--n);padding:4px 12px;cursor:pointer}button[aria-pressed=true]{background:var(--b);color:#fff}button:focus-visible{outline:3px solid var(--r)}
+#dati{position:fixed;left:14px;top:12px;font-variant-numeric:tabular-nums;font-weight:600;white-space:pre}
+</style></head><body><div id="dati"></div><div id="barra"></div>
+<script>
+// la versione delle parti del gioco è quella di VERSION, come in strada.html
+(async()=>{const v=(await(await fetch('VERSION',{cache:'no-store'})).text()).trim(),u=(f)=>new URL(f,location.href).href,m=document.createElement('script');m.type='importmap';m.textContent=JSON.stringify({imports:{three:u('vendor/three.module.min.js?v='+v)}});document.head.append(m);const s=document.createElement('script');s.type='module';s.src='js/due_vista.js';document.body.append(s)})();
+</script></body></html>
