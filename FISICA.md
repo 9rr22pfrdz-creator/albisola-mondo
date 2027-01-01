@@ -231,6 +231,8 @@ Misure con i valori dell'utente, moto da enduro a 130 km/h, levetta in fondo:
 | 2 | 1,23 s | 0,97 s | 115 m |
 | 3 | 1,11 s | 0,86 s | 91 m |
 
+Nel pacchetto (`tools/strada.mjs`) tutto ciò che serve solo in autostrada sta in `data/c.bin`, 19 MB, scaricato quando si sceglie «Autostrada». Frenando forte il cursore si calma da solo (`VELOCE.frena`): senza, sopra 2, cambiando lato di scatto in staccata si cadeva. Con «Agilità» a 2 succede ancora, come prima.
+
 Prova: `node tools/prova_a10.mjs [strada|sorpassi|botte] [mezzo…]` (gradini sulle corsie, sorpassi col pilota automatico su tutte e due le carreggiate, tamponamenti).
 
 ## La pagina
