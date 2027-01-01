@@ -2,10 +2,11 @@
 import { Telaio, G, clamp } from '../js/telaio.js';
 import { DATI } from '../js/telaio_dati.js';
 import { GuidaAuto } from '../js/telaio_auto.js';
+import { GuidaMoto } from '../js/telaio_moto.js';
 const DT = 1 / 60, piano = (su = () => 0, coll = []) => ({ suolo: su, vicini: (x, z, r, o) => { for (const c of coll) o.push(c); } });
-export const nuovo = (k, reg = {}, w = piano(), v = 0, yaw = 0) => new Telaio(w, DATI[k], new GuidaAuto(reg)).metti(0, 0, yaw, null, v);
+export const nuovo = (k, reg = {}, w = piano(), v = 0, yaw = 0) => new Telaio(w, DATI[k], DATI[k].due ? new GuidaMoto(reg) : new GuidaAuto(reg)).metti(0, 0, yaw, null, v);
 const fai = (t, s, inp, f) => { for (let i = 0, n = Math.round(s / DT); i < n; i++) { const I = typeof inp === 'function' ? inp(i * DT, t) : inp; t.passo(DT, I); if (!Number.isFinite(t.p[0] + t.q[3] + t.v[1])) throw new Error('NaN ' + t.D.k + ' a ' + (i * DT).toFixed(2)); if (f && f(i * DT, t) === false) return i * DT; } return s; };
-const T0 = { gas: 0, freno: 0, sterzo: 0 };
+const T0 = { gas: 0, freno: 0, sterzo: 0, peso: 0 };
 export function misure(k, reg = {}) {
   const o = { k }; let t = nuovo(k, reg); fai(t, 2, { ...T0 }); o.riposo = (t.p[1] - t.h).toFixed(3); o.deriva = Math.hypot(t.p[0], t.p[2]).toFixed(3);
   { let c60 = 0, c100 = 0, x400 = 0; fai(t, 60, { ...T0, gas: 1 }, (s) => { if (!c60 && t.u > 16.667) c60 = s; if (!c100 && t.u > 27.78) c100 = s; if (!x400 && Math.hypot(t.p[0], t.p[2]) > 400) x400 = s; }); o['0-60'] = c60.toFixed(1); o['0-100'] = c100.toFixed(1); o['400m'] = x400.toFixed(1); o.max = (t.u * 3.6).toFixed(0); o.storto = t.p[0].toFixed(2); }
@@ -14,4 +15,15 @@ export function misure(k, reg = {}) {
   { t = nuovo(k, reg, piano(), 22.2); let mx = 0, t63 = 0, rr = []; fai(t, 2, { ...T0, sterzo: 0.35, gas: 0.15 }, (s) => { rr.push(Math.abs(t.om[1])); }); mx = rr[rr.length - 1]; t63 = rr.findIndex((r) => r > mx * 0.9) * DT; o.risposta = t63.toFixed(2); o.picco = (Math.max(...rr) / mx).toFixed(2); }
   return o;
 }
-if (process.argv[1].endsWith('prova_telaio.mjs')) { const K = process.argv.slice(2).filter((a) => !a.startsWith('-')); console.table((K.length ? K : Object.keys(DATI).filter((k) => !DATI[k].due)).map((k) => misure(k))); }
+const gr = (x) => +(x * 57.3).toFixed(1), due = (x) => +x.toFixed(2);
+// moto: quanto ci mette a curvare e a piegarsi, se passa la piega giusta, se resta in piedi in ogni manovra
+export function misureMoto(k, reg = {}) {
+  const o = { k }; let t = nuovo(k, reg); const M = DATI[k]; { let c = 0, m = 0, im = 0; fai(t, 45, { ...T0, gas: 1 }, (s) => { if (!c && t.u > 27.78) c = s; im = Math.max(im, t.becco); }); m = t.u * 3.6; o['0-100'] = due(c); o.max = Math.round(m); o.alzaDaSola = gr(im); o.cadGas = t.guida.caduto; }
+  { const v = Math.min(27.78, o.max / 3.6 * 0.9); t = nuovo(k, reg, piano(), v); let st = 0; const z = t.p[2]; fai(t, 8, { ...T0, freno: 1 }, () => { st = Math.min(st, t.becco); return t.u > 0.3; }); o['frena da ' + 'v'] = due(t.p[2] - z) + 'm da ' + Math.round(v * 3.6); o.stoppieDaSola = gr(st); }
+  for (const km of [25, 50, 90, 150]) { if (km > o.max) continue; const tieni = (s) => clamp((km / 3.6 - t.u) * 0.5 + 0.12, 0, 1); t = nuovo(k, reg, piano(), km / 3.6); fai(t, 0.5, () => ({ ...T0, gas: tieni() })); let t1 = 0, tL = 0, mx = 0, fin = 0, g = 0, n = 0; const ph = []; fai(t, 3, () => ({ ...T0, gas: tieni(), sterzo: 1 }), (s) => { const a = Math.abs(t.FyT / t.m / G); if (!t1 && a > 0.15) t1 = s; ph.push(Math.abs(t.lean)); if (s > 2) { g += Math.abs(t.om[1]) * t.u / G; n++; } }); fin = ph[ph.length - 1]; tL = ph.findIndex((x) => x > fin * 0.9) * DT; mx = Math.max(...ph); const p0 = [...t.p]; void p0;
+    o[km] = gr(fin) + '° ' + due(g / n) + 'g R' + Math.round(t.u / Math.abs(t.om[1])) + ' gira ' + due(t1) + 's piega ' + due(tL) + 's oltre ' + gr(mx - fin) + (t.guida.caduto ? ' CADE' : ''); }
+  const prova = (nome, v, s, inp) => { if (v * 3.6 > o.max) return; t = nuovo(k, reg, piano(), v); let mx = 0, mn = 9, be = 0, ro = 0; fai(t, s, inp, () => { be = Math.max(be, Math.abs(Math.atan2(t.vl, Math.max(2, t.u)))); ro = Math.max(ro, t.ruote[0].ro, t.ruote[1].ro); mx = Math.max(mx, Math.abs(t.lean)); mn = Math.min(mn, t.u); }); o[nome] = (t.guida.caduto || 'ok') + ' v' + Math.round(t.u * 3.6) + ' piega' + gr(mx) + ' trav' + gr(be) + ' ro' + due(ro); };
+  prova('slalom', 14, 6, (s) => ({ ...T0, gas: 0.25, sterzo: Math.sign(Math.sin(s * 4.5)) })); prova('esse veloce', 33, 6, (s) => ({ ...T0, gas: 0.4, sterzo: Math.sign(Math.sin(s * 3)) })); prova('freno in curva', 20, 2.5, (s) => ({ ...T0, gas: s < 1.3 ? 0.2 : 0, sterzo: 1, freno: s > 1.3 ? 1 : 0 })); prova('gas in curva', 14, 4, (s) => ({ ...T0, gas: s < 1.2 ? 0.2 : 1, sterzo: 1 })); prova('gas da fermo sterzato', 0, 5, () => ({ ...T0, gas: 1, sterzo: 0.6 }));
+  prova('impennata', 8, 6, () => ({ ...T0, gas: 1, peso: -1 })); prova('stoppie', 22, 4, () => ({ ...T0, freno: 1, peso: 1 })); return o;
+}
+if (process.argv[1].endsWith('prova_telaio.mjs')) { const K = process.argv.slice(2).filter((a) => !a.startsWith('-')); const T = K.length ? K : Object.keys(DATI), a = T.filter((k) => !DATI[k].due), m = T.filter((k) => DATI[k].due); if (a.length) console.table(a.map((k) => misure(k))); for (const k of m) { const o = misureMoto(k); for (const q in o) console.log(q.padEnd(22), o[q]); console.log(''); } }

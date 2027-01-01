@@ -47,7 +47,7 @@ export class Telaio {
   // i punti della carrozzeria che toccano muri e terra: [x, y, z, rigidezza, di quale faccia]. y è dal suolo
   corpo() {
     const D = this.D, w = D.W / 2, f = D.muso, r = -D.coda, h = D.h, P = this.P = [], metti = (x, y, z, k, f) => P.push({ x, y: y - h, z, k, f });
-    if (this.due) { for (const [x, y, z, k] of [[0, 0.45, f, 6e4], [0, 0.55, r, 4e4], [w, 0.98, 0.35, 3e4], [-w, 0.98, 0.35, 3e4], [0.3, 0.3, 0.05, 5e4], [-0.3, 0.3, 0.05, 5e4], [0.2, 0.75, -0.45, 4e4], [-0.2, 0.75, -0.45, 4e4], [0, 1.1, 0.3, 3e4], [0, D.H * 0.8, -0.3, 3e4]]) metti(x, y, z, k, 0); return; }
+    if (this.due) { const pe = 0.34 / Math.tan((D.piega + 17) * Math.PI / 180); for (const [x, y, z, k] of [[0, 0.45, f, 6e4], [0, 0.55, r, 4e4], [w, 0.98, 0.35, 3e4], [-w, 0.98, 0.35, 3e4], [pe, 0.34, 0.05, 5e4], [-pe, 0.34, 0.05, 5e4], [0.2, 0.75, -0.45, 4e4], [-0.2, 0.75, -0.45, 4e4], [0, 1.1, 0.3, 3e4], [0, D.H * 0.8, -0.3, 3e4]]) metti(x, y, z, k, 0); return; }
     const kf = D.rigida * D.m / 1400, y = D.y0 + 0.25; for (const x of [w * 0.92, 0, -w * 0.92]) { metti(x, y, f - (x ? 0.1 : 0), kf / 3, 1); metti(x, y, r + (x ? 0.1 : 0), kf / 3 * 0.8, 2); } for (const s of [1, -1]) for (const z of [f * 0.55, 0, r * 0.55]) metti(s * w, y + 0.15, z, kf / 4, 3);
     for (const s of [1, -1]) { metti(s * w * 0.72, D.H, D.tetto[0], 2.4e5, 4); metti(s * w * 0.72, D.H, D.tetto[1], 2.4e5, 4); metti(s * w * 0.9, D.y0 + (D.H - D.y0) * 0.5, f * 0.8, 2.4e5, 4); metti(s * w * 0.9, D.y0 + (D.H - D.y0) * 0.5, r * 0.85, 2.4e5, 4); }
     for (const s of [0.8, -0.8]) { metti(s * w, D.y0, f * 0.9, 2e5, 5); metti(s * w, D.y0, r * 0.9, 2e5, 5); metti(s * w, D.y0, 0, 2e5, 5); }
@@ -115,7 +115,7 @@ export class Telaio {
       if (r.s > T.su) S += T.fine * (r.s - T.su) + 3 * r.cb * Math.max(0, r.sv); else if (r.s < -T.giu) S += T.fine * (r.s + T.giu);
       if (S < 0 && r.s > -T.giu) S = 0; S += (r.lato ? -Fy * r.lato * T.rc / (Math.abs(r.x)) : 0) + (r.ant ? -T.anti : T.anti) * Fx;
       r.sv += h * (lungo - S) / T.m; r.sv = clamp(r.sv, -9, 9); r.s += h * r.sv; if (r.s > T.su + 0.09) { r.s = T.su + 0.09; if (r.sv > 0) { S += r.sv * T.m / h * 0.4; r.sv = 0; } } r.S = S;
-      const ex = Gx - R[3] * lungo, ey = Gy - R[4] * lungo, ez = Gz - R[5] * lungo; this.forza(ex, ey, ez, cx, cy, cz); this.forza(R[3] * S, R[4] * S, R[5] * S, hx, hy, hz);
+      const ex = Gx - R[3] * lungo, ey = Gy - R[4] * lungo, ez = Gz - R[5] * lungo; this.forza(ex, ey, ez, cx, cy, cz); const bo = -rc * (nx * ax + ny * ay + nz * az); this.forza(R[3] * S, R[4] * S, R[5] * S, hx + ax * bo, hy + ay * bo, hz + az * bo);   // bo: una gomma tonda piegata tocca di fianco, non sotto il mozzo
     }
     this.FyT = fl; this.NT = fu;
     { const s = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), A = 0.61 * D.cda * (this.cdaK || 1) * s, u = v[0] * R[6] + v[1] * R[7] + v[2] * R[8], q = 0.61 * u * u; this.forza(-v[0] * A, -v[1] * A, -v[2] * A, p[0] + R[3] * D.hAria, p[1] + R[4] * D.hAria, p[2] + R[5] * D.hAria); if (D.clf || D.clr) for (const [c, z] of [[D.clf, this.a], [D.clr, -this.b]]) this.forza(-R[3] * q * c, -R[4] * q * c, -R[5] * q * c, p[0] + R[6] * z, p[1] + R[7] * z, p[2] + R[8] * z); }
