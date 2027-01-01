@@ -110,6 +110,21 @@ TRATTI['autopompa'] = variante(_c, muso=[(.42, .075), (.495, .070), (.518, .020)
     muso_ap=[*faccia(CHIARO, .050, [dict(q=[('d', .335, 1.236, .012), ('d', .405, 1.236, .012), ('d', .405, 1.256, .012), ('d', .335, 1.256, .012)], pm=4, col=(42, 89, 216), solo='minuti')], (.545, .640)), dict(q=[('d', .655, .558, .012), ('d', .765, .558, .012), ('d', .765, .612, .012), ('d', .655, .612, .012)], col=(200, 202, 204), giu=.012, solo='minuti')],
     labbro_col=CHIARO, fianco_ap=lato(CHIARO, dict(q=[('f', 3.072, 1.115), ('f', 3.072, 1.285), ('f', 1.712, 1.285), ('f', 1.712, 1.115)], col=CHIARO, lontana=1)), maniglie=[(.120, 1.375)], lontana=dict(tol=.044), vicina=dict(muso=(.53, .95, 1.25, 1.41)), guidata=dict(muso=(.46, .53, .60, .72, .85, .950, .985, 1.010, 1.05, 1.12, 1.22, 1.32, 1.42)),
     riporti=[*AUTOPOMPA, *specchi(1.03)], barra_luci=dict(z=2.62, x=.86, alta=.105, lunga=.27, mezzo=.20, luce=.03, moduli=3))
+# ---- il carro attrezzi (gt101): la stessa cabina, dietro un telaio nudo col pianale. Da guidare il pianale non c'è: scivola e si inclina, lo disegna js/rimozione.js con le stesse misure (PIANO); da più lontano sta fermo ed è qui
+GIALLO, ARANCIO = (226, 166, 30), (232, 132, 24)
+PONTE = [dict(t='scatola', x=(0, 1.125), y=(1.000, 1.075), z=(-3.56, 1.46), col=(150, 153, 156), liv='v'), dict(t='scatola', x=(1.055, 1.135), y=(1.000, 1.150), z=(-3.56, 1.46), col=GIALLO, liv='v'),
+    dict(t='lastra', p=[(0, 1.075, -3.56), (1.135, 1.075, -3.56), (1.135, 1.075, 1.46), (0, 1.075, 1.46)], col=(150, 153, 156), liv='l'), dict(t='lastra', p=[(1.135, 1.150, -3.56), (1.135, 1.150, 1.46), (1.135, .985, 1.46), (1.135, .985, -3.56)], col=GIALLO, liv='l'),
+    dict(t='lastra', p=[(0, .985, -3.56), (0, 1.075, -3.56), (1.135, 1.150, -3.56), (1.135, .985, -3.56)], col=GIALLO, liv='l')]
+CARRO = [*telaio(-3.46, 3.0), *FARI_DIETRO, *paraciclisti(-.55, 1.42), *parafango(PLA), *PONTE,
+    dict(t='scatola', x=(1.00, 1.075), y=(.98, 2.34), z=(1.54, 1.62), col=GIALLO, smusso=.014, lungo='y'), dict(t='scatola', x=(0, 1.075), y=(2.27, 2.345), z=(1.54, 1.62), col=GIALLO, smusso=.014, lungo='x'),   # il castello dietro la cabina: due montanti, tre traverse e la rete
+    dict(t='scatola', x=(0, 1.00), y=(1.42, 1.48), z=(1.555, 1.605), col=GIALLO, liv='gv'), dict(t='scatola', x=(0, 1.00), y=(1.86, 1.91), z=(1.555, 1.605), col=GIALLO, liv='gv'), dict(t='scatola', x=(0, 1.00), y=(1.00, 1.42), z=(1.565, 1.595), col=FERRO),
+    dict(t='scatola', x=(.10, .118), y=(1.48, 2.27), z=(1.570, 1.590), col=FERRO, copie=[(.18 * i, 0, 0) for i in range(5)], liv='g'),
+    dict(t='scatola', x=(.70, 1.10), y=(.50, .955), z=(.42, 1.36), smusso=.02, col=GIALLO), dict(t='lastra', p=[(1.1005, .935, .46), (1.1005, .935, 1.32), (1.1005, .52, 1.32), (1.1005, .52, .46)], col=(205, 148, 24), liv='gv'),   # le cassette degli attrezzi
+    dict(t='scatola', x=(1.098, 1.114), y=(.71, .745), z=(.80, .98), col=GRIGIO, liv='g'), dict(t='scatola', x=(1.10, 1.118), y=(.50, .955), z=(-.02, .02), col=PLA, liv='g'),
+    dict(t='scatola', x=(.985, 1.055), y=(2.345, 2.43), z=(1.545, 1.615), pm=4, col=(244, 140, 22), liv='gv'),   # i due lampeggianti sul castello, oltre alla barra sul tetto
+    *[dict(t='lastra', p=[(.16 + .3 * i, .61, -3.567), (.16 + .3 * i, .795, -3.567), (.31 + .3 * i, .795, -3.567), (.31 + .3 * i, .61, -3.567)], col=c) for i, c in ((0, (206, 40, 34)), (1, (236, 236, 230)), (2, (206, 40, 34)))]]   # le bande dietro
+SHAPES['carroattrezzi'] = {**SHAPES['camion'], 'cargo': 1.15}
+TRATTI['carroattrezzi'] = variante(_c, riporti=[*CARRO, *specchi(1.03)], barra_luci=dict(z=2.50, x=.80, alta=.115, lunga=.26, mezzo=.14, luce=.03, moduli=3, col=(244, 140, 22)))
 CERCHI = {
     'ferro_camion': dict(n=10, lati=16, mozzo=.60, dentro=.20, fuori=.36, tappo=.34, col=(196, 197, 196), lato=(60, 62, 65), bordo=(186, 188, 188), piatta=True, misure=dict(r=.46, larg=.26, quota=.56)),   # cerchio di ferro chiaro, dieci asole, il mozzo che sporge
 }

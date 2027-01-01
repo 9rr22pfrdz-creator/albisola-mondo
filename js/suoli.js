@@ -133,13 +133,14 @@ export const GLSL_MAPPA = `
       }`;
 
 // ---------------------------------------------------------------- segni a terra
-const FOGLIO = { STOP: [128, 0, 384, 256], BUS: [512, 0, 256, 256], TRI: [768, 0, 128, 256], TOM: [0, 256, 256, 256], CAD: [256, 256, 192, 256], CHI: [448, 256, 256, 256], FRE: [0, 512, 128, 256], FRC: [128, 512, 192, 256], FRM: [320, 512, 192, 256], PED: [512, 512, 160, 256], DIS: [672, 512, 224, 256] };   // frecce (dritta, curva, dritta e curva; col meno in fondo, a specchio), pedone, posto riservato
+const FOGLIO = { STOP: [128, 0, 384, 256], BUS: [512, 0, 256, 256], TRI: [768, 0, 128, 256], TRG: [896, 0, 128, 256], TOM: [0, 256, 256, 256], CAD: [256, 256, 192, 256], CHI: [448, 256, 256, 256], FRE: [0, 512, 128, 256], FRC: [128, 512, 192, 256], FRM: [320, 512, 192, 256], PED: [512, 512, 160, 256], DIS: [672, 512, 224, 256] };   // frecce (dritta, curva, dritta e curva; col meno in fondo, a specchio), pedone, posto riservato
 export function foglioSegni() {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768; const g = cv.getContext('2d'), r = caso(5);
   g.fillStyle = '#fff'; g.fillRect(0, 0, 112, 240);   // la casella bianca delle righe piene, nell'angolo delle uv a zero
   const testo = (t, [x, y, w, h]) => { g.save(); g.translate(x + w / 2, y + h / 2); g.font = 'bold 200px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const m = g.measureText(t).width; g.scale((w - 16) / m, (h - 10) / 150); g.fillStyle = '#fff'; g.fillText(t, 0, 12); g.restore(); };
   testo('STOP', FOGLIO.STOP); testo('BUS', FOGLIO.BUS);
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(772, 6); g.lineTo(892, 6); g.lineTo(832, 250); g.fill();
+  g.beginPath(); g.moveTo(902, 6); g.lineTo(1018, 6); g.lineTo(960, 250); g.closePath(); g.moveTo(927, 32); g.lineTo(960, 176); g.lineTo(993, 32); g.closePath(); g.fill('evenodd');   // il triangolo grande vuoto, prima della linea
   const punta = (x, y, a, k) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -k); g.lineTo(k * 0.62, k * 0.25); g.lineTo(-k * 0.62, k * 0.25); g.fill(); g.restore(); }, tratto = (l, ...p) => { g.lineWidth = l; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
   g.strokeStyle = '#fff'; g.lineJoin = 'round'; punta(64, 600, 0, 78); tratto(26, 64, 610, 64, 758);
   tratto(26, 170, 758, 170, 620, 240, 582); punta(250, 577, 1.08, 62); tratto(26, 372, 758, 372, 600); punta(372, 590, 0, 66); tratto(22, 372, 690, 446, 644); punta(456, 638, 1.0, 50);
@@ -176,6 +177,7 @@ export const CARTELLI = { L: null };
 export function cartelli(d, q) {
   if (!q || d.carte) return; d.carte = 1; const s = d.su || (d.su = {});
   if (q.via.length) d.dec = d.dec.filter((e) => !(e[1] === 0.4 && q.via.some((v) => Math.abs(v[0] - e[5][0]) < 0.06 && Math.abs(v[1] - e[5][1]) < 0.06)));
+  if (q.vi && q.vi.length) { const via = (x, z) => q.vi.some((v) => Math.abs(v[0] - x) < 0.02 && Math.abs(v[1] - z) < 0.02); d.dec = d.dec.filter((e) => !(e[0] === 0 && via(e[5][0], e[5][1]))); if (s.sg) s.sg = s.sg.filter((e) => !((e[0] === 'STOP' || e[0] === 'TRI') && via(e[1], e[2]))); }   // dove le riprese mostrano altro
   d.dec = d.dec.concat(q.dec); s.sg = (s.sg || []).concat(q.sg);
 }
 
