@@ -15,7 +15,7 @@ export const DEP = {
 const A0 = -22, A1 = 24, C0 = 7, C1 = 42, GI = [-20, -11], GU = [14, 23];   // piazzale e cancelli (ingresso, uscita)
 const piano = (a, c) => 43.93 + 0.025 * a + 0.05 * (c - 6);
 
-// i muretti della strada si aprono davanti ai due cancelli, quelli del terreno spariscono dal piazzale: restano i pezzi fuori
+// i muretti della strada si aprono davanti ai due cancelli, quelli del terreno spariscono dal piazzale: restano i pezzi fuori (i tipi 9-13, coi punti a terne, sono guard-rail dall'altra parte)
 const dentro = (x, z) => { const u = x - OX, v = z - OZ, a = u * AX + v * AZ, c = u * CX + v * CZ; return (a > A0 - 1.5 && a < A1 + 1.5 && c > C0 - 0.6 && c < C1 + 1.5) || (c > 2.5 && c < C0 + 1 && [GI, GU].some((g) => a > g[0] - 1.3 && a < g[1] + 1.3)); };
 function muri(w) {
   const p = w[2], out = []; let run = [], via = 0;
@@ -31,7 +31,7 @@ function spiana(d) {
     const x = d.ox + k * 2.5 - OX, z = d.oz + j * 2.5 - OZ, a = x * AX + z * AZ, c = x * CX + z * CZ;
     if (a > A0 - 3.4 && a < A1 + 3.4 && c > 5.6 && c < C1 + 3.4) d.h[j * 81 + k] = Math.round(piano(a, c) * 20);
   }
-  for (const q of [d, d.pv]) if (q && q.wl) q.wl = q.wl.flatMap((w) => (Array.isArray(w[2]) && typeof w[2][0] === 'number' && muri(w)) || [w]);
+  for (const q of [d, d.pv]) if (q && q.wl) q.wl = q.wl.flatMap((w) => ((w[0] < 9 || w[0] > 13) && Array.isArray(w[2]) && typeof w[2][0] === 'number' && muri(w)) || [w]);
 }
 function fai(S) {
   const l = S.lin, sc = (q, k) => q.map((v) => v * k), P = (a, c, y) => { const [x, z] = qua(a, c); return [x, y, z]; }, Y = piano;

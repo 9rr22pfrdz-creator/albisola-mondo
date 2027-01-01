@@ -730,8 +730,8 @@ function planeHome(dt) {
 }
 // sulla terraferma: per teletrasporti e ritorni, chi è in barca torna sulla Maestrale (la barca resta dov'è)
 function landVeh() {
-  if (!isSea(NOW.veh) && !isTerra(NOW.veh)) return;
-  leaveBehind(); car.fly = car.air = false;
+  if (!isSea(NOW.veh) && !isTerra(NOW.veh) && !NOW.gone) return;   // (gt101) o l'ha portata via il carro attrezzi
+  RIMO.libera((k) => !!VEHICLES[VEH[k]].hero); leaveBehind(); car.fly = car.air = false;
   const old = LEFT.find((q) => VEHICLES[q.M.veh].hero && !q.wreck); let M;
   if (old) { dropLeft(old, true); M = old.M; } else { M = vehModel(VEH.maestrale, G.heroC); scene.add(M.group); }
   NOW = M; car.setSpec(specFor(M)); hero.ride = null; HM.helmet(false);
@@ -1012,7 +1012,7 @@ const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers;
 const RESCUE = new Rescue({ scene, world, crowd, traffic, dmgOf, prepara: (k, subito) => { chiediGuidata(VEHICLES[k].P, subito ? 0 : 60); prepara(k, subito ? 0 : 1); } }, VEH.ambulanza);   // l'ambulanza: solo dopo una strage (js/rescue.js)
 // (gt101) veicoli abbandonati: il carro attrezzi e il deposito alla Pace (js/rimozione.js, js/deposito.js)
 const vuoto = (M) => { const v = VEHICLES[M.veh].hero ? VEHICLES.findIndex((q) => !q.hero && !q.w && !q.two && !q.boat && !q.plane && !q.air && q.P) : M.veh; return { veh: v, color: 0, group: new THREE.Group(), wheels: [], tune: {}, eye: [0.6, 1.32], gone: true, dead: true, lamps: () => {}, night: () => {}, siren: () => {} }; };   // a piedi e senza un veicolo mio
-const RIMO = new Rimozione({
+const RIMO = new Rimozione({ posa,
   mio: (o) => {   // quello da cui sono sceso, se è lasciato in giro e fermo
     if (ST.mode !== 'foot' || NOW.gone || NOW === awayM || isSea(NOW.veh) || isTerra(NOW.veh) || BOARD.on || CORSA.on || CADE.b || car.fly || car.air || car.speed > 0.3 || HLIVE.size && HOMES.some((d) => G.homes[d.id] && G.homes[d.id].spot && atSpot(car.x, car.z, G.homes[d.id].spot))) return null;
     const v = VEHICLES[NOW.veh]; if (!o || o.M !== NOW) o = { M: NOW, L: v.L, W: v.W, m: v.m, mine: true }; o.x = car.x; o.y = car.y; o.z = car.z; o.yaw = car.yaw; o.wreck = !!NOW.dead; return o; },
@@ -1024,6 +1024,7 @@ const RIMO = new Rimozione({
     scene.add(M.group); if (e.vd) { M.group.position.set(x, y, z); M.group.rotation.set(0, a, 0); dmgOf(M).restore(e.vd); } return RIMO.rilascia(M, x, y, z, a); },
   rilascia: (M, x, y, z, a) => { const o = parkAt(M, x, y, z, a); world.dyn.push(...o.coll); LEFT.push(o); posa(o); return o; },
   paga: (n, o) => { if (NOW !== o.M) return; n = Math.min(n, G.money); if (n > 0) addMoney(-n, 'deposito'); } }, VEH.carroattrezzi);
+RIMO.libera((k, reg) => (VEHICLES[NOW.veh].hero && !!(VEHICLES[VEH[k]] || {}).hero) || (!!reg && reg === NOW.reg));   // si riparte con quella sotto mano: in deposito non c'è più
 const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false };   // lucciola in auto (più avanti, updateHire)
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js

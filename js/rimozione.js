@@ -27,7 +27,7 @@ const giu = (e) => INCL * sm((e - 0.5) / 0.5), fuori = (e) => CORSA * sm(e / 0.6
 function stendi(G, e) { const f = giu(e), y = -PY, z = -PZ - fuori(e); G.rotation.x = -f; G.position.set(0, PY + y * Math.cos(f) + z * Math.sin(f), PZ - y * Math.sin(f) + z * Math.cos(f)); }
 
 export class Rimozione {
-  // O: { scene, world, crowd, traffic, LEFT, prepara, G, lascia(o, tieni), butta(o), scheda(M), mio(o), cedi(), crea(e, x, y, z, yaw), rilascia(M, x, y, z, yaw, o), paga(n) }
+  // O: { scene, world, crowd, traffic, LEFT, prepara, G, lascia(o, tieni), butta(o), posa(o), scheda(M), mio(o), cedi(), crea(e, x, y, z, yaw), rilascia(M, x, y, z, yaw, o), paga(n) }
   constructor(O, VEHI) {
     Object.assign(this, O); this.k = VEHI; this.V = VEHICLES[VEHI]; this.m = null; this.pausa = 0; this.events = []; this.tick = 0; this.vivi = new Map(); this.rientri = [];   // vivi: scheda del deposito -> veicolo in scena
     this.st = { viaggi: 0, caricati: 0, scaricati: 0, senza: 0, persi: 0, why: {} };
@@ -134,12 +134,23 @@ export class Rimozione {
       case 'viaggio':
         if ((m.tp = (m.tp || 0) - dt) <= 0) { m.tp = 1; this.prepara(this.k, false); }
         if (!m.stl || Math.hypot(c.x - m.stl[0], c.z - m.stl[1]) > 1.5) { m.stl = [c.x, c.z]; m.fermo = 0; } else m.fermo += dt;
-        if (c.lost || (c.free && c.stall) || m.t > 180 || m.fermo > 60) { this.fine(m, 'bloccato'); return; }
-        if (c.park || (m.fermo > 5 && Math.hypot(c.x - m.x, c.z - m.z) < 24)) { c.park = true; c.call = false; c.beacon = true; c.v = 0; T.promote(c, true); this.accosta(m); }
+        if (c.lost || (c.free && c.stall) || m.t > 300 || m.fermo > 90) { this.fine(m, 'bloccato'); return; }
+        // finché ha altre auto davanti resta in coda come tutti
+        if (c.park || (m.fermo > 4 && Math.hypot(c.x - m.x, c.z - m.z) < 24 && !this.coda(c))) { c.park = true; c.call = false; c.beacon = true; c.v = 0; T.promote(c, true); this.accosta(m); }
         else if (m.fermo > 12 && (m.hopT = (m.hopT || 0) - dt) <= 0 && !this.vede(C, c.x, c.z)) { m.hopT = 2; if (T.hop(c, 14)) m.fermo = 0; }
         break;
       case 'manovra':   // gli ultimi metri, o il giro attorno al veicolo se è arrivato da dietro
-        if (!m.via || this.segui(m, C, dt, 3.2)) this.vai(m, 'scende'); else if (m.fermo > 25) this.fine(m, 'bloccato');
+        if (!m.via || this.segui(m, C, dt, 3.2)) this.vai(m, 'scende'); else if (m.fermo > 45) this.fine(m, 'bloccato');
+        break;
+      case 'sposta':   // non ci si passa: l'operaio mette i carrellini sotto le ruote e gira il veicolo contro il bordo, dritto
+        if (m.pt > 0.6 && !m.p) { const [x, z] = this.at(c, -(this.V.W / 2 + 0.55), 2.55); m.p = this.operaio(x, z, c.yaw - 1.3, C); if (!m.p) { this.fine(m, 'stretto'); return; } }
+        if (!m.p) break;
+        if (m.sp.f === 0) { const q = m.sp, l = o.W / 2 + 0.5, k = this.loc(c, o.x, o.z)[0] > 0 ? -1 : 1; if (!q.v) { q.v = 1; q.k = k; Rescue.prototype.job.call(this, m.p, o.x + Math.cos(o.yaw) * l * k, o.z - Math.sin(o.yaw) * l * k, 1.5, o.yaw, 0.5); } if (this.vicino(m.p, 0.8) || m.pt > 12) { q.f = 1; q.t = 0; } }
+        else if (m.sp.f === 1) {
+          const q = m.sp; q.t += dt; const u = sm(q.t / q.T), a = q.a0 + q.da * u; o.x = q.x0 + (q.x1 - q.x0) * u; o.z = q.z0 + (q.z1 - q.z0) * u; o.yaw = ang(a); m.x = o.x; m.z = o.z; this.posa(o);
+          const l = o.W / 2 + 0.5; Rescue.prototype.job.call(this, m.p, o.x + Math.cos(o.yaw) * l * q.k, o.z - Math.sin(o.yaw) * l * q.k, 1.2, o.yaw, 0.3);
+          if (q.t > q.T) { q.f = 2; m.p.meta = null; m.pt = 0; const M = this.meta(m.D.A, this.s(m.D.A, o), o); if (M) m.D = M; }
+        } else { this.manda(m, -(this.V.W / 2 + 0.55), 2.55, 1.6, c.yaw + Math.PI / 2); if (this.vicino(m.p, 0.6) || m.pt > 12) { this.sale(m); this.accosta(m); } }
         break;
       case 'scende':
         if (m.pt < 0.6) break;
@@ -194,11 +205,24 @@ export class Rimozione {
     if (dist < 1.3) return; const fx = Math.sin(D.yaw), fz = Math.cos(D.yaw), a = (c.x - D.x) * fx + (c.z - D.z) * fz; if (a > -0.5) return;   // è già più avanti: il cavo è lungo abbastanza
     if (lz > 2) {   // il veicolo è davanti al muso: ci si gira attorno, dalla parte più stretta che è libera
       const o = m.o, co = Math.abs(Math.cos(o.yaw - D.yaw)), si = Math.abs(Math.sin(o.yaw - D.yaw)), lar = (o.W * co + o.L * si) / 2, lun = (o.L * co + o.W * si) / 2, ox = o.x - D.x, oz = o.z - D.z, os = ox * fx + oz * fz, ol = ox * fz - oz * fx; let best = null;
-      for (const s of [1, -1]) { const l = ol + s * (lar + this.V.W / 2 + 0.45); let ok = true; for (let q = -lun - 3; q <= lun + 4 && ok; q += 1.5) { const x = D.x + fx * (os + q) + fz * l, z = D.z + fz * (os + q) - fx * l; if (this.traffic.solid(x, z, c.y, this.V.W / 2 + 0.1, this.world.nearColliders(x, z, 2, []).filter((w) => !w.veh)) || Math.abs(this.world.surfaceAt(x, z, c.y + 0.6) - c.y) > 0.9) ok = false; } if (ok && (!best || Math.abs(l) < Math.abs(best))) best = l; }
-      if (best === null) { this.fine(m, 'stretto'); return; }
+      for (const s of [1, -1]) { const l = ol + s * (lar + this.V.W / 2 + (m.sp ? 0.15 : 0.45)); let ok = true; for (let q = -lun - 3; q <= lun + 4 && ok; q += 1.5) { const x = D.x + fx * (os + q) + fz * l, z = D.z + fz * (os + q) - fx * l; if (this.traffic.solid(x, z, c.y, this.V.W / 2 + 0.1, this.world.nearColliders(x, z, 2, []).filter((w) => !w.veh)) || Math.abs(this.world.surfaceAt(x, z, c.y + 0.6) - c.y) > 0.9) ok = false; } if (ok && (!best || Math.abs(l) < Math.abs(best))) best = l; }
+      if (best === null) { if (m.sp || !this.dritto(m)) this.fine(m, 'stretto'); return; }
       for (const q of [-lun - 3, 0, lun + 1.5]) L.push([D.x + fx * (os + q) + fz * best, D.z + fz * (os + q) - fx * best]);
     }
     L.push([D.x - fx * 2.5, D.z - fz * 2.5], [D.x, D.z]); m.via = L;
+  }
+  s(A, o) { const q = this.traffic.net.nearestLane(o.x, o.z, o.y, 25); return q ? q.A === A ? q.sb : q.A.rev === A ? A.L - q.sb : this.sul(A, o) : this.sul(A, o); }
+  sul(A, o) { let b = 0, bd = 1e9; for (let i = 0; i < A.n; i++) { const d = (A.X[i] - o.x) ** 2 + (A.Z[i] - o.z) ** 2; if (d < bd) { bd = d; b = A.S[i]; } } return b; }
+  coda(c) { const h = this.V.L / 2; return this.traffic.cars.some((q) => { if (q === c || q.dead || Math.abs(q.x - c.x) > 18 || Math.abs(q.z - c.z) > 18) return false; const [lx, lz] = this.loc(c, q.x, q.z); return lz > h && lz < h + 9 && Math.abs(lx) < 2; }); }
+  // dove va messo un veicolo di traverso perché il carro ci passi accanto: parallelo alla strada, contro il bordo che è libero. false: nemmeno così
+  dritto(m) {
+    const o = m.o, net = this.traffic.net, N = net.nearestLane(o.x, o.z, o.y, 25); if (!N || o.rib) return false; const q = net.pos(N.A, N.sb, 0, {}), y0 = Math.atan2(q.tx, q.tz), a = Math.abs(ang(y0 - o.yaw)) < Math.PI / 2 ? y0 : ang(y0 + Math.PI), A = N.A; let sg = Math.sign(N.lat) || 1;
+    for (const s of [sg, -sg]) {
+      const l = s * (A.hw - o.W / 2 - 0.1), P = net.pos(A, N.sb, l, {}), ok = [-1, 0, 1].every((k) => { const x = P.x + Math.sin(a) * k * o.L * 0.33, z = P.z + Math.cos(a) * k * o.L * 0.33; return !this.traffic.solid(x, z, o.y, o.W * 0.45, this.world.nearColliders(x, z, 2, []).filter((w) => !w.veh)); });
+      if (!ok || 2 * A.hw - o.W - 0.1 < this.V.W + 0.35) continue;
+      const da = ang(a - o.yaw); m.sp = { f: 0, x0: o.x, z0: o.z, x1: P.x, z1: P.z, a0: o.yaw, da, T: 3 + Math.abs(da) * 2.5 + Math.hypot(P.x - o.x, P.z - o.z) }; this.vai(m, 'sposta'); return true;
+    }
+    return false;
   }
   segui(m, C, dt, v) {   // true: arrivato
     const c = m.c, P = m.via, f = [Math.sin(c.yaw), Math.cos(c.yaw)], rb = PASSO * 0.45, rx = c.x - f[0] * rb, rz = c.z - f[1] * rb, guarda = 4.6 + rb * 0;
@@ -216,8 +240,8 @@ export class Rimozione {
   }
   ostacolo(c, C, g) {   // qualcuno davanti al muso
     const h = this.V.L / 2, w = this.V.W / 2 + 0.35, hit = (x, z, r) => { const [lx, lz] = this.loc(c, x, z); return lz > h - 0.5 && lz < h + g + r && Math.abs(lx) < w + r * 0.8; };
-    if (hit(C.x, C.z, C.foot ? 0.4 : 1.6)) return true; for (const q of this.traffic.cars) if (q !== c && !q.dead && Math.abs(q.x - c.x) < 14 && Math.abs(q.z - c.z) < 14 && q.offs.some((o) => hit(q.x + Math.sin(q.yaw) * o, q.z + Math.cos(q.yaw) * o, q.r))) return true;
-    for (const p of this.crowd.peds) if (Math.abs(p.x - c.x) < 9 && Math.abs(p.z - c.z) < 9 && !p.held && hit(p.x, p.z, 0.3)) return true; return false;
+    this.osta = 'io'; if (hit(C.x, C.z, C.foot ? 0.4 : 1.6)) return true; for (const q of this.traffic.cars) if (q !== c && !q.dead && Math.abs(q.x - c.x) < 14 && Math.abs(q.z - c.z) < 14 && q.offs.some((o) => hit(q.x + Math.sin(q.yaw) * o, q.z + Math.cos(q.yaw) * o, q.r))) { this.osta = q; return true; }
+    for (const p of this.crowd.peds) if (Math.abs(p.x - c.x) < 9 && Math.abs(p.z - c.z) < 9 && !p.held && hit(p.x, p.z, 0.3)) { this.osta = p; return true; } this.osta = null; return false;
   }
   // dentro il piazzale: dalla strada al posto (c = cs), passandoci sopra, fermandosi con la coda del pianale al bordo del veicolo; e fuori
   curva(a0, c0, c1) { const d = Math.abs(c1 - c0), s = Math.sign(c1 - c0), R = RAGGIO + 0.3, t = Math.acos(clamp(1 - d / (2 * R), 0, 1)), L = [], b = d - 2 * R * (1 - Math.cos(t)); for (let i = 1; i <= 5; i++) L.push([a0 + R * Math.sin(t * i / 5), c0 + s * R * (1 - Math.cos(t * i / 5))]); const [a1, k] = L[4]; for (let i = b > 1 ? 0 : 1; i <= 5; i++) L.push([a1 + R * (Math.sin(t) - Math.sin(t * (1 - i / 5))), k + s * (b + R * (Math.cos(t * (1 - i / 5)) - Math.cos(t)))]); return L; }

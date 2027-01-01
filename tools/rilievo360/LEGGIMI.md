@@ -233,3 +233,11 @@ Problemi di questo giro:
 - **Prima di pubblicare un cambio di quote:** `python3 tools/rilievo/cunette.py b18c3b3c ORA` (la gt87 è il metro di paragone) e una vista ad altezza d'uomo delle piazze. I controlli della gt88 guardavano se le quote erano giuste e non se la strada era liscia.
 - **Bordo della zona:** la correzione delle quote finiva di colpo a 100 m dal confine e le vie a cavallo restavano inchiodate alle misure. Ora sfuma in 90 m verso il terreno di prima (`sfuma` in `tools/terreno.py`) e fuori dal confine non nascono muri.
 - **Punti dei ponti (`br`, chiave `p`):** sono terne x, quota, z. Letti come x, z proteggevano posti a caso.
+
+### Stop e precedenze letti dalle riprese (gt101, 1-1-2027)
+
+- **Passi:** `node tools/rilievo360/incroci.mjs` scrive l'elenco dei bracci d'incrocio coperti dagli scatti (`incroci.json`); sul Mac `incroci.py ZONA K N` ne fa i fogli, quattro bracci l'uno, girati nel verso di chi arriva, col disegno del gioco in azzurro sopra; si legge il tipo di segno e la distanza in metri dalla linea e si scrive in `tools/rilievo/segni_visti.json`; `tools/segnaterra.mjs` li posa e aggiorna `data/net.json`. Dove le riprese dicono una cosa, vincono sulla regola generale.
+- **Regola dove non si vede niente:** stop se la via minore arriva dritta, dare precedenza se arriva di sbieco. Lo stesso criterio lo usa il traffico anche dove a terra non c'è niente (`cartelli()` in `js/traffic.js`).
+- **Errore fatto:** `segnaterra.mjs` lanciato due volte sullo stesso `data/net.json` somma i segni. Partire sempre da quello pubblicato senza i segni (`git show c90ef6c7:data/net.json`).
+- **Errore fatto:** i segni nuovi si aggiungevano a quelli già dipinti presi dalle foto aeree, spostati di un metro o due, e si vedevano doppi. Ora un segno letto toglie quelli dello stesso braccio entro qualche metro.
+- **Controllo:** un riquadro non ancora caricato mostra l'asfalto sfocato e senza segni: aspettare prima di dire che mancano.
