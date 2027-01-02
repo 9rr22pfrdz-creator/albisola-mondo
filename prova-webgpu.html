@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prova WebGPU Albisola GT</title></head><body><p>Apro la prova…</p>
+<script>
+// Prova del passo 1 (gennaio 2027): apre il gioco vero, index.html compreso, e prima di avviarlo gli mette sotto il metodo grafico scelto (?m=vecchio o ?m=nuovo).
+// I file del gioco non cambiano. Il percorso e le misure stanno in prova/gpu/prova.js, lo strato in prova/gpu/strato.js.
+(async () => {
+  try {
+    let h = await (await fetch('index.html', { cache: 'no-cache' })).text(); const m = /<script type="module" src="([^"]*main\.js[^"]*)"><\/script>/.exec(h); if (!m) throw new Error('avvio del gioco non trovato');
+    const v = encodeURIComponent((await (await fetch('VERSION', { cache: 'no-store' })).text()).trim()); h = h.replace(m[0], '');
+    const D = new DOMParser().parseFromString(h, 'text/html'), rifai = (n) => { const q = document.createElement('script'); for (const a of n.attributes) q.setAttribute(a.name, a.value); q.textContent = n.textContent; return q; };   // non si usa document.write: in Chrome chiude la scheda grafica appena aperta
+    for (const a of D.documentElement.attributes) document.documentElement.setAttribute(a.name, a.value); for (const a of D.body.attributes) document.body.setAttribute(a.name, a.value);
+    document.head.replaceChildren(...D.head.childNodes); document.body.replaceChildren(...D.body.childNodes); for (const n of document.querySelectorAll('script')) n.replaceWith(rifai(n));
+    (await import(`./prova/gpu/prova.js?v=${v}-${Date.now()}`)).avvia(new URL(m[1], document.baseURI).href);
+  } catch (e) { document.body.textContent = 'Non riesco ad aprire la prova: ' + e.message; }
+})();
+</script></body></html>

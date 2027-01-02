@@ -1,0 +1,1 @@
+export async function avvia(main) { const m = new URLSearchParams(location.search).get('m'); if (m === 'nuovo') { const { accendi } = await import('./strato.js'); window.__gpu = await accendi(import.meta.url); } await import(main); }
