@@ -2,7 +2,7 @@
 // senza mani, la guida in città, i salti, i muri, le cadute, il giro di piazza dei Mille. Le misure contro i numeri delle moto vere le fa prova_vera, che qui viene lanciata in fondo.
 // Esce con errore se qualcosa è fuori. Bersagli: ricerca/fisica/moto_teoria.md par. 5 e audit_moto.md; «scelto» vuol dire deciso per il gioco.
 //   node tools/prova_due.mjs                   tutto (circa otto minuti)
-//   node tools/prova_due.mjs citta muri        solo quelle sezioni: equazioni oscilla audit citta fermo ruota salti muri molla cade coda caso caratteri costo giro vera,
+//   node tools/prova_due.mjs citta muri        solo quelle sezioni: equazioni oscilla audit citta fermo ruota salti muri molla scatto cade coda caso caratteri costo giro vera,
 //                                              e quelle nate dai difetti: subito tasti piega cursori ritardo gas stoppie scatti striscio marciapiede sfioro botta gradino salita bagnato serpeggio spunto
 //   node tools/prova_due.mjs --tabelle         rifà le tabelle MANI in js/telaio_due_dati.js. Serve dopo ogni cambio di pesi, misure, gomme o postura
 import fs from 'node:fs'; import v8 from 'node:v8'; import vm from 'node:vm'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -175,6 +175,14 @@ await sezione('molla', 'GAS MOLLATO IN PIEGA: levetta in fondo, si parte, si mol
     const t = nuovo(k, v0, reg), st = { sterzo: 1 }; fai(t, dura, () => ({ ...st, gas })); const V = [], P_ = [], D = []; for (let i = 0; i < 150; i++) { t.passo(1 / 60, { ...T0, ...st }); V.push(Math.hypot(t.v[0], t.v[2])); P_.push(Math.abs(t.lean) * 57.3); D.push(t.ruote[0].del * 57.3); }
     let b = 0; for (let i = 6; i < 150; i++) if (V[i] > 1.4) { fr = Math.max(fr, (V[i - 6] - V[i]) / 0.981); al = Math.max(al, (P_[i - 6] - P_[i]) * 10); } for (let i = 1; i < 150; i++) b += Math.abs(D[i] - D[i - 1]); ma = Math.max(ma, b - Math.abs(D[149] - D[0])); if (t.guida.caduto) giu++; }
     const q = `${nome}, ${k}: `; P(q + 'a gas chiuso rallenta al massimo', fr, 0, 0.35, 'g'); P(q + '…si rialza al massimo', al, 0, 45, '°/s'); P(q + '…il manubrio va avanti e indietro', ma, 0, 25, '°'); P(q + '…cadute', giu, 0, 0); }
+});
+
+await sezione('scatto', 'DA PIANO: da dritti a levetta in fondo, la rotazione cresce regolare e non torna indietro (PIANO)', () => {
+  // segnalato dall'utente il 2-1-2027, a 20 km/h. Andatura tenuta; picco nel primo secondo e mezzo contro la rotazione a regime, e quanto ricade dopo il picco
+  for (const [nome, reg] of [['Equilibrata', TIPI_DUE[0][1]], ['Personale', TIPI_DUE[4][1]]]) for (const k of K) { let su = 0, giu = 0, ac = 0; for (const km of [12, 16, 20, 25, 30]) {
+    const t = nuovo(k, km / 3.6, reg), Y = []; let I = 0.2; for (let i = 0; i < 210; i++) { const x = i / 60 - 1, e = km / 3.6 - Math.hypot(t.v[0], t.v[2]); I = clamp(I + e / 120, 0, 1); t.passo(1 / 60, { ...T0, gas: clamp(e * 0.5 + I, 0.06, 1), sterzo: clamp(x / 0.12, 0, 1) }); if (x >= 0) Y.push(Math.abs(t.om[1]) * 57.3); }
+    let fine = 0; for (const y of Y.slice(-30)) fine += y / 30; const M = Math.max(...Y.slice(0, 90)), i = Y.indexOf(M); su = Math.max(su, M / fine); giu = Math.max(giu, (M - Math.min(...Y.slice(i))) / fine); for (let j = 9; j < Y.length; j++) ac = Math.max(ac, (Y[j] - Y[j - 9]) / 0.15); }
+    const q = `${nome}, ${k}: `; P(q + 'picco della rotazione su quella a regime', su, 0, 1.45); P(q + '…ricade dopo il picco di', giu, 0, 0.5); P(q + '…cresce al massimo', ac, 0, 330, '°/s²'); }
 });
 
 await sezione('cade', 'CADUTE: davanti, dietro, sbalzato; poi è un corpo rigido che striscia e si ferma', () => {

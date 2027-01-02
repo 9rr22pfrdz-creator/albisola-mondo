@@ -275,7 +275,7 @@ La manovra trovata dall'utente il 2-1-2027: levetta tutta girata, un po' di gas 
 ## Da piano: la rotazione senza scatto
 Segnalato dall'utente il 2-1-2027: verso i 20 km/h, passando da dritti alla piega, la moto accelerava di colpo nel girare su sé stessa, e si finiva a fare zig zag. «Quanto stringe» lo tiene alto (1,90) per le curve da 30 a 60 km/h, e quelle dovevano restare così.
 - **Perché.** La mano che stringe le svolte arrivava tutta già a 20 km/h: a 12 si girava a 50 gradi al secondo, a 20 a 126, a 25 a 147, a 40 a 100. E il muso restava indietro per 4 decimi, poi recuperava di colpo: a 20 km/h 159, poi 90, poi 130.
-- **Adesso** (`PIANO` in `js/telaio_due_guida.js`): la mano cresce piano fra 13 e 32 km/h, e il muso segue la piega da subito (`segue`) senza passarla (`muso`). Mentre la moto si rialza lo si lascia più libero (`libero`), o cambiare lato diventa lento. Sfuma fra 32 e 50 km/h.
+- **Adesso** (`PIANO` in `js/telaio_due_guida.js`): la mano cresce piano fra 13 e 32 km/h, e il muso segue la piega da subito (`segue`) senza passarla (`muso`). Mentre la moto si rialza lo si lascia più libero (`libero`), o cambiare lato diventa lento. Sfuma fra 32 e 50 km/h. Nei primi gradi di piega (`primi`) non c'è: lì serve il controsterzo, senza la moto ruota attorno a dove tocca, «come un paletto». Con `svolte` a 0 (Reale, Senza aiuti) non c'è mai.
 - **Cursore** `piano`, «Sotto i 30 all'ora: quanto stringe», di serie 0,2. A 1 è identica a prima, fino all'ultima cifra.
 - Prova: `node tools/prova_due.mjs scatto`.
 
