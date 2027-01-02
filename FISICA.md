@@ -257,20 +257,15 @@ Contro il guard-rail oltre i 25 gradi a 130 km/h si cade ancora: è un incidente
 Prove: `node tools/prova_scemo.mjs`, `node tools/prova_guardrail.mjs`, `node tools/prova_sterrato.mjs [terreno|campo]` (le istruzioni sono in cima ai file).
 
 ## Gas e freno in curva
-L'utente: accelerando la curva deve aprirsi un po', senza toccare niente essere normale, frenando stringersi. Misurato: a levetta ferma il gas non cambiava niente e il freno a fondo allargava di un terzo, perché la gomma occupata a frenare tiene meno di lato e la moto si rialza.
-- Cursore «Gas e freno in curva» (`apre`, costanti `APRE` in `js/telaio_due_guida.js`): 1 in Equilibrata e Generosa, 0 in Reale e Senza aiuti (conti di prima). Margine da 0 a 3.
-- Il gas conta per quanto la moto accelera davvero, non per quanto è aperto: tenere la velocità non allarga. Una parte la fa rialzandosi, il resto è la mano di `SVOLTE` (`t.campo`).
-- Il freno prima rende la piega che si perde, poi aggiunge curva. Cambiando lato di colpo (`APRE.scatto`), contro un muro e con la coda che scivola non c'è.
+Tre cursori delle moto, a levetta ferma (costanti `APRE` e `CHIUDE` in `js/telaio_due_guida.js`). La prima versione aveva un cursore solo, e col freno stringeva: per l'utente era troppo irrealistico.
+- `apre`, «Dando gas: quanto si apre»: la moto si rialza un po' e allarga.
+- `chiude`, «Chiudendo il gas: quanto stringe»: il peso va davanti e la curva si chiude; ridando gas si riapre.
+- `dritta`, «Frenando: stringe o va dritta»: sopra 0 la moto si rialza e va più dritta, a 0 decidono solo le gomme, sotto 0 è la finzione di prima, il freno che stringe.
 
-Curva rispetto a quella ad andatura costante, stessa levetta e stessa velocità (100 = uguale, di più = più stretta), Moto naked coi valori dell'utente, fra 50 e 120 km/h, dopo i primi tre decimi:
+Equilibrata e Generosa hanno 1, 1, 1. Con i valori dell'utente e 1, 1, 1, moto da enduro a 80 km/h, curva rispetto a quella ad andatura costante (100): gas a fondo 88, gas chiuso 113, freno leggero 90, freno forte 56-66. Prova: `node tools/prova_curva.mjs`.
 
-| | `apre` 0 | 1 | 2 | 3 |
-|---|---|---|---|---|
-| gas a fondo | 95–104 | 86–95 | 75–91 | 64–86 |
-| freno a 0,6, da 80 in su | 91–104 | 114–129 | 134–158 | 154–190 |
-| freno a fondo, da 80 in su | 59–71 | 109–116 | 127–141 | 146–169 |
-
-Prova: `node tools/prova_curva.mjs [valori json] [moto,…]`.
+## I caratteri «Personale»
+In `TIPI_DUE`, in fondo per non spostare gli altri. «Personale» sono i valori mandati dall'utente il 2-1-2027, con gas e freno come li aveva (`apre` 0,2, `chiude` 0, `dritta` -0,2). «Personale, gas e freno nuovi» sono gli stessi con 1, 1, 1, per confrontarli con un tocco. A sceglierli tornano anche la camera, la zona morta e i controlli elettronici di quel giorno. Non vanno cambiati senza che lo chieda lui.
 
 ## Sullo sterrato
 L'utente: sullo sterrato non si riesce a entrare in piega, nemmeno con la moto da enduro. Cause trovate, misurate con `tools/prova_piega_terra.mjs`: a ruote che saltellano (`salta`) chi guida toglieva il 60% della piega; a ogni ruota staccata la piega voluta ripartiva da quella che c'era; sotto 0,68 di presa l'aiuto nelle curve (`SVOLTE`) era spento.
@@ -282,20 +277,25 @@ Moto da enduro, valori dell'utente, levetta in fondo a 55 km/h, prima e dopo: te
 ## Chi guida sui salti
 `GAMBE` in `js/telaio_due_guida.js`, disegnato da `js/due_pilota.js`. Non tocca la strada della moto. Sull'asfalto vale zero. Conta quanto va su e giù il terreno sotto le ruote: sul mosso si alza sulle pedane, in volo stende le gambe (fino a 24 cm), quando atterra piega ginocchia e gomiti e il busto va giù; il beccheggio e il rollio svelti della moto li prendono le braccia.
 
+La testa (`SGUARDO` in `js/due_pilota.js`) segue la curva e non la levetta: gira solo se la curva dura da 0,4 s, e del tutto dopo 1 s. Negli zigzag guarda avanti.
+
 ## La derapata col gas
 L'utente: in piega, un colpetto di freno dietro, e poi la coda si tiene fuori col gas; vale anche per le auto col freno a mano. Prima il motore ripartiva dal minimo (1300 giri) e la ruota riprendeva subito.
 - A freno dietro (o a mano) tirato e gas aperto la frizione è giù (`friz` in `js/telaio.js`): il motore sale di giri e aspetta. Mollato il freno, la ruota slitta. Nelle auto con la trazione davanti la frizione resta su: il dietro scivola perché tiene meno.
 - Una gomma che slitta spinge contro la strisciata e tiene meno di lato (`sciv`): la coda resta fuori finché ci sono gas e levetta. Il gas decide quanto è di traverso. Chiudendo, la presa torna piano e non sbalza.
-- L'andatura si mantiene: col gas a fondo cresce appena, a mezzo gas cala e la curva stringe.
-- Cursore «Derapata col gas» (`deriva`), moto `DERIVA` e auto `DERIVA_AUTO` in `js/telaio_auto.js`: 1 nei caratteri di serie, 0 in Senza aiuti (e in Reale per le moto), fino a 2.
+- L'andatura si mantiene: col gas a fondo cresce appena, a mezzo gas cala e la curva stringe; molto di traverso si frena di più.
+- L'angolo lo decidono gas e levetta: poco gas o levetta al centro, e la coda rientra; controsterzo, e rientra subito.
+- Quando finisce: gas chiuso, coda quasi dritta (`fine`) o moto quasi in piedi (`piega`). Da lì la gomma ha ripreso, e per rifarla ci vuole di nuovo il freno dietro o a mano. Prima lo stato restava acceso finché c'era gas, e la moto ripartiva dall'altro lato.
+- Cursore «Derapata col gas» (`deriva`): quanto va di traverso. 1 nei caratteri di serie, 0 in Senza aiuti (e in Reale per le moto), fino a 2.
+- Cursore «Derapata: quanto ti aiuta» (`guidaD`), 0,3: a 0 la tiene tutta chi guida, e con gas e levetta a fondo le auto a trazione dietro e la moto da enduro si girano; a 1 sta da sola all'angolo giusto, come nella prima versione.
 
-Prova: `node tools/prova_derapata.mjs [valori json] [mezzo,…]`. A 70 km/h col gas a fondo le moto restano fra 28 e 35 gradi, le auto fra 24 e 33.
+Costanti: `DERIVA` (moto) e `DERIVA_AUTO` (`js/telaio_auto.js`). Prova: `node tools/prova_derapata.mjs [valori json] [mezzo,…]`.
 
 ## La pagina
 `strada.html`, `js/strada.js`, `js/strada_voci.js` (testi e cursori delle auto), `js/strada_barre.js` (come si disegna un cursore), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`.
 La fisica del gioco e la tabella di confronto sono state tolte: l'utente ha detto che la nuova le batte e che voleva ordine.
 
-**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 19 per le moto (`DUE_R`) e 11 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
+**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 22 per le moto (`DUE_R`) e 12 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
 larghi, la tacca del valore di partenza e il tasto per rimetterlo. Tutti gli altri valori di `REG_DUE` e `REG_AUTO` li decide il carattere.
 - `agile` («Agilità») vale per quattro valori insieme: moltiplica `pronta`, `torna`, `mani` e `corpo`.
 - Ai due estremi, uno alla volta, le moto non cadono e le auto non si ribaltano in piano. Fa eccezione la presa a 0,6: 1 caduta su 198, a tutto gas.
