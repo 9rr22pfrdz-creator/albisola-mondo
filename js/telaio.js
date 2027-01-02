@@ -116,7 +116,7 @@ export class Telaio {
       const fn = fx * nx + fy * ny + fz * nz; tx = fx - nx * fn; ty = fy - ny * fn; tz = fz - nz * fn; const tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1; tx /= tl; ty /= tl; tz /= tl; sx = ny * tz - nz * ty; syy = nz * tx - nx * tz; sz = nx * ty - ny * tx;   // avanti e a sinistra, lungo il terreno
       const Vx = vx * tx + vy * ty + vz * tz, Vy = vx * sx + vy * syy + vz * sz, wr = r.om * r.r; r.vx = Vx; r.vy = Vy; r.gam = -Math.asin(clamp(na, -1, 1));
       if (pen > 0) {
-        const su1 = vx * nx + vy * ny + vz * nz + r.sv * su; N = clamp(T.kt * pen * (1 + pen * 6) * (su1 > 0 && pen > 0.035 ? 1 - 0.5 * sst(0.035, 0.065, pen) : 1) - T.ct * su1, 0, auto ? 15 * r.W : 1e9); attrito(r, T, h, N, Vx, Vy, wr, r.presa * pr); Fx = r.Fx; Fy = r.Fy;   // schiacciata fino al cerchio non rende tutto: dopo un salto non rimbalza. Oltre quindici volte il suo peso cede il cerchio
+        const su1 = vx * nx + vy * ny + vz * nz + r.sv * su; N = clamp(T.kt * pen * (1 + pen * 6) * (su1 > 0 && pen > 0.035 ? 1 - 0.5 * sst(0.035, 0.065, pen) : 1) - T.ct * su1, 0, auto ? 15 * r.W : 1e9); attrito(r, T, h, N, Vx, Vy, wr, r.presa * pr * (r.sciv || 1)); Fx = r.Fx; Fy = r.Fy;   // schiacciata fino al cerchio non rende tutto: dopo un salto non rimbalza. Oltre quindici volte il suo peso cede il cerchio
       } else { const k = 1 - Math.min(1, 20 * h); r.ux *= k; r.uy *= k; r.ro = 0; r.mz = 0; }
       r.N = N; r.Fx = Fx; r.Fy = Fy; r.kap = (wr - Vx) / Math.max(Math.abs(Vx), 1.5); r.alf = Math.atan2(-Vy, Math.max(Math.abs(Vx), 1)); fl += Fy; fu += N;
       // la ruota gira: motore, freno, asfalto
@@ -148,7 +148,9 @@ export class Telaio {
   // motore, frizione, cambio, differenziale
   coppia(rpm) { const C = this.D.mot.C; if (rpm <= C[0][0]) return C[0][1]; for (let i = 1; i < C.length; i++) if (rpm < C[i][0]) { const a = C[i - 1], b = C[i]; return a[1] + (b[1] - a[1]) * (rpm - a[0]) / (b[0] - a[0]); } return C[C.length - 1][1]; }
   trasmetti(h) {
-    const D = this.D, M = D.mot, T = this.traente; for (const r of this.ruote) r.Tm = 0; if (!M) return; this.cambio = Math.max(0, this.cambio - h); const c = this.com || (this.com = { gas: 0 }); this.gas += (c.gas - this.gas) * Math.min(1, h / M.ritardo); const gas = this.gas * this.tc; let wm = 0; for (const r of T) wm += r.om; wm /= T.length;
+    const D = this.D, M = D.mot, T = this.traente; for (const r of this.ruote) r.Tm = 0; if (!M) return;
+    // frizione tirata (friz, lo decide chi guida: freno a mano o freno dietro tenuto col gas aperto): la ruota resta ferma e il motore sale di giri da solo, pronto per quando si molla
+    if (this.friz > 0.5 && !M.ev) { const g = this.com ? this.com.gas : 0, su = lerp(M.min, M.max * 0.86, g); this.gas = g; this.cambio = Math.max(0, this.cambio - h); this.rpm += (su - this.rpm) * Math.min(1, h * (su > this.rpm ? 9 : 3)); this.Tc = 0; return; } this.cambio = Math.max(0, this.cambio - h); const c = this.com || (this.com = { gas: 0 }); this.gas += (c.gas - this.gas) * Math.min(1, h / M.ritardo); const gas = this.gas * this.tc; let wm = 0; for (const r of T) wm += r.om; wm /= T.length;
     if (M.ev) { const rp = Math.abs(wm * this.rapporto()) * 30 / Math.PI, t = gas > 0.02 ? Math.min(M.T, M.P * 1000 / Math.max(1, rp * Math.PI / 30)) * gas * (rp > M.max ? 0 : 1) : -Math.min(M.T, M.rec) * clamp(Math.abs(wm) / 8, 0, 1) * (1 - clamp(c.gas / 0.1, 0, 1)) * Math.sign(wm * this.rapporto()); this.rpm = rp; this.spingi(t * this.rapporto() * D.resa, h); return; }
     // variatore: i rulli ci mettono mezzo secondo a cambiare rapporto. Se scattasse col gas, l'inerzia del motore trascinerebbe indietro la ruota
     if (D.cvt) { const k = Math.abs(wm) * D.fin * 30 / Math.PI, q = lerp(M.cvt * 0.72, M.cvt, this.gv += clamp(gas - this.gv, -2 * h, 2 * h)); this.cvt = clamp(q / Math.max(1, k), D.cvt[1], D.cvt[0]); }

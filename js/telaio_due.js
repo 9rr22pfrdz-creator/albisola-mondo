@@ -115,7 +115,8 @@ export class Due extends Telaio {
     if (pen > 0) N = Math.max(0, T.kt * pen * (1 + Math.max(0, pen - 0.03) * 20) - T.ct * (1 + Math.max(0, pen - 0.03) * 200) * (vx * nx + vy * ny + vz * nz)); r.N = N;
     if (N > 1) {
       const rx = gx - hx, ry = gy - hy, rz = gz - hz, V0 = vx - wy * (Cz - gz) + wz * (Cy - gy) + (ay * rz - az * ry) * om, V1 = vy - wz * (Cx - gx) + wx * (Cz - gz) + (az * rx - ax * rz) * om, V2 = vz - wx * (Cy - gy) + wy * (Cx - gx) + (ax * ry - ay * rx) * om, sl = -(V0 * fx + V1 * fy + V2 * fz);   // striscio in avanti: + spinge
-      const Vn = Math.max(Math.abs(Vx), 0.6 * Math.abs(om) * R), mu = T.G.mu * (this.presaK || 1) * r.presa, S = T.G.sig;
+      const Vn = Math.max(Math.abs(Vx), 0.6 * Math.abs(om) * R), mu = T.G.mu * (this.presaK || 1) * r.presa * (r.sciv || 1), S = T.G.sig;   // sciv: la gomma che slitta tiene meno (DERIVA in js/telaio_due_guida.js)
+     
       // la gomma si deforma prima di tirare: ci vuole un po' di strada (S), e da fermi è una molla che tiene
       const ab = this.pronto, sly = ab ? 1.5 * Vy - 0.5 * r.b0 : Vy, slx = ab ? 1.5 * sl - 0.5 * r.k0 : sl, Ly = Math.max(0.05, r.Ky * (S[0] + S[1] * Vn + S[2] * Vn * Vn)), Lx = 0.08, cy = h * Vn / Ly, cx = h * Vn / Lx, ky = cy > 1e-4 ? (1 - Math.exp(-cy)) / cy : 1, kx = cx > 1e-4 ? (1 - Math.exp(-cx)) / cx : 1; r.b0 = Vy; r.k0 = sl;
       if (!this.sonda) { r.b = clamp(r.b - (sly + Vn * r.b) / Ly * ky * h, -1.6, 1.6); r.k = clamp(r.k + (slx - Vn * r.k) / Lx * kx * h, -3, 3); }

@@ -12,6 +12,7 @@ export const AUTO_R = [
   'Gas e freni',
   ['motore', 'Motore', 0.4, 3, 0.05, '', 2, 'A 1 è quello vero, a 2 spinge il doppio.'],
   ['freni', 'Freni', 0.4, 2.5, 0.05, '', 2, 'A 1 sono quelli veri. Oltre un certo punto decidono le gomme.'],
+  ['deriva', 'Derapata col gas', 0, 2, 0.05, '', 2, 'In curva, freno a mano e gas insieme; poi molli il freno e l’auto resta di traverso finché tieni gas e levetta. A 0 si raddrizza subito. Alto: più di traverso.'],
   'Strada e urti',
   ['presa', 'Tenuta delle gomme', 0.5, 2, 0.05, '', 2, 'Basso: come sul bagnato, si va di traverso. Alto: curve più veloci e frenate più corte.'],
   ['raddrizza', 'Aiuto a non ribaltarsi', 0, 1, 0.05, '', 2, 'A 0 ci si ribalta come nella realtà. Alto: se un fianco si alza, l’auto torna giù.'],
