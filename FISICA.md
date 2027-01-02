@@ -272,6 +272,13 @@ La manovra trovata dall'utente il 2-1-2027: levetta tutta girata, un po' di gas 
 - **Come prima.** In Guida c'è «Quando molli il gas in piega»: «Nuovo» o «Come prima» (`rilascio` 0), che è identica alla versione precedente fino all'ultima cifra. Vale con qualunque carattere e resta salvata (`MEM.molla`). L'ha chiesta l'utente «per ora»: toglierla solo quando lo dice lui.
 - Prova: `node tools/prova_due.mjs molla`.
 
+## Da piano: la rotazione senza scatto
+Segnalato dall'utente il 2-1-2027: verso i 20 km/h, passando da dritti alla piega, la moto accelerava di colpo nel girare su sé stessa, e si finiva a fare zig zag. «Quanto stringe» lo tiene alto (1,90) per le curve da 30 a 60 km/h, e quelle dovevano restare così.
+- **Perché.** La mano che stringe le svolte arrivava tutta già a 20 km/h: a 12 si girava a 50 gradi al secondo, a 20 a 126, a 25 a 147, a 40 a 100. E il muso restava indietro per 4 decimi, poi recuperava di colpo: a 20 km/h 159, poi 90, poi 130.
+- **Adesso** (`PIANO` in `js/telaio_due_guida.js`): la mano cresce piano fra 13 e 32 km/h, e il muso segue la piega da subito (`segue`) senza passarla (`muso`). Mentre la moto si rialza lo si lascia più libero (`libero`), o cambiare lato diventa lento. Sfuma fra 32 e 50 km/h.
+- **Cursore** `piano`, «Sotto i 30 all'ora: quanto stringe», di serie 0,2. A 1 è identica a prima, fino all'ultima cifra.
+- Prova: `node tools/prova_due.mjs scatto`.
+
 ## I caratteri «Personale»
 In `TIPI_DUE`, in fondo per non spostare gli altri. «Personale» sono i valori mandati dall'utente il 2-1-2027, con gas e freno come li aveva (`apre` 0,2, `chiude` 0, `dritta` -0,2). «Personale, gas e freno nuovi» sono gli stessi con 1, 1, 1, per confrontarli con un tocco. A sceglierli tornano anche la camera, la zona morta e i controlli elettronici di quel giorno. Non vanno cambiati senza che lo chieda lui.
 
@@ -303,7 +310,7 @@ Costanti: `DERIVA` (moto) e `DERIVA_AUTO` (`js/telaio_auto.js`). Prova: `node to
 `strada.html`, `js/strada.js`, `js/strada_voci.js` (testi e cursori delle auto), `js/strada_barre.js` (come si disegna un cursore), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`.
 La fisica del gioco e la tabella di confronto sono state tolte: l'utente ha detto che la nuova le batte e che voleva ordine.
 
-**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 22 per le moto (`DUE_R`) e 12 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
+**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 23 per le moto (`DUE_R`) e 12 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
 larghi, la tacca del valore di partenza e il tasto per rimetterlo. Tutti gli altri valori di `REG_DUE` e `REG_AUTO` li decide il carattere.
 - `agile` («Agilità») vale per quattro valori insieme: moltiplica `pronta`, `torna`, `mani` e `corpo`.
 - Ai due estremi, uno alla volta, le moto non cadono e le auto non si ribaltano in piano. Fa eccezione la presa a 0,6: 1 caduta su 198, a tutto gas.
