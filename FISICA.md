@@ -264,6 +264,14 @@ Tre cursori delle moto, a levetta ferma (costanti `APRE` e `CHIUDE` in `js/telai
 
 Equilibrata e Generosa hanno 1, 1, 1. Con i valori dell'utente e 1, 1, 1, moto da enduro a 80 km/h, curva rispetto a quella ad andatura costante (100): gas a fondo 88, gas chiuso 113, freno leggero 90, freno forte 56-66. Prova: `node tools/prova_curva.mjs`.
 
+## Il gas mollato in piega
+La manovra trovata dall'utente il 2-1-2027: levetta tutta girata, un po' di gas per partire, dopo 2-3 secondi si molla il gas e la levetta resta lì. La moto si rialzava con uno strattone e la curva si chiudeva di colpo.
+- **Perché.** Che la moto si rialzi è giusto, e l'ha spiegato l'utente: la ruota davanti molto girata fa da perno, frena e riporta su. Qui però partiva una rincorsa: il manubrio passava da 21 a 32 gradi, la gomma frenava di quasi mezzo g, e per rialzarsi la moto girava ancora di più il manubrio. Sopra c'era un aiuto che frenava da solo (`SVOLTE.frena`), moltiplicato dal cursore «Freni».
+- **Adesso** (`RILASCIO` in `js/telaio_due_guida.js`, valore `rilascio` 1): l'aiuto non c'è più; a gas chiuso la moto perde velocità a ritmo costante (`calo` e `svolta`, fino a 0,19 g), con una spinta dalla ruota dietro, come un filo di gas; chi guida tiene più fermo il manubrio (`ferme`). Vale fino a 40 km/h e sfuma a 65; sulla terra (presa sotto 0,85) sfuma e sotto 0,68 non c'è, perché lì faceva cadere di più.
+- Il calo si legge dalla velocità e non da `t.acc`, che arriva 40 ms dopo: girando a 150 gradi al secondo ci finisce dentro la spinta di lato.
+- **Come prima.** In Guida c'è «Quando molli il gas in piega»: «Nuovo» o «Come prima» (`rilascio` 0), che è identica alla versione precedente fino all'ultima cifra. Vale con qualunque carattere e resta salvata (`MEM.molla`). L'ha chiesta l'utente «per ora»: toglierla solo quando lo dice lui.
+- Prova: `node tools/prova_due.mjs molla`.
+
 ## I caratteri «Personale»
 In `TIPI_DUE`, in fondo per non spostare gli altri. «Personale» sono i valori mandati dall'utente il 2-1-2027, con gas e freno come li aveva (`apre` 0,2, `chiude` 0, `dritta` -0,2). «Personale, gas e freno nuovi» sono gli stessi con 1, 1, 1, per confrontarli con un tocco. A sceglierli tornano anche la camera, la zona morta e i controlli elettronici di quel giorno. Non vanno cambiati senza che lo chieda lui.
 

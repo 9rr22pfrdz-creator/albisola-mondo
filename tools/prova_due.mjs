@@ -2,7 +2,7 @@
 // senza mani, la guida in città, i salti, i muri, le cadute, il giro di piazza dei Mille. Le misure contro i numeri delle moto vere le fa prova_vera, che qui viene lanciata in fondo.
 // Esce con errore se qualcosa è fuori. Bersagli: ricerca/fisica/moto_teoria.md par. 5 e audit_moto.md; «scelto» vuol dire deciso per il gioco.
 //   node tools/prova_due.mjs                   tutto (circa otto minuti)
-//   node tools/prova_due.mjs citta muri        solo quelle sezioni: equazioni oscilla audit citta fermo ruota salti muri cade coda caso caratteri costo giro vera,
+//   node tools/prova_due.mjs citta muri        solo quelle sezioni: equazioni oscilla audit citta fermo ruota salti muri molla cade coda caso caratteri costo giro vera,
 //                                              e quelle nate dai difetti: subito tasti piega cursori ritardo gas stoppie scatti striscio marciapiede sfioro botta gradino salita bagnato serpeggio spunto
 //   node tools/prova_due.mjs --tabelle         rifà le tabelle MANI in js/telaio_due_dati.js. Serve dopo ogni cambio di pesi, misure, gomme o postura
 import fs from 'node:fs'; import v8 from 'node:v8'; import vm from 'node:vm'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
@@ -167,6 +167,14 @@ await sezione('muri', 'MURI, PALI, AUTO (Mondo.passo): sfiorare non sterza e non
   }
   for (const k of ['falco', 'zanzara']) for (const [n, px, pz, yaw, va, vm, att] of [['un’auto le striscia accanto', 1.3, 4, -0.05, 8, 11, 0], ['tampona un’auto ferma a 11 km/h', 0, 6, 0, 0, 3, 0], ['tampona un’auto ferma a 32 km/h', 0, 12, 0, 0, 9, 1], ['un’auto la tampona, 7 km/h in più', 0, -6, 0, 10, 8, 0], ['un’auto la tampona, 25 km/h in più', 0, -8, 0, 15, 8, 1]]) { const M = new Mondo(finto()), t = M.aggiungi(new Due(M, DATI_DUE[k], new GuidaDue())).metti(0, 0, 0, null, vm), a = M.aggiungi(new Telaio(M, DATI.pulce, new GuidaAuto())).metti(px, pz, yaw, null, va), gt = tieni(vm), ga = tieni(va), I = { ...T0 }, A = { ...T0 }; for (let i = 0; i < 240; i++) { I.gas = gt(t); A.gas = va ? ga(a) : 0; M.passo(DT, (q) => (q === t ? I : A)); } P(`${k}: ${n}: cade`, t.guida.caduto ? 1 : 0, att, att, (t.guida.caduto || '') + ' v ' + t.vel.toFixed(1)); }
   for (const k of K) { const M = new Mondo(finto()), t = M.aggiungi(new Due(M, DATI_DUE[k], new GuidaDue())).metti(0, 0, 0, null, 10), o = M.ferma(DATI.zanzara, 0.45, 8, 1.2), g = tieni(10), I = { ...T0 }; let mx = 0; for (let i = 0; i < 300; i++) { I.gas = g(t); M.passo(DT, (q) => (q === t ? I : null)); mx = Math.max(mx, t.vel); } P(`${k}: investe un motorino in sosta a 36 km/h: niente energia dal nulla, velocità massima`, mx, 9, 11, `m/s; motorino spostato di ${Math.hypot(o.p[0] - 0.45, o.p[2] - 8).toFixed(1)} m, ${t.guida.caduto ? 'cade (' + t.guida.caduto + ')' : 'resta su'}`); }
+});
+
+await sezione('molla', 'GAS MOLLATO IN PIEGA: levetta in fondo, si parte, si molla il gas e la levetta resta lì (RILASCIO)', () => {
+  // la manovra trovata dall'utente il 2-1-2027. Si guarda quanto frena da sola, quanto in fretta si rialza, e quanto il manubrio va avanti e indietro (strada fatta meno strada utile)
+  for (const [nome, reg] of [['Equilibrata', TIPI_DUE[0][1]], ['Personale', TIPI_DUE[4][1]]]) for (const k of K) { let fr = 0, al = 0, ma = 0, giu = 0; for (const [gas, v0, dura] of [[0.4, 0, 2.5], [0.55, 0, 2.5], [0.7, 0, 2], [0.7, 0, 3], [1, 0, 2.5], [0.5, 7, 2], [0.3, 12, 1.5]]) {
+    const t = nuovo(k, v0, reg), st = { sterzo: 1 }; fai(t, dura, () => ({ ...st, gas })); const V = [], P_ = [], D = []; for (let i = 0; i < 150; i++) { t.passo(1 / 60, { ...T0, ...st }); V.push(Math.hypot(t.v[0], t.v[2])); P_.push(Math.abs(t.lean) * 57.3); D.push(t.ruote[0].del * 57.3); }
+    let b = 0; for (let i = 6; i < 150; i++) if (V[i] > 1.4) { fr = Math.max(fr, (V[i - 6] - V[i]) / 0.981); al = Math.max(al, (P_[i - 6] - P_[i]) * 10); } for (let i = 1; i < 150; i++) b += Math.abs(D[i] - D[i - 1]); ma = Math.max(ma, b - Math.abs(D[149] - D[0])); if (t.guida.caduto) giu++; }
+    const q = `${nome}, ${k}: `; P(q + 'a gas chiuso rallenta al massimo', fr, 0, 0.35, 'g'); P(q + '…si rialza al massimo', al, 0, 45, '°/s'); P(q + '…il manubrio va avanti e indietro', ma, 0, 25, '°'); P(q + '…cadute', giu, 0, 0); }
 });
 
 await sezione('cade', 'CADUTE: davanti, dietro, sbalzato; poi è un corpo rigido che striscia e si ferma', () => {
