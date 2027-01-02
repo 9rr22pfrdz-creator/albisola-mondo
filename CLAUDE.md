@@ -31,6 +31,12 @@ Gioco di guida e città aperta nel browser: Savona, le Albisole e Celle Ligure. 
 - Quello che sta in un campo di prova si monta nel gioco solo quando lo dice l'utente. I valori di guida li ha scelti lui provando: non cambiarli di tua iniziativa.
 - La macchina della chat si cancella: nei lavori lunghi salva e manda spesso sul tuo ramo.
 
+## Su che cosa gira (deciso dall'utente il 2-1-2027)
+- **Motore:** three.js col WebGL di oggi. WebGPU provato sull'iPhone Air e messo da parte: più lento, e il metodo di oggi regge già pioggia e folla (`README.md`, «Prova WebGPU»).
+  Non riproporlo senza un motivo nuovo.
+- **Fotogrammi minimi:** 30 stabili, anche di sera. È un traguardo: di sera in Alta l'iPhone Air oggi non ci arriva. A frenare è la scheda grafica, non il processore.
+- **Telefoni più deboli da reggere:** iPhone 12 e Android di fascia media di 3-4 anni fa, in Bassa. Ancora da verificare su telefoni veri.
+
 ## Com'è fatto
 - `index.html` carica `js/main.js`, che tiene insieme tutto ed è già troppo grande (3.400 righe). Un sistema nuovo va in un file suo; in `main.js` solo l'aggancio.
 - La città è a riquadri: `js/world.js` carica `data/t/`. I dati in `data/` escono dai programmi in `tools/`: si corregge il programma o la sua tabella, mai il risultato a mano.
