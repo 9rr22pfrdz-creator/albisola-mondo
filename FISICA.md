@@ -272,11 +272,30 @@ Curva rispetto a quella ad andatura costante, stessa levetta e stessa velocità 
 
 Prova: `node tools/prova_curva.mjs [valori json] [moto,…]`.
 
+## Sullo sterrato
+L'utente: sullo sterrato non si riesce a entrare in piega, nemmeno con la moto da enduro. Cause trovate, misurate con `tools/prova_piega_terra.mjs`: a ruote che saltellano (`salta`) chi guida toglieva il 60% della piega; a ogni ruota staccata la piega voluta ripartiva da quella che c'era; sotto 0,68 di presa l'aiuto nelle curve (`SVOLTE`) era spento.
+- Cursore «Fuoristrada» (`terra`, costanti `FUORI` in `js/telaio_due_guida.js`): 1 in Equilibrata e Generosa, 0 in Reale e Senza aiuti (come prima), fino a 3.
+- `tasselli`: quanta parte dell'aiuto resta su terra ed erba, 0,55 per la moto da enduro e 0,35 per le altre. Uno stacco sotto 0,45 s è un saltello: la piega resta quella, la tengono le gambe e il corpo. La curva persa in aria si recupera quando la ruota tocca (`rec`).
+
+Moto da enduro, valori dell'utente, levetta in fondo a 55 km/h, prima e dopo: terra liscia raggio 33 e 18 m; terreno mosso piega 17° e 40°; buche 20° e 43°; dossi 6° e 29°. Su asfalto non cambia niente.
+
+## Chi guida sui salti
+`GAMBE` in `js/telaio_due_guida.js`, disegnato da `js/due_pilota.js`. Non tocca la strada della moto. Sull'asfalto vale zero. Conta quanto va su e giù il terreno sotto le ruote: sul mosso si alza sulle pedane, in volo stende le gambe (fino a 24 cm), quando atterra piega ginocchia e gomiti e il busto va giù; il beccheggio e il rollio svelti della moto li prendono le braccia.
+
+## La derapata col gas
+L'utente: in piega, un colpetto di freno dietro, e poi la coda si tiene fuori col gas; vale anche per le auto col freno a mano. Prima il motore ripartiva dal minimo (1300 giri) e la ruota riprendeva subito.
+- A freno dietro (o a mano) tirato e gas aperto la frizione è giù (`friz` in `js/telaio.js`): il motore sale di giri e aspetta. Mollato il freno, la ruota slitta. Nelle auto con la trazione davanti la frizione resta su: il dietro scivola perché tiene meno.
+- Una gomma che slitta spinge contro la strisciata e tiene meno di lato (`sciv`): la coda resta fuori finché ci sono gas e levetta. Il gas decide quanto è di traverso. Chiudendo, la presa torna piano e non sbalza.
+- L'andatura si mantiene: col gas a fondo cresce appena, a mezzo gas cala e la curva stringe.
+- Cursore «Derapata col gas» (`deriva`), moto `DERIVA` e auto `DERIVA_AUTO` in `js/telaio_auto.js`: 1 nei caratteri di serie, 0 in Senza aiuti (e in Reale per le moto), fino a 2.
+
+Prova: `node tools/prova_derapata.mjs [valori json] [mezzo,…]`. A 70 km/h col gas a fondo le moto restano fra 28 e 35 gradi, le auto fra 24 e 33.
+
 ## La pagina
 `strada.html`, `js/strada.js`, `js/strada_voci.js` (testi e cursori delle auto), `js/strada_barre.js` (come si disegna un cursore), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`.
 La fisica del gioco e la tabella di confronto sono state tolte: l'utente ha detto che la nuova le batte e che voleva ordine.
 
-**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 17 per le moto (`DUE_R`) e 10 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
+**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 19 per le moto (`DUE_R`) e 11 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
 larghi, la tacca del valore di partenza e il tasto per rimetterlo. Tutti gli altri valori di `REG_DUE` e `REG_AUTO` li decide il carattere.
 - `agile` («Agilità») vale per quattro valori insieme: moltiplica `pronta`, `torna`, `mani` e `corpo`.
 - Ai due estremi, uno alla volta, le moto non cadono e le auto non si ribaltano in piano. Fa eccezione la presa a 0,6: 1 caduta su 198, a tutto gas.
