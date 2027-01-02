@@ -256,11 +256,27 @@ Contro il guard-rail oltre i 25 gradi a 130 km/h si cade ancora: è un incidente
 
 Prove: `node tools/prova_scemo.mjs`, `node tools/prova_guardrail.mjs`, `node tools/prova_sterrato.mjs [terreno|campo]` (le istruzioni sono in cima ai file).
 
+## Gas e freno in curva
+L'utente: accelerando la curva deve aprirsi un po', senza toccare niente essere normale, frenando stringersi. Misurato: a levetta ferma il gas non cambiava niente e il freno a fondo allargava di un terzo, perché la gomma occupata a frenare tiene meno di lato e la moto si rialza.
+- Cursore «Gas e freno in curva» (`apre`, costanti `APRE` in `js/telaio_due_guida.js`): 1 in Equilibrata e Generosa, 0 in Reale e Senza aiuti (conti di prima). Margine da 0 a 3.
+- Il gas conta per quanto la moto accelera davvero, non per quanto è aperto: tenere la velocità non allarga. Una parte la fa rialzandosi, il resto è la mano di `SVOLTE` (`t.campo`).
+- Il freno prima rende la piega che si perde, poi aggiunge curva. Cambiando lato di colpo (`APRE.scatto`), contro un muro e con la coda che scivola non c'è.
+
+Curva rispetto a quella ad andatura costante, stessa levetta e stessa velocità (100 = uguale, di più = più stretta), Moto naked coi valori dell'utente, fra 50 e 120 km/h, dopo i primi tre decimi:
+
+| | `apre` 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| gas a fondo | 95–104 | 86–95 | 75–91 | 64–86 |
+| freno a 0,6, da 80 in su | 91–104 | 114–129 | 134–158 | 154–190 |
+| freno a fondo, da 80 in su | 59–71 | 109–116 | 127–141 | 146–169 |
+
+Prova: `node tools/prova_curva.mjs [valori json] [moto,…]`.
+
 ## La pagina
 `strada.html`, `js/strada.js`, `js/strada_voci.js` (testi e cursori delle auto), `js/strada_barre.js` (come si disegna un cursore), `js/strada_via.js` (giro e pilota automatico), `js/strada_giri.js`.
 La fisica del gioco e la tabella di confronto sono state tolte: l'utente ha detto che la nuova le batte e che voleva ordine.
 
-**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 16 per le moto (`DUE_R`) e 10 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
+**Il pannello** ha quattro schede: Mezzo, Guida, Camera, Comandi. I cursori sono solo quelli che si sentono guidando, 17 per le moto (`DUE_R`) e 10 per le auto (`AUTO_R`), più il peso delle auto urtate; ognuno ha margini
 larghi, la tacca del valore di partenza e il tasto per rimetterlo. Tutti gli altri valori di `REG_DUE` e `REG_AUTO` li decide il carattere.
 - `agile` («Agilità») vale per quattro valori insieme: moltiplica `pronta`, `torna`, `mani` e `corpo`.
 - Ai due estremi, uno alla volta, le moto non cadono e le auto non si ribaltano in piano. Fa eccezione la presa a 0,6: 1 caduta su 198, a tutto gas.
