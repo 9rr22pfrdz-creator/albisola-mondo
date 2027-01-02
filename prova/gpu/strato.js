@@ -97,6 +97,7 @@ class Strato {
     }
     // più elenchi di quelli che la scheda accetta (8 di solito): gli ultimi si leggono dallo shader come memoria qualunque
     const mx = this.D.limits.maxVertexBuffers; if (L.buf.length > mx) { L.tira = []; for (let i = L.buf.length - 1; i >= 0 && L.buf.length > mx; i--) { const b = L.buf[i], d = L.des[i]; if (b.o || b.largo || d.attributes.length > 1 || (!punti && d.stepMode === 'vertex' && d.attributes[0].shaderLocation < 3)) continue; const a = d.attributes[0], n = [...p.E.att].flatMap((q) => (q.c > 1 ? Array.from({ length: q.c }, (_, j) => [q.n + j, q.l + j]) : [[q.n, q.l]])).find((q) => q[1] === a.shaderLocation)[0]; Object.assign(L.forma[n], { tira: L.tira.length, f: a.format, s: d.arrayStride >> 2, o: a.offset >> 2, ist: d.stepMode === 'instance' }); L.tira.push(b.b); L.buf.splice(i, 1); L.des.splice(i, 1); } }
+    L.ind = (L.buf.find((q) => q.b.indiretta) || { b: {} }).b.indiretta;
     const s = JSON.stringify([L.des, L.forma]); let id = this.forme.get(s); if (!id) this.forme.set(s, id = this.forme.size + 1); L.id = id; v.kk = k; v.vv = v.v; v.L = L; return L;
   }
   // ------------------------------------------------------------ programmi
@@ -218,7 +219,7 @@ class Strato {
   }
   pipeline(p, L, f, modo) {
     const S = this.S; if (this.sporco) { const b = S.blend; const k = [b ? `${S.bs},${S.bd},${S.as},${S.ad},${S.be},${S.ae}` : '', S.depth ? S.df : 0, S.dw && S.depth ? 1 : 0, S.cull ? S.cf : 0, S.ff, S.cm, S.po ? S.pf + ',' + S.pu : '', S.cop ? 1 : 0].join('|'); let i = this.stati.get(k); if (!i) this.stati.set(k, i = NUM++); this.ks = i; this.sporco = false; }
-    const k = `${this.ks}/${L.id}/${f.fk}/${modo}/${p.cls}`; let q = p.pipe.get(k); if (q) return q;
+    if (L.pq && L.ps === this.ks && L.pf === f.fk && L.pm === modo && L.pc === p.cls) return L.pq; const k = `${this.ks}/${L.id}/${f.fk}/${modo}/${p.cls}`; let q = p.pipe.get(k); if (q) { L.ps = this.ks; L.pf = f.fk; L.pm = modo; L.pc = p.cls; L.pq = q; return q; }
     const D = this.D; let vs = p.vs.get(L.id); if (!vs) { const t0 = performance.now(); vs = D.createShaderModule({ code: this.naga(testo(p.E, 0, L.forma), 0) }); p.vs.set(L.id, vs); this.conta.msTrad += performance.now() - t0; }
     const linee = modo === K.LINES || modo === K.LINE_STRIP || modo === K.LINE_LOOP, ds = f.zf && { format: f.zf, depthCompare: S.depth ? CONFR[S.df] : 'always', depthWriteEnabled: !!(S.depth && S.dw) }; if (ds && S.po && !linee) { ds.depthBias = Math.round(S.pu); ds.depthBiasSlopeScale = S.pf; }
     const c1 = { format: f.cf, writeMask: S.cm }; if (S.blend) c1.blend = { color: { srcFactor: FATT[S.bs], dstFactor: FATT[S.bd], operation: OPER[S.be] }, alpha: { srcFactor: FATT[S.as], dstFactor: FATT[S.ad], operation: OPER[S.ae] } };
@@ -241,11 +242,15 @@ class Strato {
     let [d0, d1] = p.dati; if (d0.an !== d1.an) { const d = d0.an === this.an ? d1 : d0, a = this.posto(d.n); a.c.set(new Uint8Array(d.b), a.q); d.off = a.q; d.an = a; if (d0.an !== d1.an) { const e = d === d0 ? d1 : d0; a.c.set(new Uint8Array(e.b), this.posto(e.n).q); e.off = this.an.q; e.an = this.an; } }
     const A = d0.an, g0 = p.b0 && p.b0.a === A ? p.b0 : (p.b0s || (p.b0s = new Map())).get(A.id) || (() => { const g = this.D.createBindGroup({ layout: p.g0, entries: [{ binding: 0, resource: { buffer: A.b, size: d0.n } }, { binding: 1, resource: { buffer: A.b, size: d1.n } }] }); g.a = A; p.b0s.set(A.id, g); return g; })(); p.b0 = g0;
     if (this.uG0 !== g0 || this.uOff[0] !== d0.off || this.uOff[1] !== d1.off) { this.uG0 = g0; this.uOff[0] = d0.off; this.uOff[1] = d1.off; P.setBindGroup(0, g0, this.uOff); } if (this.uG1 !== b1) { P.setBindGroup(1, this.uG1 = b1); for (const x of b1.X) x.uso = s; }
-    for (let i = 0; i < L.buf.length; i++) { const q = L.buf[i], b = q.b; if (!b.gpu) return; b.uso = s; const g = q.largo ? this.allarga(b, q.largo).gpu : b.gpu; if (this.uVb[i * 2] !== g || this.uVb[i * 2 + 1] !== q.o) { P.setVertexBuffer(i, this.uVb[i * 2] = g, this.uVb[i * 2 + 1] = q.o); } }
+    for (let i = 0; i < L.buf.length; i++) { const q = L.buf[i], b = q.b; if (!b.gpu) return; b.uso = s; const g = q.largo ? this.allarga(b, q.largo).gpu : b.gpu; if (this.uVb[i * 2] !== g || this.uVb[i * 2 + 1] !== q.o + (b.off || 0)) { P.setVertexBuffer(i, this.uVb[i * 2] = g, this.uVb[i * 2 + 1] = q.o + (b.off || 0)); } }
     if (L.tira) { if (!L.b2 || L.tira.some((b, i) => L.b2v[i] !== b.gpu)) { if (L.tira.some((b) => !b.gpu)) return; L.b2v = L.tira.map((b) => b.gpu); L.b2 = this.D.createBindGroup({ layout: this.g2(L.tira.length), entries: L.b2v.map((g, i) => ({ binding: i, resource: { buffer: g } })) }); } for (const b of L.tira) b.uso = s; P.setBindGroup(2, L.b2); }
     this.conta.disegni++; if (punti) { P.draw(4, n, 0, da); return; }
-    if (!ind) { P.draw(n, ist, da, 0); return; } const e = this.vao.ind; if (!e || !e.gpu) return; e.uso = s; const u16 = ind === K.UNSIGNED_SHORT; if (this.uInd !== e.gpu || this.uI16 !== u16) { P.setIndexBuffer(this.uInd = e.gpu, (this.uI16 = u16) ? 'uint16' : 'uint32'); } P.drawIndexed(n, ist, u16 ? da / 2 : da / 4, 0, 0);
+    if (!ind) { P.draw(n, ist, da, 0); return; } const e = this.vao.ind; if (!e || !e.gpu) return; e.uso = s; const u16 = ind === K.UNSIGNED_SHORT; if (this.uInd !== e.gpu || this.uI16 !== u16) { P.setIndexBuffer(this.uInd = e.gpu, (this.uI16 = u16) ? 'uint16' : 'uint32'); } if (L.ind) { P.drawIndexedIndirect(L.ind.gpu, L.ind.off); return; } P.drawIndexed(n, ist, u16 ? da / 2 : da / 4, 0, 0);
   }
+  // ------------------------------------------------------------ quello che il WebGL non sa fare: conti sulla scheda (prova/gpu/carico.js)
+  conti() { this.cod(); return this.pre || (this.pre = this.D.createCommandEncoder()); }   // i comandi scritti qui partono prima di tutto il disegno del fotogramma
+  finestra(g, off) { return { id: NUM++, gpu: g, off, n: g.size - off, uso: 0 }; }   // un pezzo di memoria della scheda visto come un buffer di WebGL
+  suo(f) { const t = this.fbD || this.schermo, P = this.apri(t); if (this.taglio) this.tagli(P, t); f(P, t); this.uPipe = this.uG0 = this.uG1 = this.uInd = null; this.uVb = []; this.uOff = [-1, -1]; }   // un disegno scritto per WebGPU dentro il passaggio in corso
   drawArrays(m, da, n) { this.disegna(m, 0, n, da, 1); } drawArraysInstanced(m, da, n, i) { this.disegna(m, 0, n, da, i); } drawElements(m, n, t, da) { this.disegna(m, t, n, da, 1); } drawElementsInstanced(m, n, t, da, i) { this.disegna(m, t, n, da, i); }
 }
 Object.assign(Strato.prototype, K);
@@ -255,6 +260,6 @@ export async function accendi(base) {
   if (!navigator.gpu) throw new Error('questo browser non ha WebGPU'); const ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }); if (!ad) throw new Error('la scheda grafica non apre WebGPU');
   const lim = {}; for (const k of ['maxVertexBuffers', 'maxSampledTexturesPerShaderStage', 'maxSamplersPerShaderStage', 'maxTextureDimension2D', 'maxBufferSize', 'maxInterStageShaderVariables', 'maxStorageBufferBindingSize', 'maxStorageBuffersPerShaderStage', 'maxUniformBufferBindingSize', 'maxComputeInvocationsPerWorkgroup', 'maxVertexAttributes']) if (ad.limits[k] !== undefined) lim[k] = ad.limits[k];
   const disp = await ad.requestDevice({ requiredFeatures: ['float32-filterable', 'timestamp-query'].filter((f) => ad.features.has(f)), requiredLimits: lim }), naga = await apriNaga(await (await fetch(new URL('naga.wasm', base))).arrayBuffer()), vecchio = HTMLCanvasElement.prototype.getContext, fuori = { disp, ad, strati: [] };
-  HTMLCanvasElement.prototype.getContext = function (t, a) { if (t !== 'webgl2') return vecchio.call(this, t, a); if (!this._strato) { this._strato = new Strato(disp, this, { alpha: false, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, ...a }, naga); fuori.strati.push(this._strato); } return this._strato; };
+  HTMLCanvasElement.prototype.getContext = function (t, a) { if (t !== 'webgl2') return vecchio.call(this, t, a); if (!this._strato) { this._strato = new Strato(disp, this, { alpha: false, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, ...a, ...(window.__senzaMS ? { antialias: false } : {}) }, naga); fuori.strati.push(this._strato); } return this._strato; };
   return fuori;
 }
