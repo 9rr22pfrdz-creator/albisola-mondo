@@ -15,7 +15,7 @@ export async function avvia(main) {
   const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); if (a - fotT > 1) fot++; f(t); fotT = performance.now(); js += performance.now() - a; });
   let velo = null; if (st) { st.tent = (st.tent || 0) + 1; if (st.tent > 2) { fine(st, { errore: 'il giro si è chiuso da solo due volte' }); return; } scrivi(st); velo = cartello(st); try { navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* si spegnerà */ } }
   try {
-    if (m === 'nuovo') window.__gpu = await (await import('./strato.js')).accendi(import.meta.url);
+    if (m === 'nuovo') window.__gpu = await (await import('./strato.js' + new URL(import.meta.url).search)).accendi(import.meta.url);
     const V = new URL(main).search; await import(main); if (!st) return;
     await finche(() => window.__game && vivo('#go'), 90); document.querySelector('#go').click(); await finche(() => window.__game.ST.started, 60);
     fine(st, await percorso(st, velo, { gente: await import(new URL('../../js/gente.js' + V, import.meta.url).href), figura: await import(new URL('../../js/figura.js' + V, import.meta.url).href) }));
@@ -31,7 +31,7 @@ function cartello(st) {
 }
 
 async function percorso(st, di, mod) {
-  const { Pioggia, Folla } = await import('./carico.js'), g = window.__game, R = g.renderer, S = window.__gpu ? window.__gpu.strati[0] : null, Z = g.SVI, out = { scala: 1 };
+  const { Pioggia, Folla } = await import('./carico.js' + new URL(import.meta.url).search), g = window.__game, R = g.renderer, S = window.__gpu ? window.__gpu.strati[0] : null, Z = g.SVI, out = { scala: 1 };
   let seme = 7; Math.random = () => { seme = (seme + 0x6D2B79F5) | 0; let q = Math.imul(seme ^ (seme >>> 15), 1 | seme); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };   // stesso traffico, stessa gente in ogni giro
   let ora = 17; const C = []; const disegno = R.render; let ult = 0, fu = -1; R.render = function (s, c) { const a = performance.now(); if (s === g.scene && c === g.camera && C.length && fu !== fot) { fu = fot;   // una volta a fotogramma
     const t = performance.now(), dt = Math.min(0.1, (t - ult) / 1000); ult = t; for (const q of C) q.passo(dt); } disegno.call(R, s, c); dis += performance.now() - a; };
