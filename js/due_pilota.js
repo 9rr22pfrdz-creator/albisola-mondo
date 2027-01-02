@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { PERSONA, BI, qmul, qax, qnl, qrot, qinv } from './persona.js?v=gt100';
 import { lin, carMaterial } from './models.js?v=gt100';
+// quando gira la testa: da, a (s): la curva deve durare così · soglia: sotto non è una curva · cala: quanto in fretta se ne dimentica · w: quanto è svelto il collo
+export const SGUARDO = { da: 0.4, a: 1, soglia: 0.1, cala: 2.5, w: 7 };
 // dritto, piano (km/h), sporge, forte (km/h): i valori scelti dall'utente il 31-12-2026 per js/pilota.js. testa: quanta piega toglie la testa
 export const PIL = { dritto: 0.85, piano: 75, sporge: 0.55, forte: 125, testa: 0.75, sguardo: 1, inerzia: 1, sobbalzi: 1, vivo: 1, chino: 1 };   // chino: quanto si accuccia dietro il cupolino quando dà gas
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, sst = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, { hypot, sin, cos, sqrt, abs, atan2, acos, sign, max, min, PI } = Math;
@@ -39,7 +41,7 @@ export class PilotaDue {
     const C = this.casco, io = this; C.updateMatrixWorld = function (f) { if (io.B) { C.matrix.copy(io.B.bm[BI.head]); C.matrixWorldNeedsUpdate = true; } THREE.Mesh.prototype.updateMatrixWorld.call(C, f); };   // segue la testa anche quando il corpo lo muove una caduta
     this.q = { H: [0, 0, 0, 1], C: [0, 0, 0, 1], T: [0, 0, 0, 1] }; this.man = { p: [0, 0, 0], g: [0, 0, 0] }; this.azzera();
   }
-  azzera() { this.m = { sg: new Molla(24, 0.92), sp: new Molla(16, 0.8), ba: new Molla(6, 0.85), lat: new Molla(9, 0.9), bu: new Molla(7.5, 0.38), su: new Molla(22, 0.35), av: new Molla(8, 0.5), g1: new Molla(7, 0.75), g2: new Molla(7, 0.75), ch: new Molla(3, 1), pz: new Molla(7, 0.9), an: new Molla(6, 1) }; Object.assign(this, { giu: 0, lato: 1, u0: null, l0: null, p0: 0, vy0: null, ax: 0, pp: 0, az: 0, tt: 0, fer: 0, retro: 0, passi: 0, tocca: 0, tl: 1 }); }
+  azzera() { this.m = { sg: new Molla(SGUARDO.w, 1), sp: new Molla(16, 0.8), ba: new Molla(6, 0.85), lat: new Molla(9, 0.9), bu: new Molla(7.5, 0.38), su: new Molla(22, 0.35), av: new Molla(8, 0.5), g1: new Molla(7, 0.75), g2: new Molla(7, 0.75), ch: new Molla(3, 1), pz: new Molla(7, 0.9), an: new Molla(6, 1) }; Object.assign(this, { gv: 0, gd: 0, giu: 0, lato: 1, u0: null, l0: null, p0: 0, vy0: null, ax: 0, pp: 0, az: 0, tt: 0, fer: 0, retro: 0, passi: 0, tocca: 0, tl: 1 }); }
   sali(M) { this.M = M; this.B = this.chi.body(); this.azzera(); this.su = true; this.casco.visible = true; this.chi.helmet(false); if (this.chi.group.children) { const h = this.chi.J.hair; if (h) h.visible = false; } this.B.helmet(true); if (this.gg !== this.B.mesh.geometry) { this.gg = this.B.mesh.geometry; guanti(this.gg); } }
   scendi() { this.su = false; this.casco.visible = false; this.dentro = false; this.chi.helmet(true); this.chi.snap(); }
   // stato: quello che serve della moto, ricavato dal corpo della fisica
@@ -51,8 +53,10 @@ export class PilotaDue {
     const s = -clamp(I.sterzo || 0, -1, 1), peso = clamp(I.peso || 0, -1, 1), piano = 1 - sst(K.piano * 0.45, K.piano, km), forte = sst(K.forte, K.forte + 55, km) * K.sporge, medio = sst(25, 70, km), curva = clamp(r * u / 9.81, -1.2, 1.2), att = M.appigli, sport = M.misure.tipo === 'sport' ? 1 : 0, scoot = att.piatta ? 1 : 0;
     // ---- le molle, in ordine di partenza. Con la moto salda (salda in js/telaio_due_guida.js) chi guida non ci balla sopra
     { const g = t.guida && t.guida.reg, c = g ? clamp(g.salda || 0, 0, 1) : 0; m.bu.z = 0.38 + 0.55 * c; m.su.z = 0.35 + 0.6 * c; m.av.z = 0.5 + 0.45 * c; }
-    // lo sguardo va dove si vuole andare, non dove la moto sta già girando: arriva prima di lei, e all’uscita si raddrizza prima
-    const sg = m.sg.va(clamp(0.5 * s * (1 - 0.4 * sst(15, 45, abs(u))) * sst(1, 4, abs(u)) + 0.42 * (0.3 * curva + 0.6 * s * sst(1, 4, u)) + (abs(u) < 3 ? 0.9 * t.ruote[0].del : 0), -0.75, 0.75) * K.sguardo, dt), sp = m.sp.va(s * sst(3, 10, abs(u)), dt), misto = clamp(0.55 * s + 0.65 * phi, -1, 1);
+    // lo sguardo segue la curva, non la levetta: chi guida gira la testa solo se la curva dura (SGUARDO.da, a: secondi dalla stessa parte). Negli zigzag guarda avanti
+    { const d = clamp(0.55 * s * sst(1, 4, abs(u)) + 0.45 * curva, -1, 1), w = abs(d) > SGUARDO.soglia ? Math.sign(d) : 0; if (w && w === this.gv) this.gd = min(this.gd + dt, SGUARDO.a); else { this.gd = max(0, this.gd - dt * SGUARDO.cala); if (this.gd === 0) this.gv = w; } }
+    const dura = this.gv * s >= 0 ? sst(SGUARDO.da, SGUARDO.a, this.gd) : 0;
+    const sg = m.sg.va(clamp(dura * (0.5 * s * (1 - 0.4 * sst(15, 45, abs(u))) * sst(1, 4, abs(u)) + 0.42 * (0.3 * curva + 0.6 * s * sst(1, 4, u))) + (abs(u) < 3 ? 0.9 * t.ruote[0].del : 0), -0.75, 0.75) * K.sguardo, dt), sp = m.sp.va(s * sst(3, 10, abs(u)), dt), misto = clamp(0.55 * s + 0.65 * phi, -1, 1);
     const fuori = m.ba.va(misto * (forte * 0.26 + medio * (sport ? 0.045 : 0.025)) * (scoot ? 0.5 : 1), dt), hx = m.lat.va(v.lat !== undefined ? clamp(v.lat, -0.2, 0.2) : fuori, dt);
     const dritto = K.dritto * piano, bFis = v.busto !== undefined ? clamp(v.busto, -0.9, 0.9) : null, bu = bFis !== null ? m.bu.va(bFis, dt, 0, 22) : m.bu.va(-dritto * phi + 0.10 * s * medio, dt, -0.35 * this.pp * K.inerzia);
     const avF = v.bustoAv !== undefined ? clamp(v.bustoAv, -0.5, 0.6) : 0, av1 = m.av.va(avF - (v.bustoAv !== undefined ? 0 : 0.011 * this.ax) * K.inerzia, dt), su = m.su.va(v.su !== undefined ? clamp(v.su, -0.07, 0.09) : 0, dt, v.su !== undefined ? 0 : -0.45 * this.az * K.sobbalzi), chino = m.ch.va(K.chino * sst(8, 27, u) * (sport ? 1 : scoot ? 0.35 : 0.9) * (1 - sst(0.1, 0.6, I.freno || 0)) * max(I.peso < -0.3 ? 0 : clamp((I.gas || 0) * 1.3, 0, 1), 0.2 + 0.4 * sst(28, 45, u)), dt, 0, (I.freno || 0) > 0.2 ? 6 : 3.4), pz = m.pz.va(peso, dt);

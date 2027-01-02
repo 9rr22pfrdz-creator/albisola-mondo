@@ -2,7 +2,7 @@
 //   node tools/prova_curva.mjs [valori json] [moto,…]      100 = uguale, 90 = curva più larga del 10%, 120 = più stretta del 20%. Le finestre sono secondi da quando si tocca il gas o il freno
 import { Due, DATI_DUE, GuidaDue, TIPI_DUE, REG_DUE } from '../js/telaio_due.js';
 const P = { suolo: () => 0, vicini: (x, z, r, o) => o }, DT = 1 / 60, W = [[0, 0.3], [0.3, 0.6], [0.6, 1], [1, 1.5]];
-export const SUOI = { ...REG_DUE, ...TIPI_DUE[0][1], svolte: 1.85, finoA: 75, agile: 0.9, veloce: 1.9, dolce: 3.15, freni: 2.2, regge: 0.9, presa: 1.75, tiene: 2.6, assorbe: 1 };
+export const SUOI = { ...REG_DUE, ...TIPI_DUE[0][1], ...TIPI_DUE.find((q) => q[0] === 'Personale')[1] };
 export const CHE = [['gas', 1, 0], ['mezzo gas', 0.5, 0], ['lascia', 0, 0], ['freno 0,3', 0, 0.3], ['freno 0,6', 0, 0.6], ['freno 1', 0, 1]];
 const corsa = (t) => Math.atan2(t.v[0], t.v[2]), giro = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 export function ferma(reg, k, st) {   // la curva ad andatura costante: curvatura per ogni velocità
